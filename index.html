@@ -15097,7 +15097,7 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V91 · 🖐 SPACE slaps in a woohoo — a real handprint that blooms and fades (ENTER for the morning) · the first-person length redrawn · a smoother first person · ⏳ a loading screen with tips for the big maps';
+const BUILD_STAMP='V92 · 🏠 the old town bar is back, every button where it was · 🗺 travel fixed in Asia and Wa (no more locked map) · 🐎 watch your rider, chariot or ship cross the map';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
@@ -59512,6 +59512,15 @@ function enterMap(){
   state='map'; show('scr-map'); $('statbar').classList.remove('hide');
   { const fb=$('btn-forum'); if(fb) fb.style.display = G.advocate? '' : 'none'; }   // the courts, for an advocate
   { const lb=$('btn-legion'); if(lb) lb.style.display = G.tribune? '' : 'none'; }   // the legions, for a tribune
+  /* ✦ WHERE YOU STAND MUST BE A PLACE ON THIS MAP. A save (or a start) could leave G.current holding a city's name or a
+     province of another atlas — then FIGHT HERE found "no ground to fight on", the court had "no estate", and no pin was
+     yours. Mend it: the province whose city it names, or the gentlest province of your own world. */
+  try{ if(!regionAny(G.current)){ const L=regionsForWorld(playerWorld()); const nm=String(G.current||'').toLowerCase();
+      const AKA={rome:'Italia', roma:'Italia', kyoto:'Yamashiro', heian:'Yamashiro', 'heian-kyo':'Yamashiro', edo:'Musashi'};   // the capitals people call by name
+      let best=(AKA[nm] && L.find(r=>r.id===AKA[nm])) || L.find(r=>String(r.city||'').toLowerCase()===nm || String(r.city||'').toLowerCase().indexOf(nm)===0) || (nm.length>=4? L.find(r=>{ const c=String(r.city||'').toLowerCase(); return c.length>=4 && c.slice(0,3)===nm.slice(0,3); }) : null) || null;   // (Rome → Roma → Italia)
+      if(!best) for(const r of L) if(!best || (r.tier||9)<(best.tier||9)) best=r;
+      if(best) G.current=best.id; } }catch(e){}
+  try{ if(playerWorld()!=='ice'){ const ig=document.getElementById('ice-god'); if(ig) ig.remove(); } }catch(e){}   // (the Ice's own panel does not follow you out of it)
   applyHub();                                    // and the hub is the hub of the world he lives in
   try{ setTimeout(fitMapSpacer,0); }catch(e){}
   refreshStatbar(); buildRegions();
@@ -59522,11 +59531,20 @@ function regionUnlocked(r){
   /* the eastern sheet has a fifth rung — the deep steppe and the islands —
      and the five-entry table returned undefined for it, which ||0 turned into
      "open to a man on his first day". */
-  const need=[0,0,20,45,70,88][r.tier]||0;
+  /* ✦ EACH WORLD'S LADDER STARTS ON ITS OWN BOTTOM RUNG. The Roman sheet runs tiers 1–4, but the Asian sheet was laid out
+     at 3–5 and Wa at 3–4 — so on the Roman table a man starting in Luoyang needed 70 popularity to go anywhere, even home,
+     and every pin was locked. Now a world's lowest tier is open on the first day, and the rest climb from there. */
+  const base=regionMinTier(r), step=clamp((r.tier||1)-base+1, 0, 5);
+  const need=[0,0,20,45,70,88][step]||0;
   if(regionBlocked(r.id)) return false;
+  if(typeof G!=='undefined' && G && r.id===G.current) return true;             // where you stand is never locked
   if(r.id==='Italia' && imperialAvailable()) return true;
   return G.pop>=need;
 }
+const REGION_MIN_TIER={};
+function regionMinTier(r){ let w='west'; try{ w= r.world || ((typeof REGION_BY_ID!=='undefined' && REGION_BY_ID[r.id]===r)? 'west' : worldOfRegion(r.id)); }catch(e){}
+  if(REGION_MIN_TIER[w]===undefined){ let L=[]; try{ L=regionsForWorld(w); }catch(e){} REGION_MIN_TIER[w]= L.length? Math.min(...L.map(x=>x.tier||1)) : 1; }
+  return REGION_MIN_TIER[w]; }
 function imperialAvailable(){ return G.pop>=100 || G.glory>=400; }
 // ---- travel: distance → rations + mount needed ----
 function travelCost(fromId,toId){
@@ -59589,6 +59607,7 @@ function buildRegions(){
     const imperial = r.id==='Italia' && imperialAvailable() && !G.imperialDone;
     const owned=G.titles&&G.titles[r.id];
     const shut=regionBlocked(r.id);
+    d.dataset.rid=r.id;
     d.className='region'+(unlocked?'':' locked')+(owned?' owned':(G.cleared[r.id]?' done':''))+(G.current===r.id?' cur':'')+(imperial?' imperial':'');
     if(_wa && WA_PIN_POS[r.id]){ const PP=WA_PIN_POS[r.id];
       d.style.left=PP.pct.x+'%'; d.style.top=PP.pct.y+'%'; d.classList.add('wa'); }
@@ -59633,7 +59652,7 @@ function buildRegions(){
     d.onclick=(ev)=>{
       ev.preventDefault(); ev.stopPropagation();
       if(regionBlocked(r.id)){ refuseBlocked(r.id); return; }      // Wa. Not this life.
-      if(!unlocked){ toast('Locked — reach '+([0,0,20,45,70,88][r.tier])+' Popularity.'); return; }
+      if(!unlocked){ toast('Locked — reach '+([0,0,20,45,70,88][clamp((r.tier||1)-regionMinTier(r)+1,0,5)]||0)+' Popularity (you have '+(G.pop|0)+'). Win bouts and festivals to climb.',2600); return; }
       if(r.id===G.current){ openBrief(r,imperial); return; }   // already here → straight to the bout
       openTravel(r,imperial);                                    // elsewhere → confirm the journey
     };
@@ -59643,7 +59662,7 @@ function buildRegions(){
 // travel confirmation with route + ETA + yes/no
 let travelCtx=null;
 function openTravel(r,imperial){
-  const cur=REGION_BY_ID[G.current], t=travelCost(G.current,r.id);
+  const cur=((typeof regionAny==='function')? regionAny(G.current) : REGION_BY_ID[G.current]) || REGION_BY_ID[G.current] || {id:G.current, city:G.current}, t=travelCost(G.current,r.id);   // (every atlas, not only Rome's)
   const seaCross=(r.sea||cur.sea);
   const needMount=!seaCross && MOUNTS[G.mount].range<t.needRange;
   const noBoat=seaCross && !G.boat;
@@ -59666,9 +59685,12 @@ function openTravel(r,imperial){
 }
 $('btn-travel-no').onclick=()=>{ G.pendingDest=null; travelCtx=null; enterMap(); };
 $('btn-travel-go').onclick=()=>{
-  const c=travelCtx; if(!c) return; G.pendingDest=null;
-  if(!travelTo(c.r)){ enterMap(); return; }
-  buildRegions(); openBrief(c.r, c.imperial);
+  const c=travelCtx; if(!c) return; G.pendingDest=null; travelCtx=null;
+  /* 🐎 the journey plays out on the map first — then you arrive, exactly as before */
+  let cur={}; try{ cur=regionAny(G.current)||{}; }catch(e){}
+  const arrive=()=>{ if(!travelTo(c.r)){ enterMap(); return; } buildRegions(); openBrief(c.r, c.imperial); };
+  try{ state='map'; show('scr-map'); $('statbar').classList.remove('hide'); travelRide(c.r, !!(c.r.sea||cur.sea), Math.max(1,(c.t&&c.t.days)||1), arrive); }
+  catch(e){ console.error(e); arrive(); }
 };
 $('btn-fightcur').onclick=()=>{ if(G.advocate){ toast('⚖ You are an advocate — your battles are argued, not fought. Use THE COURTS.',3200); return; }
   if(G.tribune){ toast('🦅 You hold a commission — an officer does not fight in the arena. Use THE LEGIONS.',3200); return; }
@@ -81980,13 +82002,9 @@ function poolCultureRoom(c,W,H,s,T,famOv){
 }
 
 /* =====================================================================
-   🧭 THE TOWN BAR, IN A FEW DOORS. It had grown to nineteen to twenty-six buttons in a row — every system the game ever
-   added, side by side — which is a wall to a new player. Now the bar carries what you do every day (fight here, home,
-   the body map, train, and the system buttons) and five doors: HOME (the house, the grounds, the household, the tree,
-   letters, and the temple), the MARKET (arms, horses, herbs), WAR & GLORY (the wars, the heroes, the provinces, the
-   games, trophies and regalia), RANK & LAW (titles, the standards, intrigue, the councils) and TRAVEL (the long roads,
-   the crossings). Each door lists only what exists in your world. Nothing is lost: a button the game shows that is not in
-   any door stays on the bar.
+   🧭 THE TOWN BAR. V89 folded it into five doors (MARKET, WAR & GLORY, RANK & LAW, TRAVEL); V92 put every button back
+   on the bar where it always was (organizeBar, below). The door lists stay defined only so an older save's folded
+   buttons can be found and returned.
    ===================================================================== */
 const BAR_HUBS=[
   {key:'market', icon:'🛒', name:'MARKET',      ids:['btn-shop','btn-market','btn-smith','btn-stable','btn-herbs'], sub:'arms and armour, horses, herbs and medicine'},
@@ -82001,27 +82019,19 @@ const BAR_BLURB={ 'btn-shop':'weapons, armour, helmets', 'btn-market':'the free 
 function barStash(){ let st=document.getElementById('bar-stash'); if(!st){ st=document.createElement('div'); st.id='bar-stash'; st.style.display='none'; document.body.appendChild(st); } return st; }
 function barAvail(id){ const b=document.getElementById(id); return !!(b && b.style.display!=='none' && (b.textContent||'').trim() && !b.classList.contains('hide')); }
 function organizeBar(){
-  const panel=document.querySelector('#scr-map > .panel'), home=document.getElementById('btn-home'); if(!panel || !home) return;
-  const stash=barStash();
-  // the temple and the house-raising go through HOME
-  for(const id of ['btn-temple','btn-house']){ const b=document.getElementById(id); if(b && b.parentNode!==stash) stash.appendChild(b); }
-  /* 🚶 WALKING THE VILLA IS ONE CLICK, beside HOME — it had gone two doors deep (HOME → the estate → the renovations row) */
+  /* ✦ THE OLD BAR, BACK. For two versions the town bar was folded into five doors (MARKET, WAR & GLORY, RANK & LAW,
+     TRAVEL) — players who knew the game found their buttons gone. Every button is on the bar again, where it always was.
+     The new things simply join it in the same style: ⚔ WARS sits beside FIGHT HERE, and 🚶 WALK THE VILLA beside HOME. */
+  const home=document.getElementById('btn-home'); if(!home) return;
+  document.querySelectorAll('[id^="btn-hub-"]').forEach(b=>b.remove());
+  const stash=document.getElementById('bar-stash');                                 // (anything an older build folded away comes home)
+  if(stash) for(const b of [...stash.children]){ const at=BAR_HOME_SPOT[b.id]; const ref=at && document.getElementById(at); if(ref && ref.parentNode) ref.parentNode.insertBefore(b, ref.nextSibling); else home.parentNode.insertBefore(b, home.nextSibling); }
   let wk=document.getElementById('btn-walk');
-  if(!wk){ wk=document.createElement('button'); wk.className='btn gold'; wk.id='btn-walk'; wk.onclick=()=>{ document.querySelectorAll('div[id$="-ov"]').forEach(d=>d.style.display='none'); openDomus(); }; }
+  if(!wk){ wk=document.createElement('button'); wk.className='btn'; wk.id='btn-walk'; wk.onclick=()=>{ document.querySelectorAll('div[id$="-ov"]').forEach(d=>d.style.display='none'); openDomus(); }; }
   wk.textContent=walkLabel();
   if(home.nextSibling!==wk) home.parentNode.insertBefore(wk, home.nextSibling);
-  let after=wk;
-  for(const H of BAR_HUBS){
-    for(const id of H.ids){ const b=document.getElementById(id); if(b && b.parentNode!==stash) stash.appendChild(b); }
-    let hb=document.getElementById('btn-hub-'+H.key);
-    if(!hb){ hb=document.createElement('button'); hb.className='btn'; hb.id='btn-hub-'+H.key; hb.onclick=()=>openBarHub(H); }
-    const n=H.ids.filter(barAvail).length;
-    hb.textContent=H.icon+' '+H.name; hb.style.display= n? '' : 'none';
-    if(hb.previousSibling!==after) after.parentNode.insertBefore(hb, after.nextSibling);
-    after=hb; }
-  // once, say so
-  try{ if(!localStorage.getItem('ss_bar_hubs')){ localStorage.setItem('ss_bar_hubs','1'); setTimeout(()=>{ try{ toast('🧭 The town bar is grouped now: 🏠 HOME · 🛒 MARKET · ⚔ WAR & GLORY · ⚜ RANK & LAW · 🧭 TRAVEL',5200); }catch(e){} },600); } }catch(e){}
 }
+const BAR_HOME_SPOT={'btn-temple':'btn-walk', 'btn-shop':'btn-fightcur', 'btn-stable':'btn-shop', 'btn-herbs':'btn-provinces', 'btn-titles':'btn-herbs', 'btn-standards':'btn-titles', 'btn-trophies':'btn-standards', 'btn-regalia':'btn-trophies', 'btn-circus':'btn-regalia', 'btn-intrigue':'btn-circus', 'btn-heroes':'btn-intrigue'};
 function walkLabel(){ let ic=false, w='west'; try{ ic=iceHere(); w=playerWorld(); }catch(e){} return ic? '🚶 WALK THE CAVE' : w==='rk'? '🚶 WALK THE LONGHOUSE' : (w==='east'||w==='wa')? '🚶 WALK THE HOUSE' : '🚶 WALK THE VILLA'; }
 function openBarHub(H){
   const ov=hhOverlay('hub-ov'); const ids=H.ids.filter(barAvail);
@@ -82119,16 +82129,17 @@ function povBokeh(g, pal, LX, T){
    keeps turning even through the heaviest stage.
    ===================================================================== */
 const LOAD_TIPS=[
-  '🚶 WALK THE VILLA is the gold button beside HOME on the town bar.',
+  '🚶 WALK THE VILLA sits right beside HOME on the town bar.',
   '🖐 In a woohoo, press SPACE (or tap 🖐) to slap — the handprint comes up red and fades slowly.',
   '⏭ In a woohoo, ENTER slips away to the morning.',
   '◀ ▶ during a woohoo pick the next position; W hands it back to the running order.',
   '👁 Press V during a bend for the first-person view and its settings.',
+  '🐎 Click a province, then GO: you watch your rider (or chariot, or ship) cross the map. Click to skip.',
   '⎋ Esc closes any panel; clicking outside a panel closes it too.',
-  '⚔ The wars of Wa, the Rkrai shore and the Ice are under WAR & GLORY on the town bar.',
+  '⚔ In Wa, on the Rkrai shore and in the Ice, THE WARS sit right beside FIGHT HERE.',
   '⭐ Recruit a hero and he leads your army in person — and his own men march under his banner.',
-  '🧭 The long road east (or west) is under TRAVEL: the Silk Road, the steppe, the sea.',
-  '🏛 Your temple is in HOME: offerings bring omens, and the gods remember.',
+  '🧭 THE ROAD EAST (or WEST) on the town bar is the long journey: the Silk Road, the steppe, the sea.',
+  '🏛 THE TEMPLE: offerings bring omens, and the gods remember.',
   '💾 Saves keep a picture of the moment, so you can tell your slots apart.',
   '🏃 Hold S in the villa to run.',
   '🎵 Every people has its own music: the scale changes when you travel.',
@@ -82164,7 +82175,8 @@ function loadingShow(title, stages){
   LOAD_EL.innerHTML='<div class="card">'+rose+'<div class="ttl">'+title+'</div><div class="stage" id="load-stage">getting the inks ready…</div><div class="file" id="load-file">▸ opening the sheet</div><div class="bar"><div class="fill" id="load-fill"></div></div><div class="tiph">TIP OF THE AGE</div><div class="tip" id="load-tip"></div></div>';
   LOAD_EL._n=stages||5; LOAD_T0=performance.now();
   const tipEl=()=>document.getElementById('load-tip'); let ti=(Math.random()*LOAD_TIPS.length)|0; const setTip=()=>{ const e=tipEl(); if(!e) return; e.style.opacity=0; setTimeout(()=>{ e.textContent=LOAD_TIPS[ti%LOAD_TIPS.length]; e.style.opacity=1; ti++; },180); };
-  setTip(); clearInterval(LOAD_TIP_T); LOAD_TIP_T=setInterval(setTip, 3200);
+  { const e=tipEl(); if(e){ e.textContent=LOAD_TIPS[ti%LOAD_TIPS.length]; e.style.opacity=1; ti++; } }   // (the first one at once: a heavy stage can hold every timer)
+  clearInterval(LOAD_TIP_T); LOAD_TIP_T=setInterval(setTip, 3200);
 }
 function loadingStage(label, i, file){ if(!LOAD_EL) return; const s=document.getElementById('load-stage'), f=document.getElementById('load-file'), b=document.getElementById('load-fill');
   if(s) s.textContent='Painting '+label+'…'; if(f) f.textContent='▸ '+(file||'')+'  ['+'█'.repeat(i)+'░'.repeat(Math.max(0,LOAD_EL._n-i))+']'; if(b) b.style.width=Math.round(i/LOAD_EL._n*100)+'%'; }
@@ -82385,7 +82397,134 @@ function bedSlapHim(s, vi, M){
   return H? Object.assign({}, M, {hands:Object.assign({}, M.hands||{}, {near:H})}) : M;
 }
 
-window.__SS = { bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* =====================================================================
+   🐎 THE ROAD, ON THE MAP. Travel still works the way it always did: you click a province, see the days and rations,
+   and press GO. Now, before you arrive, you watch the journey on the map: a small, finely drawn traveller (you, in your
+   army's own colours) goes along a road drawn from where you stand to where you are going. It is your own transport:
+     - on foot, walking;
+     - on a mule or a horse, riding (the battle horses, scaled down);
+     - with a chariot, a two-horse car with you at the reins;
+     - over open sea, a ship of your world;
+     - on the Rkrai coast, a dog sled.
+   Dust rises behind it, the road fills in gold behind you, the days count up, and the destination flag pulses.
+   Click anywhere to skip.
+   ===================================================================== */
+const TRIDE_SPR=new Map(); let TRIDE=null;
+function travelMode(seaCross){ if(seaCross) return 'ship'; let w='west'; try{ w=playerWorld(); }catch(e){} const m=(G&&G.mount)|0;
+  if(w==='rk') return m>=2? 'sled' : 'foot'; if(w==='ice') return 'foot';
+  return m<=0? 'foot' : m===1? 'mule' : m===2? 'horse' : (w==='wa'? 'horse' : 'chariot'); }
+function travelStyle(){ let S=null; try{ S=armyStyle(armyStyleMine()); }catch(e){} if(!S || !S.id){ try{ S=armyStyle('legion'); }catch(e){} } return S; }
+function travelShipStyle(){ let w='west'; try{ w=playerWorld(); }catch(e){} return (w==='east'||w==='wa')? 'junk' : 'roman'; }
+/* one frame of the traveller, drawn at three pixels per game unit, its feet at (ox, oy) */
+function travelSprite(mode, frame, S){
+  const key=mode+'|'+frame+'|'+(S&&S.id); let E=TRIDE_SPR.get(key); if(E) return E;
+  const R=3, W=150*R, H=100*R, ox=78*R, oy=86*R, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  c.imageSmoothingEnabled=false; c.setTransform(R,0,0,R,ox,oy);
+  const tunic=hexOf((S&&(S.tunic||S.cloak))||'#8a3a2a'), cape=hexOf((S&&(S.cloak||S.tunic))||'#8a2a1a');
+  const rider=(f)=>{ try{ return heroChampSprite(S, f%4, 2); }catch(e){ return null; } };
+  const mounted=(coat, k, pack)=>{ const NF=BT_MOUNT_NF, M=btMountSprite('horse_'+coat, frame%NF);
+    c.save(); c.scale(k,k); c.drawImage(M.cv, -BST_OX, -BST_OY);
+    const r=0.70/0.30, bob=Math.sin((frame%NF)/NF*Math.PI*2)*1.6, ax=M.saddle[0]-BST_OX, ay=M.saddle[1]-BST_OY+bob;
+    if(pack){ c.fillStyle='#8a6a42'; c.fillRect(ax-22, ay-6, 12, 9); c.fillStyle='#5a4228'; c.fillRect(ax-22, ay-2, 12, 1.6); c.fillStyle='#c8b080'; c.fillRect(ax-20, ay-9, 8, 4); }   // the bundle behind the saddle
+    c.fillStyle=cape; c.fillRect(ax-13, ay-1, 24, 11); c.fillStyle='#e8c34a'; c.fillRect(ax-13, ay+9, 24, 2.2);                                     // the saddle-cloth in your colour
+    c.fillStyle=shade(tunic,-20); c.fillRect(ax-3, ay-4, 9, 14); c.fillStyle=shade(tunic,-45); c.fillRect(ax+2, ay+8, 5, 10); c.fillStyle='#2a1c10'; c.fillRect(ax+2, ay+17, 6, 3);
+    const sp=rider((frame>>1)); if(sp) c.drawImage(sp, 0, 0, 68, 70, ax-15*r, ay-33*r, 34*r, 35*r);
+    c.restore(); return M; };
+  try{
+    if(mode==='foot'){ const sp=rider(frame); if(sp){ c.save(); c.scale(1.05,1.05); c.drawImage(sp, -15, -43, 34, 46); c.restore(); }
+      c.strokeStyle='#6a4a2a'; c.lineWidth=1; c.beginPath(); c.moveTo(9,-30); c.lineTo(12+Math.sin(frame*0.8)*1.2,0); c.stroke(); }                   // a walking staff
+    else if(mode==='mule') mounted('grey', 0.29, true);
+    else if(mode==='horse') mounted('bay', 0.345, false);
+    else if(mode==='chariot'){ const k=0.31, NF=BT_MOUNT_NF;
+      // the far horse, a little ahead and higher, then the near one
+      const Mf=btMountSprite('horse_black', (frame+3)%NF); c.save(); c.translate(5,-3); c.scale(k*0.96,k*0.96); c.globalAlpha=0.9; c.drawImage(Mf.cv,-BST_OX,-BST_OY); c.restore();
+      const Mn=btMountSprite('horse_bay', frame%NF); c.save(); c.scale(k,k); c.drawImage(Mn.cv,-BST_OX,-BST_OY); c.restore();
+      const cx=-40, wr=8.5, spin=frame*0.7;
+      c.strokeStyle='#3a2414'; c.lineWidth=1.6; c.beginPath(); c.moveTo(cx+6,-11); c.lineTo(-14,-17); c.stroke();                                        // the pole to the yoke
+      c.fillStyle='#7a4a22'; c.beginPath(); c.moveTo(cx-9,-20); c.lineTo(cx+8,-20); c.lineTo(cx+6,-9); c.lineTo(cx-8,-9); c.closePath(); c.fill();          // the car
+      c.fillStyle='#c8902e'; c.fillRect(cx-9,-21,17,2); c.fillStyle=cape; c.fillRect(cx-7,-17,12,4);                                                        // its gilt rail and painted side
+      c.strokeStyle='#2a1a0c'; c.lineWidth=1.4; c.beginPath(); c.arc(cx,-wr,wr,0,7); c.stroke();                                                           // the wheel
+      c.lineWidth=0.8; for(let i=0;i<6;i++){ const a=spin+i*Math.PI/3; c.beginPath(); c.moveTo(cx,-wr); c.lineTo(cx+Math.cos(a)*wr,-wr+Math.sin(a)*wr); c.stroke(); }
+      c.fillStyle='#c8902e'; c.beginPath(); c.arc(cx,-wr,1.6,0,7); c.fill();
+      const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 70, cx-14, -20-30, 30, 31);                                                               // you, standing at the reins
+      c.strokeStyle='rgba(40,24,12,.8)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(cx+6,-30); c.quadraticCurveTo(-8,-30,4,-30); c.stroke(); }
+    else if(mode==='ship'){ const u=4, sp=shipSprite(travelShipStyle(), frame%8, u); c.drawImage(sp, -15*1.6, -22*1.6, 34*1.6, 30*1.6); }
+    else if(mode==='sled'){ // a sled on its runners, three dogs in a line ahead
+      c.strokeStyle='#5a3a1e'; c.lineWidth=1.4; c.beginPath(); c.moveTo(-26,0); c.lineTo(-4,0); c.quadraticCurveTo(0,0,1,-3); c.stroke();
+      c.fillStyle='#8a6a42'; c.fillRect(-24,-6,18,5); c.fillStyle='#e8e0d0'; c.fillRect(-22,-8,8,3);
+      const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 60, -30, -36, 30, 27);
+      for(let i=0;i<3;i++){ const dx=6+i*11, ph=frame*0.9+i*1.3, up=Math.abs(Math.sin(ph))*1.2;
+        c.fillStyle=i%2? '#6a5a4a' : '#8a7a68'; c.beginPath(); c.ellipse(dx,-5-up,4.4,2.4,0,0,7); c.fill(); c.beginPath(); c.ellipse(dx+4.2,-7-up,1.9,1.6,0,0,7); c.fill();
+        c.fillStyle='#e8e0d0'; c.fillRect(dx+5,-7.4-up,1.4,1); c.strokeStyle='#3a2a1a'; c.lineWidth=0.8; c.beginPath(); c.moveTo(dx-3,-3-up); c.lineTo(dx-3+Math.sin(ph)*1.5,0); c.moveTo(dx+2,-3-up); c.lineTo(dx+2-Math.sin(ph)*1.5,0); c.stroke(); }
+      c.strokeStyle='rgba(60,40,20,.7)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(1,-3); c.lineTo(32,-6); c.stroke(); }
+  }catch(e){ (window.__TRIDEERR||(window.__TRIDEERR=[])).push(''+e); }
+  // how tall it actually is, for the scale on the map
+  let top=H, bot=0; try{ const d=c.getImageData(0,0,W,H).data; for(let y=0;y<H;y+=2){ for(let x=0;x<W;x+=3){ if(d[(y*W+x)*4+3]>40){ if(y<top) top=y; if(y>bot) bot=y; break; } } } }catch(e){}
+  E={cv, ox, oy, h: Math.max(10, bot-top)}; TRIDE_SPR.set(key, E); if(TRIDE_SPR.size>120) TRIDE_SPR.delete(TRIDE_SPR.keys().next().value);
+  return E;
+}
+function travelPinAt(id, base){ const L=document.getElementById('region-layer'); if(!L) return null;
+  for(const p of L.querySelectorAll('.region')){ if(p.dataset.rid===id){ const r=p.getBoundingClientRect(); if(r.width<1) return null; return [r.left+r.width/2-base.left, r.top+r.height/2-base.top]; } } return null; }
+/* the journey: plays, then calls done() (also on a click) */
+function travelRide(dest, seaCross, days, done){
+  const panel=document.getElementById('map-panel'); if(!panel){ done(); return; }
+  const base=panel.getBoundingClientRect();
+  const B=travelPinAt(dest.id, base); let A=travelPinAt(G.current, base);
+  if(!B){ done(); return; }
+  if(!A) A=[B[0]<base.width/2? B[0]+base.width*0.25 : B[0]-base.width*0.25, B[1]+20];
+  const dpr=Math.min(2, window.devicePixelRatio||1), cv=document.createElement('canvas'); cv.id='travel-ride';
+  cv.width=Math.round(base.width*dpr); cv.height=Math.round(base.height*dpr); cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:40;cursor:pointer';
+  panel.appendChild(cv); const g=cv.getContext('2d');
+  const mode=travelMode(seaCross), S=travelStyle(), dist=Math.hypot(B[0]-A[0],B[1]-A[1]);
+  const dur=1500+Math.min(1700, dist*3.2), t0=performance.now();
+  const nx=-(B[1]-A[1])/(dist||1), ny=(B[0]-A[0])/(dist||1), bow=Math.min(60, dist*0.18)*(ny>0? -1 : 1);
+  const C=[(A[0]+B[0])/2+nx*bow, (A[1]+B[1])/2+ny*bow];
+  const at=(u)=>[(1-u)*(1-u)*A[0]+2*(1-u)*u*C[0]+u*u*B[0], (1-u)*(1-u)*A[1]+2*(1-u)*u*C[1]+u*u*B[1]];
+  const dust=[]; let ended=false, last=t0;
+  const targetH= mode==='foot'? 24 : mode==='ship'? 26 : mode==='sled'? 22 : 30;
+  const icon={foot:'🚶', mule:'🐴', horse:'🐎', chariot:'🏇', ship:'⛵', sled:'🛷'}[mode]||'🐎';
+  const finish=()=>{ if(ended) return; ended=true; try{ cv.remove(); }catch(e){} try{ block.remove(); }catch(e){} TRIDE=null; done(); };
+  const block=document.createElement('div'); block.style.cssText='position:fixed;inset:0;z-index:9000;cursor:pointer;background:transparent'; document.body.appendChild(block);   // (the rest of the screen waits too)
+  const skip=(e)=>{ e.preventDefault(); e.stopPropagation(); finish(); }; cv.addEventListener('pointerdown', skip); block.addEventListener('pointerdown', skip);
+  const frame=(now)=>{ if(ended) return; const T=now-t0, p=clamp(T/dur,0,1), u=p<0.5? 2*p*p : 1-Math.pow(-2*p+2,2)/2, dt=Math.min(50,now-last); last=now;
+    g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,base.width,base.height);
+    // a faint wash so the road reads over the busy sheet
+    g.fillStyle='rgba(20,12,6,'+(0.16*Math.min(1,T/250)).toFixed(3)+')'; g.fillRect(0,0,base.width,base.height);
+    // the whole road, dashed, then the part behind you in gold
+    g.lineCap='round'; g.lineJoin='round';
+    const road=(u1, style, w, dash)=>{ g.setLineDash(dash||[]); g.strokeStyle=style; g.lineWidth=w; g.beginPath(); const n=Math.max(2,Math.ceil(u1*40)); for(let i=0;i<=n;i++){ const q=at(u1*i/n); if(i) g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]); } g.stroke(); g.setLineDash([]); };
+    road(1, 'rgba(40,22,10,.55)', 3.2, [7,6]); road(1, seaCross? 'rgba(220,240,255,.85)' : 'rgba(255,240,200,.85)', 1.4, [7,6]);
+    road(u, 'rgba(30,16,6,.75)', 4.4); road(u, '#e8c34a', 2.4);
+    // where you set out from, and the flag where you are going
+    g.fillStyle='rgba(30,16,6,.8)'; g.beginPath(); g.arc(A[0],A[1],4.2,0,7); g.fill(); g.fillStyle='#e8c34a'; g.beginPath(); g.arc(A[0],A[1],2.4,0,7); g.fill();
+    { const pr=8+5*(0.5+0.5*Math.sin(T*0.008)); g.strokeStyle='rgba(232,195,74,'+(0.85-0.4*(pr-8)/5).toFixed(2)+')'; g.lineWidth=2; g.beginPath(); g.ellipse(B[0],B[1]+2,pr,pr*0.5,0,0,7); g.stroke();
+      g.strokeStyle='#3a2414'; g.lineWidth=1.4; g.beginPath(); g.moveTo(B[0],B[1]+2); g.lineTo(B[0],B[1]-16); g.stroke();
+      const fw=Math.sin(T*0.012)*1.5; g.fillStyle='#b8302a'; g.beginPath(); g.moveTo(B[0],B[1]-16); g.quadraticCurveTo(B[0]+6,B[1]-15+fw,B[0]+11,B[1]-13); g.lineTo(B[0],B[1]-9); g.closePath(); g.fill(); g.fillStyle='#e8c34a'; g.fillRect(B[0]-1,B[1]-18,2,2); }
+    // the traveller
+    const P=at(u), Q=at(Math.min(1,u+0.01)), face=(Q[0]-P[0])<-0.05? -1 : 1, moving=p<1; window.__rideP=[P[0]+base.left, P[1]+base.top, mode];
+    const fi=moving? (((T/(mode==='foot'? 120 : 70))|0) % (mode==='ship'? 8 : BT_MOUNT_NF)) : 0, Sp=travelSprite(mode, fi, S), k=targetH/Sp.h;
+    // dust (or the wake behind a ship)
+    if(moving && Math.random()<dt/45) dust.push({x:P[0]-face*6, y:P[1]+1, r:1.6+Math.random()*1.4, l:0, m:500+Math.random()*300, vx:-face*(0.004+Math.random()*0.006), vy:-0.004});
+    for(let i=dust.length-1;i>=0;i--){ const d=dust[i]; d.l+=dt; if(d.l>d.m){ dust.splice(i,1); continue; } const a=1-d.l/d.m; d.x+=d.vx*dt; d.y+=d.vy*dt;
+      g.fillStyle= seaCross? 'rgba(240,250,255,'+(0.55*a).toFixed(3)+')' : 'rgba(196,164,118,'+(0.5*a).toFixed(3)+')'; g.beginPath(); g.ellipse(d.x,d.y,d.r*(2-a),d.r*(2-a)*0.6,0,0,7); g.fill(); }
+    // a gold glow under it, so the eye finds it on the sheet, and its shadow
+    { const gr=g.createRadialGradient(P[0],P[1],0,P[0],P[1],18); gr.addColorStop(0,'rgba(255,220,130,.45)'); gr.addColorStop(1,'rgba(255,220,130,0)'); g.fillStyle=gr; }
+    g.beginPath(); g.ellipse(P[0],P[1],18,9,0,0,7); g.fill();
+    g.fillStyle='rgba(20,10,4,.38)'; g.beginPath(); g.ellipse(P[0],P[1]+1,targetH*0.42,targetH*0.11,0,0,7); g.fill();
+    const bob= mode==='ship'? Math.sin(T*0.006)*1.2 : 0;
+    g.save(); g.translate(P[0], P[1]+bob); g.scale(face*k, k); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.drawImage(Sp.cv, -Sp.ox, -Sp.oy); g.restore();
+    // the banner: where, and the day of the road
+    const day=Math.min(days, 1+Math.floor(p*days)), txt=icon+'  On the road to '+dest.id+'   ·   day '+day+' of '+days;
+    g.font='bold 13px Georgia, serif'; const tw=g.measureText(txt).width, bx=base.width/2-tw/2-14, by=10;
+    g.fillStyle='rgba(28,18,10,.88)'; g.fillRect(bx,by,tw+28,26); g.strokeStyle='#b08a4a'; g.lineWidth=1.2; g.strokeRect(bx+0.5,by+0.5,tw+27,25);
+    g.fillStyle='#f0d890'; g.textBaseline='middle'; g.fillText(txt,bx+14,by+13.5);
+    g.font='11px Georgia, serif'; g.fillStyle='rgba(240,216,144,.75)'; g.fillText('click to skip', base.width/2-28, by+38);
+    if(p>=1){ if(T>dur+260) return finish(); }
+    requestAnimationFrame(frame); };
+  TRIDE={finish}; requestAnimationFrame(frame);
+}
+
+window.__SS = { travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,
