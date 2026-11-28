@@ -15097,7 +15097,7 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V90 · 🚶 WALK THE VILLA right on the town bar and first in HOME · the first-person view repainted in high definition: skin, light, linen, bokeh';
+const BUILD_STAMP='V91 · 🖐 SPACE slaps in a woohoo — a real handprint that blooms and fades (ENTER for the morning) · the first-person length redrawn · a smoother first person · ⏳ a loading screen with tips for the big maps';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
@@ -22153,6 +22153,7 @@ window.addEventListener('keydown',e=>{
       toast('◆ The press happens in your own hall. Go home first — the map is not a corridor.', 3000); }catch(e){} }
   else if(k==='h' || k==='c'){ if(state==='domus') setEdge(k); }   // 👋 a lighter slap / a casual swat
   else if(k===' '){ setEdge('space'); }
+  else if(k==='enter'){ setEdge('enter'); }          // ⏭ in a woohoo: slip away to the morning
   else if(k==='arrowright'){ setEdge('elbow'); }
   else if(k==='arrowleft'){ setEdge('thrust'); }
   else if(k==='arrowup'){ setEdge('up'); held.up=true; }
@@ -22201,10 +22202,12 @@ document.addEventListener('mousedown',e=>{ if(e.button===0 && state==='fight'){ 
 function sceneActions(){
   if(state==='bed' && typeof BC!=='undefined' && BC && BC.fin && BC.fin.ph==='ask')          // ✧ the one decision that is his, as buttons too
     return [{k:'k', c:'K', t:'KEEP IT (inside)', hot:true}, {k:'x', c:'X', t:'NOT THIS TIME (outside)'}];
-  if(state==='bed' && typeof BC!=='undefined' && BC && BC.t>520 && !BC.kanvekOnly && Array.isArray(BC._SET) && BC._SET.length>1){
-    const B=[{k:'a', c:'◀', t:'POSITION'}, {k:'d', c:'▶', t:'POSITION', hot:true}];
-    if(BC.chosenPose!==undefined && !SETTINGS.manualPose) B.push({k:'w', c:'W', t:'↻ THEIR OWN ORDER'});
-    B.push({k:'space', c:'␣', t:'TO THE MORNING'}); return B; }
+  if(state==='bed' && typeof BC!=='undefined' && BC && BC.t>520 && !BC.kanvekOnly){
+    const B=[];
+    if(Array.isArray(BC._SET) && BC._SET.length>1){ B.push({k:'a', c:'◀', t:'POSITION'}, {k:'d', c:'▶', t:'POSITION'});
+      if(BC.chosenPose!==undefined && !SETTINGS.manualPose) B.push({k:'w', c:'W', t:'↻ THEIR OWN ORDER'}); }
+    if(bedSlapOk(BC)) B.push({k:'space', c:'🖐', t:'SLAP', hot:true});
+    B.push({k:'enter', c:'⏎', t:'TO THE MORNING'}); return B; }
   const D=DM; if(!D || state!=='domus') return [];
   const A=[];
   const SC0=D.scene; if(SC0 && (SC0.kind==='villalove'||SC0.kind==='escalate') && SC0.asked && !SC0.choice){      // 💞 / 🌾 the ask, as buttons too
@@ -24553,8 +24556,9 @@ function updateBed(dt){ const s=BC; s.t+=dt; const T=s.t;
      point of the beat is that the scene does not decide this for him. */
   const asking = !!(s.fin && s.fin.ph==='ask');
   // the discreet exit: once the door is shut, SPACE slips away to the morning
-  if(T<=520 || asking){ edge.space=false; edge.attack=false; }      // a press the scene cannot use yet is not kept for later
-  if(T>520 && !asking && consume('space')) s.t=Math.max(s.t,(s.dur||700)-2);
+  if(T<=520 || asking){ edge.space=false; edge.enter=false; edge.attack=false; }      // a press the scene cannot use yet is not kept for later
+  if(T>520 && !asking && consume('enter')) s.t=Math.max(s.t,(s.dur||700)-2);          // ⏭ ENTER slips away to the morning now…
+  try{ bedSlapUpdate(s, dt); }catch(e){}                                               // …because 🖐 SPACE is his hand
   /* ✦ YOU PICK THE NEXT ONE. ◀ ▶ walk through this country's own positions and hold the one you land on; W hands it back
      to the running order. (Not for her gift, and not while he is deciding.) */
   if(T>520 && !asking && !s.kanvekOnly && Array.isArray(s._SET) && s._SET.length>1){
@@ -25908,7 +25912,7 @@ function drawBedAfterProps(s,T,dx,dw){
     if(beat===0) pixelText('♥',hx0-16,pool?160:102,'#e26a8a',1.5);
     else if(beat===1) pixelText('♪',hx0+18,pool?166:108,'#f0d0da',1.2);
     else pixelText('✧',hx0+2,pool?156:98,'#ffd0da',1);
-    if(T>600 && T<(s.dur||700)-160) pixelText('[SPACE] slip away to morning',W-72,26,'rgba(200,176,96,.55)',1);
+    if(T>600 && T<(s.dur||700)-160) pixelText(bedSlapOk(s)? '[SPACE] slap   [ENTER] morning' : '[ENTER] slip away to morning',W-72,26,'rgba(200,176,96,.55)',1);
     if(T>560 && T<1100 && !MEDIUM_CENSOR) pixelText(BC.mode==='fun'? '~ just the two of them ~': pool?'~ the steam keeps its secrets ~':'~ the lamps burn low ~',W/2,248,'rgba(232,195,74,.75)',1);
     // THE VIGIL: five hours, counted like a watch on the walls
     if(s.len==='vigil'){
@@ -26158,7 +26162,7 @@ function drawShadowTheatre(s,T){
     const Zc=Z+(ZK-Z)*kp, Ox=SX0+((F[0]-6)-SX0)*kp, Oy=(SY0-22)+((F[1]-14)-(SY0-22))*kp, Ay=CAMY+((CAMY-12)-CAMY)*kp;
     s.camZ=Zc;
     ctx.save();
-    ctx.translate(CX,Ay); ctx.scale(Zc,Zc); ctx.translate(-Ox,-Oy);
+    { const k=bedSlapShake(s); ctx.translate(CX+k[0],Ay+k[1]); } ctx.scale(Zc,Zc); ctx.translate(-Ox,-Oy);   // (🖐 a slap kicks the camera)
     drawShadowPlay(s,T);
     ctx.restore(); }
   // the tier plate is a UI element, not scenery — it was riding inside the camera
@@ -28547,15 +28551,18 @@ function drawBedPose(vi, E){
   const coastB=(typeof rkHere==='function') && rkHere();
   const ST=bedStamina(s);
   const HF=s.nf.hf, HE0=s.nf.he==='cross'? 'flush' : s.nf.he;
-  const HE=(ST && STAM_TIERS[ST.tier].spent && bedStamLeft(s)<=0.02)? 'spent' : HE0;   // 💫 and once hers runs out, she is spent
+  const HE=bedSlapFace(s, (ST && STAM_TIERS[ST.tier].spent && bedStamLeft(s)<=0.02)? 'spent' : HE0);   // 💫 and once hers runs out, she is spent (🖐 and a slap startles her)
   const OH=(ST && STAM_TIERS[ST.tier].peak) || (((s.bigV||0)>=9)? 'overwhelmed' : 'oh');   // ✦ the peak of a beat
   const shut=Object.assign({}, HF, {shut:1, open:0});
   const IN1=lengthInches(him,1);
-  const HIM=(M)=>{ const a=(M.aro===undefined)? 1 : M.aro, IN=lengthInches(him,a);
+  const HIMx=(cc,M)=>{ M=bedSlapHim(s, vi, M); const a=(M.aro===undefined)? 1 : M.aro, IN=lengthInches(him,a);
     if(s && s.choice==='love' && s.fx && s.kind==='escalate') M=Object.assign({}, M, {noLen:true});                 // 💦 out — the finish draws it
-    return drawMateFig(c, c, Object.assign({look:him, bare:true, noFloorCloth:true, face:HF, lenIn:IN.now, diaIn:IN.dia, pxi:1.0, floor:base, aro:a}, M)); };
+    return drawMateFig(cc, cc, Object.assign({look:him, bare:true, noFloorCloth:true, face:HF, lenIn:IN.now, diaIn:IN.dia, pxi:1.0, floor:base, aro:a}, M)); };
+  const HIM=(M)=>HIMx(c,M);
   const HEAT=(s && s.heat)||0;                                                  // ✦ the night builds: flush, sweat, hair coming down
-  const HER=(F)=>drawFemFig(c, c, Object.assign({look:her, floor:base, t:T, expr:HE}, F, (F.blush!==undefined || HEAT>0.05)? {blush:clamp((F.blush||0)+HEAT*0.35,0,1)} : {}));
+  const HERx=(cc,F)=>{ const r=drawFemFig(cc, cc, Object.assign({look:her, floor:base, t:T, expr:HE}, F, (F.blush!==undefined || HEAT>0.05)? {blush:clamp((F.blush||0)+HEAT*0.35,0,1)} : {}));
+    if(r && r.seat) BED_SLAP_SEAT={vi, seat:r.seat, hip:r.hip, rs:r.rs}; return r; };   // 🖐 where her seat is, for his hand
+  const HER=(F)=>HERx(c,F);
   // mirror: draw about x, and bring the points it returns back into the room
   const MX=(x0,fn)=>{ c.save(); c.translate(x0,0); c.scale(-1,1); c.translate(-x0,0); let r=null; try{ r=fn(); }finally{ c.restore(); }
     if(r){ const o={}; for(const k in r){ const v=r[k]; o[k]=(Array.isArray(v) && v.length===2 && typeof v[0]==='number')? [2*x0-v[0], v[1]] : v; } return o; } return r; };
@@ -28743,6 +28750,7 @@ function drawBedPose(vi, E){
             hands: vi===21? {near:[post, base-44], far:[post+1, base-49]} : vi===24? {near:[cx0+33, base-30], far:[cx0+30, base-29]}
                    : {near:[cx0+34, base-62], far:[cx0+33, base-66]}};
     }
+    { const j=bedSlapJolt(s); if(j) herF=Object.assign({}, herF, {hip:[herF.hip[0]+j, herF.hip[1]-Math.abs(j)*0.3], rock:(herF.rock||0)+j*0.4}); }   // 🖐 the slap rocks her forward
     const HRd=HER(Object.assign({dry:true}, herF));
     const J=HRd.join, drive=d;
     // HIM, behind her, kneeling on the bed or standing, his hips at her seat
@@ -28752,10 +28760,12 @@ function drawBedPose(vi, E){
                    : {hip:hipH, lean:0.06+drive*0.12, headAng:0.2, face:HF, aim:J, aimK:1, clip:true, floor:top,
                       ankles:{near:[hipH[0]-17, top-1], far:[hipH[0]-15, top-1.5]},
                       hands:{near:[HRd.hip[0]+1, HRd.hip[1]-3], far:[HRd.hip[0]+2.5, HRd.hip[1]-4]}};
+    { const SH=bedSlapHand(s, hims.hands.near, HRd.seat, hims.hip, hims.lean); if(SH) hims.hands=Object.assign({}, hims.hands, {near:SH}); }   // 🖐 his near hand, mid-slap
     if(standing) shadow(cx0, base-1, 26);
     HIM(Object.assign({only:'far'}, hims)); HER(Object.assign({only:'far'}, herF));
     const HM=HIM(Object.assign({only:'main'}, hims)); const HR=HER(Object.assign({only:'main'}, herF));
     HER(Object.assign({only:'near'}, herF)); HIM(Object.assign({only:'near'}, hims));
+    try{ bedSlapMarks3(c, s, HR||HRd, hims.hands.near, hims, (mc)=>{ HERx(mc, Object.assign({only:'near'}, herF)); HIMx(mc, Object.assign({only:'near'}, hims)); }); }catch(e){}   // 🖐 and what it leaves on her (under his arm and her near leg)
     if(vi===13){ for(let i=0;i<16;i++){ const fy=(T*1.7+i*7)%80; c.globalAlpha=0.45; c.fillStyle='#bfe6f6'; c.fillRect(cx0+42+((i*3)%7)-(fy>30? (fy-30)*0.5 : 0), base-76+fy, 1.2, 4); } c.globalAlpha=1; STEAM(cx0, base-40, 8); }
     if(vi===24){ // her boots are still on
       c.fillStyle='#3a2a1c'; c.beginPath(); c.ellipse(cx0+29.5, base-25.5, 3.8, 2.2, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(HR.hip[0]+3, base-2, 3.8, 2.1, 0, 0, 7); c.fill(); }
@@ -30052,7 +30062,7 @@ function drawBreedPlace(s,T,place){
     ctx.globalAlpha=1; }
   if(s.poseName && s.poseFade>0.02){ ctx.globalAlpha=s.poseFade; pixelText('· '+s.poseName.toUpperCase()+' ·', W/2, H-14, hub? '#ffd08a' : '#ffb0d0', 0.9); ctx.globalAlpha=1; }
   drawBedStageUI(s);
-  if(T>220 && T<(s.dur||700)-120) pixelText('[SPACE] slip away to morning', W-72, 12, 'rgba(200,176,96,.55)', 1);
+  if(T>220 && T<(s.dur||700)-120) pixelText('[ENTER] slip away to morning', W-72, 12, 'rgba(200,176,96,.55)', 1);
   ctx.textAlign='left';
   for(const h of s.hearts){ ctx.globalAlpha=clamp(h.life/40,0,1); pixelText('♥', h.x, h.y, h.c||'#e26a8a', 1); } ctx.globalAlpha=1;
 }
@@ -30444,7 +30454,7 @@ function drawShadowPlay(s,T){
   /* ✦ AND FIRST THE CLOTHES COME OFF, on the new bodies — a beat of its own
      before the running order (not for her gift, which is its own thing) */
   const UND = (RIG && !s.kanvekOnly && s.forcePose===undefined)? BED_UNDRESS : 0;
-  const _T0 = 520+UND;
+  const _T0 = 520+UND; s.T0pos=_T0;
   const step=(((T-_T0)/BED_STEP)|0);
   /* ✧ AND THE PICTURE HOLDS while he is deciding. The running order is
      still the running order; this is one pose pinned for one beat. */
@@ -30465,7 +30475,7 @@ function drawShadowPlay(s,T){
      pressed back in, over and over. It is now the time since this position began, and it never goes back. */
   if(s.poseT0===undefined || s.poseT0>T) s.poseT0=T;
   const vt=Math.max(0, T-s.poseT0);
-  s.heat=clamp((T-_T0)/Math.max(200,(s.dur||700)-_T0),0,1);
+  s.heat=clamp((T-_T0)/Math.max(200,(s.dur||700)-_T0)+(s.slapHeat||0),0,1);
   const POSE_NAMES=['the embrace','the kiss','from behind','the ride','the lift','the sundial','the tangle','at rest',
                     'on the pool rim','the ledge','afloat',
                     'on the warm marble','the bench','under the spout',
@@ -50671,7 +50681,7 @@ const POV_DEF={on:false, pitch:0.55, zoom:1.0, bob:1.0, shake:1.0, look:true, ha
 const POV=Object.assign({}, POV_DEF);
 try{ const raw=localStorage.getItem('ss_pov'); if(raw){ const o=JSON.parse(raw); for(const k in POV_DEF) if(o[k]!==undefined && typeof o[k]===typeof POV_DEF[k]) POV[k]=o[k]; } }catch(e){}
 function povSave(){ try{ localStorage.setItem('ss_pov', JSON.stringify(POV)); }catch(e){} }
-let POV_BODY=null, POV_SEEN=0, POV_CV=null, POV_SN=null, POV_PREV=null, POV_SCR=null, POV_FRAMES=0;
+let POV_BODY=null, POV_SEEN=0, POV_CV=null, POV_SN=null, POV_PREV=null, POV_SCR=null, POV_FRAMES=0, POV_PAL=null, POV_PAL_N=0, POV_PAL_SIG='', POV_SHEET=null, POV_SHEET_K='';
 const POV_ST={d0:0, push:0, wy:[0,0], wv:[0,0], wx:[0,0], hit:[0,0], rock0:0, hL:null, hR:null, lx:0, ly:0, tx:0, ty:0, blink:0, nextBlink:200, slapPh:0, t0:0, flash:0, hk0:0, last:0, sweat:[], pulse:0, ld:0, parts:[]};
 function povNow(){ return (typeof performance!=='undefined'? performance.now() : Date.now())/16.667; }
 function povAdultOk(){ try{ return !!ADULT; }catch(e){ return false; } }
@@ -50706,7 +50716,7 @@ function povRender(P){
   try{ povAdapt(); }catch(e){}
   if(!POV_CV || POV_CV.width!==480*POV_S){ POV_CV=document.createElement('canvas'); POV_CV.width=480*POV_S; POV_CV.height=270*POV_S; }
   let g=POV_CV.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.clearRect(0,0,POV_CV.width,POV_CV.height); g.setTransform(POV_S,0,0,POV_S,0,0);   // ✦ painted at 3×, in the game's units
-  const ST=POV_ST, T=P.T, her=P.her||{}, he=P.he||{}, look=P.wlook||{}, hlook=he.look||{};
+  const ST=POV_ST, T=P.T, her=P.her||{}, he=P.he||{}, look=P.wlook||{}, hlook=he.look||{}; window.__POVST=ST;
   const B=look.body||{}, bv=(k,d)=>B[k]===undefined? d : B[k];
   const be=bv('booty',6), wa=bv('waist',6), bu=bv('bust',6), hq=bv('hairq',6);
   const skin=povHex(look.skin||'#e6bd94'), skinSh=povSh(skin,-34), skinDk=povSh(skin,-58), skinHi=povSh(skin,24), skinWm=povMix(skin,'#d8605a',0.30);
@@ -50721,16 +50731,19 @@ function povRender(P){
 
   /* ---- the springs: the cheeks answer every stroke and every slap ---- */
   ST.push+=(drive-ST.push)*0.35;
-  const imp=clamp(vel*2.4,-1.2,1.2);
-  for(let i=0;i<2;i++){
-    ST.wv[i]+=-0.16*ST.wy[i]-0.085*ST.wv[i]+imp*(0.9+i*0.12)*(0.5+be*0.07)+ (Math.random()-0.5)*0.0;
-    ST.wy[i]+=ST.wv[i];
+  const dtf=clamp(T-(ST.sprT===undefined? T-1 : ST.sprT),1,3); ST.sprT=T;                 // (per tick, whatever the frame rate)
+  const imp=clamp(vel/dtf*2.0,-1.2,1.2);
+  for(let n=0;n<Math.round(dtf);n++) for(let i=0;i<2;i++){
+    /* ✦ a firmer, better-damped spring: it was soft and driven right at its own pace, so it swung ±15 and more and threw her
+       cheeks thirty pixels up and down — a gap opened under her back and the whole view seemed to shudder */
+    ST.wv[i]+=-0.22*ST.wy[i]-0.22*ST.wv[i]+imp*(0.95+i*0.10)*(0.5+be*0.07);
+    ST.wy[i]=clamp(ST.wy[i]+ST.wv[i],-6,6);
     ST.wx[i]+=(-0.2*ST.wx[i]); }
   /* a slap: his hand arriving on the seat (or her rock jumping) */
   let slap=0;
   if(P.hit || (he.hands==='seat' && he.handK!==undefined && ST.hk0<0.9 && he.handK>=0.9) || rv>0.28){ slap=1; }
   if(he.handK!==undefined) ST.hk0=he.handK; else ST.hk0=0;
-  if(slap){ const side=(P.hitSide!==undefined? P.hitSide : (Math.random()<0.5? 0 : 1)); ST.hit[side]=1; ST.wv[side]+=3.4*(0.7+be*0.05); ST.wx[side]+=(side? 1 : -1)*3.0; ST.flash=1; ST.slapPh=T; }
+  if(slap){ const side=(P.hitSide!==undefined? P.hitSide : (Math.random()<0.5? 0 : 1)); ST.hit[side]=1; ST.wv[side]+=3.0*(0.7+be*0.05); ST.wx[side]+=(side? 1 : -1)*2.2; ST.flash=1; ST.slapPh=T; }
   ST.hit[0]*=0.975; ST.hit[1]*=0.975; ST.flash*=0.90;
 
   /* ---- the camera: breathing, the stroke's push, a roll with her rock, a drift if asked ---- */
@@ -50767,7 +50780,10 @@ function povRender(P){
   try{ povBokeh(g, pal, LX, T); }catch(e){}
   if(P.bare || (her.pose||'wall')==='super'){ try{ const hzB=96-POV.pitch*30+LY*0.2, bsB=0.90+be*0.030, sY=172+(POV.pitch-0.5)*30; let acc='#8a2a1a'; try{ acc=BR_ACCENT[bedRoomFam()]||acc; }catch(e){}
       g.save(); g.translate(240+camX, 150+camY); g.rotate(roll*0.6); g.scale(Z,Z); g.translate(-240-LX*0.28, -150-LY*0.28);
-      povBedSheet(g, {hz:hzB, seatCx:240, seatY:sY, ry:39*bsB, T, acc}); g.restore(); }catch(e){} }
+      const k=POV_S+'|'+Math.round(hzB*2)+'|'+Math.round(sY)+'|'+Math.round(bsB*100)+'|'+acc;          // ✦ painted once, laid in each frame
+      if(POV_SHEET_K!==k){ if(!POV_SHEET) POV_SHEET=document.createElement('canvas'); POV_SHEET.width=600*POV_S; POV_SHEET.height=320*POV_S;
+        const sg=POV_SHEET.getContext('2d'); sg.setTransform(POV_S,0,0,POV_S,60*POV_S,0); povBedSheet(sg, {hz:hzB, seatCx:240, seatY:sY, ry:39*bsB, T, acc}); POV_SHEET_K=k; }
+      g.drawImage(POV_SHEET, -60, 0, 600, 320); g.restore(); }catch(e){} }
   /* ============ HER, from behind and above ============ */
   const gMain=g; g=povLayer(0);                          // ✦ she is painted on her own layer, so her skin can take its surface
   g.save();
@@ -50848,7 +50864,7 @@ function povRender(P){
   /* ---- the seat: two cheeks, each its own spring ---- */
   const cheek=(side)=>{
     const s=side? 1 : -1, w=ST.wy[side], wxs=ST.wx[side];
-    const cx=seatCx+s*gap+wxs*0.6, cy=seatY+w*1.8+Math.max(0,w)*0.6;
+    const cx=seatCx+s*gap+wxs*0.6, cy=seatY+w*1.25+Math.max(0,w)*0.3;
     const sqX=1+clamp(w*0.012,-0.08,0.08)+(ST.hit[side]*0.045), sqY=1-clamp(w*0.020,-0.12,0.12)-(ST.hit[side]*0.05);
     const CR=()=>{ g.beginPath(); g.moveTo(cx-s*rx*0.32*0, cy-ry*0.94*sqY);
       g.bezierCurveTo(cx+s*rx*0.45*sqX,cy-ry*1.02*sqY, cx+s*rx*1.08*sqX,cy-ry*0.62*sqY, cx+s*rx*1.05*sqX,cy+ry*0.08*sqY);
@@ -50869,8 +50885,11 @@ function povRender(P){
     g.fillStyle=povGrad(g,0,cy+ry*0.35,0,cy+ry*1.0,[[0,'rgba(60,24,22,0)'],[1,'rgba(40,14,14,.55)']]); g.fillRect(cx-rx*1.3,cy+ry*0.2,rx*2.6,ry*1.0);
     g.fillStyle=povGrad(g,0,cy+ry*0.78,0,cy+ry*1.0,[[0,'rgba(255,170,110,0)'],[1,'rgba(255,170,110,.18)']]); g.fillRect(cx-rx*1.3,cy+ry*0.7,rx*2.6,ry*0.4);
     // the blush where it has been slapped, and the hand that did it
-    const h=ST.hit[i]; if(h>0.04){ g.fillStyle='rgba(214,52,52,'+(0.55*h).toFixed(2)+')'; g.beginPath(); g.ellipse(cx+s*rx*0.28,cy-ry*0.05,rx*0.5,ry*0.55,s*0.2,0,7); g.fill();
-      g.fillStyle='rgba(168,22,30,'+(0.45*h).toFixed(2)+')'; for(let f=0;f<4;f++){ g.beginPath(); g.ellipse(cx+s*rx*(0.10+f*0.13),cy-ry*(0.36-f*0.04),rx*0.045,ry*0.18,s*0.5,0,7); g.fill(); } }
+    const h=ST.hit[i]; if(h>0.04){ g.fillStyle='rgba(232,120,116,'+(0.22*h).toFixed(2)+')'; g.beginPath(); g.ellipse(cx+s*rx*0.28,cy-ry*0.05,rx*0.5,ry*0.55,s*0.2,0,7); g.fill(); }
+    /* 🖐 the handprints: every slap of the night, where it landed, at its own age */
+    if(P.slaps && P.slaps.length){ const sore=slapSoreness(P.slaps, P.slapT, i); if(sore>0.01){ g.fillStyle=povRad(g,cx+s*rx*0.2,cy,rx*0.1,rx*1.1,[[0,'rgba(232,124,120,'+sore.toFixed(3)+')'],[1,'rgba(232,124,120,'+(sore*0.35).toFixed(3)+')']]); g.fillRect(cx-rx*1.2,cy-ry*1.1,rx*2.4,ry*2.2); }
+      for(const m of P.slaps){ if(m.side!==i) continue; const age=P.slapT-m.t; if(age<0) continue;
+        slapPrint(g, cx+s*rx*(0.20+m.jx*0.6), cy-ry*(0.06-m.jy*0.6), rx*1.30, -Math.PI/2+s*0.30+m.ja*0.6, m, age, POV_S*Z, s); } }
     g.restore();
     // a highlight, and the sheen that moves with the stroke
     const sx=cx+s*rx*0.36+Math.sin(T*0.1)*0.6*drive, sy=cy-ry*0.45+ST.wy[i]*0.6;
@@ -50960,7 +50979,7 @@ function povRender(P){
     g.restore(); }
   g.restore();
   { const L0=g; povFinishSkin(L0, {x0:60, y0:20, x1:420, y1:270, lx:pal.lx, ly:pal.ly, warm:0.9, ao:1, rim:1, tex:0.32, sweat:clamp(aro*0.9+drive*0.2-0.3,0,1), T});
-    g=gMain; g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(L0.canvas,0,0); g.restore(); }
+    g=gMain; povLayerBlit(g, L0, 40, 0, 440, 270); }
 
   /* ---- the heat of it: steam rising off the place they meet, sweat, sparks and a pulse on every stroke ---- */
   if(false && POV.steam && P.he){
@@ -50982,62 +51001,111 @@ function povRender(P){
       else if(q.k==='drop'){ q.y+=q.vy; q.vy+=0.012; g.fillStyle='rgba(255,252,240,'+(0.75*(1-t)).toFixed(2)+')'; g.beginPath(); g.ellipse(q.x,q.y,q.r*0.7,q.r*1.4,0,0,7); g.fill(); }
       else { q.x+=q.vx; q.y+=q.vy; const a=Math.sin(t*Math.PI); g.fillStyle='rgba(255,110,150,'+(0.9*a).toFixed(2)+')'; const h=q.r; g.fillRect(q.x-h,q.y-h*0.6,h*0.8,h*0.8); g.fillRect(q.x+h*0.2,q.y-h*0.6,h*0.8,h*0.8); g.fillRect(q.x-h,q.y+h*0.1,h*2,h*0.8); g.fillRect(q.x-h*0.5,q.y+h*0.8,h,h*0.7); } }
     g.restore(); }
-  /* ---- HIS LENGTH, at his real inches: up from below, in perspective, into the cleft of her seat ---- */
+  /* ---- ✦ HIS LENGTH, REDRAWN. It was a pale pole: lighter than the arms beside it, the same width all the way, its
+     far end parallaxing on a different camera from her so it slid about her, and on every draw it came loose — the
+     head floated in mid-air under her with nothing joining it to anyone. Now:
+       - it is his own skin, flushed a shade;
+       - its girth and length are his real inches, in perspective (wider near the eye);
+       - its far end is locked to her: it goes into her and stays there, and you see only the part that is out;
+       - its root is his own body, which comes up to meet her seat on the push and falls back on the draw;
+       - the dorsal vein runs along the top, toward you, with smaller ones off it;
+       - the part that has just been inside shines wet;
+       - her skin hugs him where he enters.
+     At the finish he draws out and the head comes free. ---- */
+  let himL=null, postFX=null;
   if(P.he){
     let LI={now:7,hard:7,dia:2}; try{ LI=lengthInches({body:((typeof BW!=='undefined'&&BW&&BW.rec&&BW.rec.myth)? Object.assign({},hlook.body||{},{secret:Math.max(10,(hlook.body&&hlook.body.secret)||0)}) : (hlook.body||(typeof G!=='undefined'&&G&&G.body)||{}))}, aro); }catch(e){}
     const inch=clamp(Math.max(LI.now||7,(LI.hard||7)*0.92),3,26), dia=clamp(LI.dia||2,1,5);
-    g.save(); g.translate(240+camX*0.6, 150+camY*0.6); g.rotate(roll*0.6); g.scale(Z,Z); g.translate(-240-LX*0.28, -150-LY*0.28);
-    const cx=seatCx+Math.sin(T*0.012)*0.6, EY=seatY+ry*0.50, BY=282;           // where he goes in, and where his body is (off the bottom)
-    let push=clamp(ST.push,0,1); let pullK=0;
+    let push=clamp(ST.push,0,1), pullK=0;
     try{ if(typeof BW!=='undefined'&&BW&&BW.rec&&BW.rec.myth&&BW.beat&&BW.beat.dur){ const fr=BW.t/BW.beat.dur; pullK=clamp((fr-0.88)/0.1,0,1); if(pullK>0){ push=push*(1-pullK)*(1-pullK); } } }catch(e){}
-    const depth=clamp(0.05+1.05*push,0,1);                         // how far in he is, by the stroke
-    const outPx=Math.min(inch*3.6, 96)*Math.pow(1-depth,1.2);                                // how much of him is out in the light, past the cleft
-    const tipY=EY+outPx, len=BY-tipY;
-    g.save(); g.beginPath(); g.rect(0,EY+(1-push)*2,480,300); g.clip();    // he goes INTO her: nothing of him shows above the cleft
-    window.__lenD={inch,dia,EY,tipY,len,seatY,ry,cx,push,wT:dia*4.6};
-    const wT=dia*4.6, wB=dia*7.6;                                                // half-widths: narrow at the far end, wide at the near end
-    const wAt=(y)=>wT+(wB-wT)*clamp((y-tipY)/Math.max(1,len),0,1);
-    const hotC=povMix(hskin,'#ff9a7a',0.22+0.18*aro), sk=povMix(hotC,'#ffe0c4',0.20), sh=povMix(hskinSh,'#9a5a4a',0.30), hi=povMix(hskinHi,'#fff2e4',0.35);
-    // a soft shadow he casts on her, and where she closes round him
-    
-    // the shaft
-    const shaftPath=()=>{ g.beginPath(); g.moveTo(cx-wT,tipY+4); g.bezierCurveTo(cx-wT-0.5,tipY+len*0.35,cx-wB+1,BY-len*0.30,cx-wB,BY); g.lineTo(cx+wB,BY); g.bezierCurveTo(cx+wB-1,BY-len*0.30,cx+wT+0.5,tipY+len*0.35,cx+wT,tipY+4); g.closePath(); };
-    shaftPath(); g.fillStyle=povGrad(g,cx-wB,0,cx+wB,0,[[0,sh],[0.16,sk],[0.42,hi],[0.62,sk],[0.88,sh],[1,povSh(sh,-18)]]); g.fill();
-    g.save(); shaftPath(); g.clip();
-    // form shading down the length: lighter toward the camera, shadowed in the cleft
-    g.fillStyle=povGrad(g,0,tipY,0,BY,[[0,'rgba(40,10,14,.34)'],[0.25,'rgba(60,20,20,.04)'],[0.75,'rgba(255,240,225,.10)'],[1,'rgba(20,6,6,.30)']]); g.fillRect(cx-wB-4,tipY,wB*2+8,len+4);
-    // veins, branching, soft
-    g.lineCap='round'; g.strokeStyle='rgba(112,70,128,.30)'; g.lineWidth=1.5;
-    for(const o of [-0.52,-0.05,0.46]){ g.beginPath(); g.moveTo(cx+o*wT,tipY+14); g.bezierCurveTo(cx+o*(wT+wB)*0.55+Math.sin(o*9)*2,tipY+len*0.30,cx+o*(wT+wB)*0.35,tipY+len*0.62,cx+o*wB*0.95,BY-2); g.stroke(); }
-    g.lineWidth=0.9; g.strokeStyle='rgba(112,70,128,.22)'; g.beginPath(); g.moveTo(cx-wT*0.2,tipY+len*0.34); g.quadraticCurveTo(cx+wT*0.5,tipY+len*0.46,cx+wB*0.55,tipY+len*0.58); g.stroke();
-    // a long wet highlight, brighter on the stroke, and a warm rim on the dark side
-    g.fillStyle='rgba(255,250,240,'+(0.24+0.18*push+aro*0.1).toFixed(2)+')'; g.beginPath(); g.moveTo(cx-wT*0.34,tipY+10); g.lineTo(cx-wT*0.10,tipY+10); g.lineTo(cx-wB*0.12,BY); g.lineTo(cx-wB*0.40,BY); g.closePath(); g.fill();
-    g.strokeStyle='rgba(255,150,110,.30)'; g.lineWidth=1.4; g.beginPath(); g.moveTo(cx+wT-0.5,tipY+8); g.bezierCurveTo(cx+wT,tipY+len*0.35,cx+wB-1.5,BY-len*0.3,cx+wB-1.5,BY); g.stroke();
-    g.restore();
-    // the head: a flared glans with its rim, wet and a shade pinker, the slit, a shine — and a throb with each stroke
-    const gw=wT*1.22*(1+0.03*Math.sin(T*0.3)*aro), gh=wT*1.15, gy=tipY+3;
-    g.beginPath(); g.moveTo(cx-wT*0.98,gy+7); g.bezierCurveTo(cx-gw-1.5,gy+4,cx-gw,gy-gh*0.8,cx,gy-gh); g.bezierCurveTo(cx+gw,gy-gh*0.8,cx+gw+1.5,gy+4,cx+wT*0.98,gy+7); g.quadraticCurveTo(cx,gy+wT*0.62,cx-wT*0.98,gy+7); g.closePath();
-    g.fillStyle=povRad(g,cx-gw*0.3,gy-gh*0.45,1,gw*1.7,[[0,povMix(hskin,'#ff9aa4',0.62)],[0.55,povMix(hskin,'#d5505e',0.66)],[1,povMix(hskin,'#8e2a3c',0.74)]]); g.fill();
-    g.strokeStyle='rgba(110,26,44,.55)'; g.lineWidth=1.1; g.beginPath(); g.moveTo(cx-wT*0.98,gy+7); g.quadraticCurveTo(cx,gy+wT*0.62,cx+wT*0.98,gy+7); g.stroke();
-    g.fillStyle='rgba(64,8,24,.65)'; g.fillRect(cx-0.7,gy-gh+1,1.4,gh*0.38);                      // the slit
-    g.fillStyle='rgba(255,250,248,.62)'; g.beginPath(); g.ellipse(cx-gw*0.34,gy-gh*0.45,gw*0.20,gh*0.14,-0.5,0,7); g.fill();
-    if(aro>0.55 && push>0.4){ g.fillStyle='rgba(255,252,246,.8)'; g.beginPath(); g.ellipse(cx+0.5,gy-gh+2,1.2,1.7,0,0,7); g.fill(); }   // a bead at the tip
-    g.restore();
-    { // arousal: a warm flush at the edges that rises with the rhythm and breathes with her; at the pull-out it blooms, trembles, and eases
-      const rate=clamp(ST.push,0,1), br=0.5+0.5*Math.sin(((typeof T!=='undefined'?T:Date.now()/16))*0.09), fl=clamp(0.05+0.16*rate+0.18*pullK*(1-pullK)*4,0,0.42);
-      const vg=g.createRadialGradient(240,150,70,240,150,300); vg.addColorStop(0,'rgba(255,90,140,0)'); vg.addColorStop(1,'rgba(255,70,120,'+(fl*(0.7+0.3*br)).toFixed(3)+')'); g.fillStyle=vg; g.fillRect(0,0,480,300);
-      if(pullK>0.05&&pullK<0.95){ g.fillStyle='rgba(255,240,200,'+(0.18*Math.sin(pullK*Math.PI)).toFixed(3)+')'; g.fillRect(0,0,480,300); }
-      if(pullK>0.6){ g.save(); g.globalAlpha=(pullK-0.6)*2; g.fillStyle='#ffd0e0'; g.font='bold 9px sans-serif'; g.fillText('he pulls out, shaking',170,250); g.restore(); } }
-    // where the cheeks close over him: the dark of the cleft, back over the top of the glans
-    g.fillStyle=povRad(g,cx,EY,1,wT*1.9+outPx*0.5,[[0,'rgba(24,6,8,.55)'],[1,'rgba(24,6,8,0)']]); g.beginPath(); g.ellipse(cx,EY,wT*1.9,Math.max(6,outPx*0.6+8),0,0,7); g.fill();
-    // his inches, as a small gilt tag
-    const lb=inch.toFixed(1)+'\u2033', ty=(tipY+BY)/2; g.font='bold 11px monospace'; g.textAlign='left'; const tw=g.measureText(lb).width;
-    g.fillStyle='rgba(20,10,8,.78)'; g.fillRect(cx+wB+10,ty-11,tw+10,16); g.strokeStyle='rgba(232,195,74,.85)'; g.lineWidth=1; g.strokeRect(cx+wB+10,ty-11,tw+10,16); g.fillStyle='#ffe296'; g.fillText(lb,cx+wB+15,ty+1);
-    g.restore(); }
+    const depth=clamp(0.05+1.05*push,0,1);
+    // her space (the camera at full strength) and his (nearer the eye: 0.6), both to the screen
+    const map=(k,x,y)=>{ const r=roll*k, cs=Math.cos(r), sn=Math.sin(r), ux=(x-240-LX*0.28)*Z, uy=(y-150-LY*0.28)*Z; return [240+camX*k+ux*cs-uy*sn, 150+camY*k+ux*sn+uy*cs]; };
+    const wyA=(ST.wy[0]+ST.wy[1])*0.5;
+    const E=map(1, seatCx, seatY+ry*0.52+wyA*1.25);                                   // where he goes into her
+    const inPx=Math.min(inch*6.4, 132), outK=0.16+0.64*Math.pow(1-depth,1.05);       // his length at her scale (8″ is about half her seat), and how much is out
+    const B=map(0.6, 240+(seatCx-240)*0.6, seatY+ry*0.52+4+inPx*outK);               // his root, rising to her on the push
+    let dx=E[0]-B[0], dy=E[1]-B[1]; const Ls=Math.hypot(dx,dy)||1, u=[dx/Ls,dy/Ls], n=[-u[1],u[0]];
+    const tg=pullK*(inPx*0.45), TP=[E[0]-u[0]*tg, E[1]-u[1]*tg];                     // at the finish the head comes out
+    const wE=dia*4.4*Z, wB=dia*6.1*Z;                                                  // half-widths: the far end, the near end (perspective)
+    const sk=povMix(hskin,'#b0504a',0.10+0.10*aro), lit=povMix(sk,'#fff0e0',0.30), shd=povMix(sk,'#1a0806',0.42), dk=povMix(sk,'#0e0404',0.62);
+    const hhair=povHex((hlook&&hlook.hair)||'#241810');
+    window.__lenD={inch,dia,E,B,Ls,depth,pullK};
+    himL=povLayer(1); const h=himL; h.save(); h.setTransform(POV_S,0,0,POV_S,0,0);
+    // --- his body, close under the eye and out of the lamp: the low belly, rising to meet her ---
+    if(P.bare){ const bx=B[0], by=B[1], W0=wB*1.9, W1=150*Z;
+      h.fillStyle=povGrad(h,0,by-8,0,282,[[0,povMix(sk,'#000000',0.22)],[0.18,povMix(sk,'#000000',0.42)],[0.6,povMix(sk,'#000000',0.66)],[1,povMix(sk,'#000000',0.84)]]);
+      h.beginPath(); h.moveTo(bx-W1,284); h.bezierCurveTo(bx-W1*0.80,by+28, bx-W0*1.6,by+1, bx,by-4); h.bezierCurveTo(bx+W0*1.6,by+1, bx+W1*0.80,by+28, bx+W1,284); h.closePath(); h.fill();
+      h.strokeStyle=povRGBA(lit,0.22); h.lineWidth=1.1; h.beginPath(); h.moveTo(bx-W0*2.8,by+12); h.bezierCurveTo(bx-W0*1.3,by-1,bx+W0*1.3,by-1,bx+W0*2.8,by+12); h.stroke();   // its lit upper edge
+      h.strokeStyle=povRGBA(dk,0.35); h.lineWidth=1.6; h.beginPath(); h.moveTo(bx,by+16); h.quadraticCurveTo(bx+1,by+50,bx-1,284); h.stroke();                     // the line down the middle of him
+      // the hair at the root: a soft dark patch, and short fine curls thinning outward
+      h.fillStyle=povRad(h,bx,by+4,1,wB*2.6,[[0,povRGBA(hhair,0.75)],[0.6,povRGBA(hhair,0.35)],[1,povRGBA(hhair,0)]]); h.beginPath(); h.ellipse(bx,by+4,wB*2.6,wB*1.3,0,0,7); h.fill();
+      const R=slapRand(7331); h.lineCap='round'; h.lineWidth=0.45;
+      for(let i=0;i<46;i++){ const a=R()*Math.PI*2, rr=Math.pow(R(),0.7), x=bx+Math.cos(a)*rr*wB*2.5, y=by+3+Math.sin(a)*rr*wB*1.2, l=1.2+R()*1.6;
+        h.strokeStyle=povRGBA(i%3? hhair : povSh(hhair,30),(0.55-rr*0.4)); h.beginPath(); h.moveTo(x,y); h.quadraticCurveTo(x+l*0.6*(R()-0.5)*2,y-l*0.7,x+l*(R()-0.5),y-l); h.stroke(); } }
+    // --- the shaft ---
+    const L=(p,q,t)=>[p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t];
+    const C=L(B,TP,0.5);
+    const edge=(s)=>{ const wm=(wE+wB)*0.5; return {b:[B[0]+n[0]*wB*s, B[1]+n[1]*wB*s], m:[C[0]+n[0]*wm*s*1.02, C[1]+n[1]*wm*s*1.02], t:[TP[0]+n[0]*wE*s, TP[1]+n[1]*wE*s]}; };
+    const eL=edge(-1), eR=edge(1);
+    const shaft=()=>{ h.beginPath(); h.moveTo(eL.b[0],eL.b[1]); h.quadraticCurveTo(eL.m[0],eL.m[1],eL.t[0],eL.t[1]); h.lineTo(eR.t[0],eR.t[1]); h.quadraticCurveTo(eR.m[0],eR.m[1],eR.b[0],eR.b[1]);
+      h.quadraticCurveTo(B[0]-u[0]*wB*0.5, B[1]-u[1]*wB*0.5, eL.b[0],eL.b[1]); h.closePath(); };
+    h.save();
+    if(tg<0.5){ h.beginPath(); h.moveTo(E[0]+n[0]*600,E[1]+n[1]*600); h.lineTo(E[0]-n[0]*600,E[1]-n[1]*600); h.lineTo(E[0]-n[0]*600-u[0]*700,E[1]-n[1]*600-u[1]*700); h.lineTo(E[0]+n[0]*600-u[0]*700,E[1]+n[1]*600-u[1]*700); h.closePath(); h.clip(); }   // he is IN her: nothing past the entry
+    shaft(); h.fillStyle=povGrad(h,C[0]-n[0]*wB,C[1]-n[1]*wB,C[0]+n[0]*wB,C[1]+n[1]*wB,[[0,dk],[0.12,shd],[0.34,sk],[0.46,lit],[0.62,sk],[0.86,shd],[1,dk]]); h.fill();
+    h.save(); shaft(); h.clip();
+    // form along the length: into her shadow at the far end, out of the lamp at the near end
+    h.fillStyle=povGrad(h,TP[0],TP[1],B[0],B[1],[[0,'rgba(24,6,8,.46)'],[0.16,'rgba(24,6,8,0)'],[0.78,'rgba(0,0,0,0)'],[1,'rgba(8,2,2,.40)']]); h.fillRect(0,0,480,300);
+    // the dorsal vein, toward the eye, with two smaller ones off it
+    const Pt=(t,o)=>{ const p=L(B,TP,t), w=wB+(wE-wB)*t; return [p[0]+n[0]*w*o, p[1]+n[1]*w*o]; };
+    h.lineCap='round';
+    const vein=(pts,lw,a)=>{ h.strokeStyle=povRGBA(povMix(sk,'#3a2a5a',0.40),a); h.lineWidth=lw; h.beginPath(); h.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++){ const q=pts[i], p0=pts[i-1]; h.quadraticCurveTo(p0[0]+(q[0]-p0[0])*0.5+n[0]*0.8, p0[1]+(q[1]-p0[1])*0.5+n[1]*0.8, q[0], q[1]); } h.stroke();
+      h.strokeStyle=povRGBA(lit,a*0.55); h.lineWidth=lw*0.4; h.beginPath(); h.moveTo(pts[0][0]-n[0]*lw*0.6,pts[0][1]-n[1]*lw*0.6); for(let i=1;i<pts.length;i++) h.lineTo(pts[i][0]-n[0]*lw*0.6,pts[i][1]-n[1]*lw*0.6); h.stroke(); };
+    vein([Pt(0.04,0.10),Pt(0.25,-0.04),Pt(0.48,0.12),Pt(0.70,0.02),Pt(0.92,0.10)], 1.5*Z, 0.42);
+    vein([Pt(0.30,-0.03),Pt(0.42,-0.36),Pt(0.58,-0.62)], 0.8*Z, 0.30);
+    vein([Pt(0.55,0.10),Pt(0.66,0.42),Pt(0.80,0.58)], 0.75*Z, 0.26);
+    // the skin gathering softly near the root
+    h.strokeStyle=povRGBA(dk,0.20); h.lineWidth=0.6; for(let i=0;i<3;i++){ const a=Pt(0.05+i*0.045,-0.8), b=Pt(0.05+i*0.045,0.8), c2=Pt(0.07+i*0.045,0); h.beginPath(); h.moveTo(a[0],a[1]); h.quadraticCurveTo(c2[0],c2[1],b[0],b[1]); h.stroke(); }
+    // wet: a glossy stripe, brightest on the length that was just inside her, and a few beads catching the lamp
+    { const wetT=clamp(1-(outK-0.16)*inPx/Math.max(1,Ls),0,1);              // where along him the wet band begins
+      const s0=Pt(0,-0.38), s1=Pt(1,-0.30), s2=Pt(1,-0.16), s3=Pt(0,-0.22);
+      const gg=h.createLinearGradient(B[0],B[1],TP[0],TP[1]); gg.addColorStop(0,'rgba(255,250,240,.08)'); gg.addColorStop(clamp(wetT,0.01,0.98),'rgba(255,250,240,'+(0.16+0.10*aro).toFixed(2)+')'); gg.addColorStop(1,'rgba(255,252,246,'+(0.50+0.14*aro).toFixed(2)+')');
+      h.fillStyle=gg; h.beginPath(); h.moveTo(s0[0],s0[1]); h.lineTo(s1[0],s1[1]); h.lineTo(s2[0],s2[1]); h.lineTo(s3[0],s3[1]); h.closePath(); h.fill();
+      h.fillStyle='rgba(255,255,255,'+(0.35+0.25*aro).toFixed(2)+')'; for(let i=0;i<5;i++){ const t=wetT+(1-wetT)*((i*0.37+0.11)%1), q=Pt(t,-0.30+((i*0.53)%0.5)); h.beginPath(); h.ellipse(q[0],q[1],0.55*Z,0.8*Z,Math.atan2(u[1],u[0]),0,7); h.fill(); }
+      h.strokeStyle='rgba(255,170,130,.26)'; h.lineWidth=1.1*Z; h.beginPath(); const r0=Pt(0.02,0.86), r1=Pt(0.5,0.88), r2=Pt(0.98,0.86); h.moveTo(r0[0],r0[1]); h.quadraticCurveTo(r1[0],r1[1],r2[0],r2[1]); h.stroke(); }   // the warm rim off the sheet, on the far side
+    // the shadow her body throws on him just below where he enters
+    if(tg<0.5){ h.fillStyle=povGrad(h,E[0],E[1],E[0]-u[0]*9*Z,E[1]-u[1]*9*Z,[[0,'rgba(30,8,10,.62)'],[1,'rgba(30,8,10,0)']]); h.fillRect(0,0,480,300); }
+    h.restore();
+    // the head, when it comes out at the finish
+    if(tg>=0.5){ const a=Math.atan2(u[1],u[0])+Math.PI/2, gw=wE*1.22*(1+0.03*Math.sin(T*0.3)*aro), gh=wE*1.25;
+      h.save(); h.translate(TP[0],TP[1]); h.rotate(a);
+      h.beginPath(); h.moveTo(-wE*0.98,3); h.bezierCurveTo(-gw-1.2,0,-gw,-gh*0.8,0,-gh); h.bezierCurveTo(gw,-gh*0.8,gw+1.2,0,wE*0.98,3); h.quadraticCurveTo(0,wE*0.55,-wE*0.98,3); h.closePath();
+      h.fillStyle=povRad(h,-gw*0.3,-gh*0.45,1,gw*1.7,[[0,povMix(sk,'#f0a0a0',0.40)],[0.55,povMix(sk,'#b8505a',0.42)],[1,povMix(sk,'#5a1a24',0.55)]]); h.fill();
+      h.strokeStyle=povRGBA(povMix(sk,'#3a0a14',0.6),0.6); h.lineWidth=0.9*Z; h.beginPath(); h.moveTo(-wE*0.98,3); h.quadraticCurveTo(0,wE*0.55,wE*0.98,3); h.stroke();
+      h.fillStyle='rgba(255,250,248,.55)'; h.beginPath(); h.ellipse(-gw*0.34,-gh*0.5,gw*0.20,gh*0.13,-0.5,0,7); h.fill();
+      h.restore(); }
+    h.restore();
+    window.__lenD.E=E;
+    // drawn over everything of his: her skin closing round him, the warmth of it, his inches
+    postFX=(g2)=>{ g2.save();
+      if(tg<0.5){ const fl=povMix(skin,'#d8605a',0.30), a=Math.atan2(u[1],u[0])+Math.PI/2;
+        g2.save(); g2.translate(E[0],E[1]); g2.rotate(a);
+        g2.fillStyle=povRad(g2,0,-2,1,wE*2.2,[[0,'rgba(24,6,8,.55)'],[1,'rgba(24,6,8,0)']]); g2.beginPath(); g2.ellipse(0,-2,wE*2.2,6*Z,0,0,7); g2.fill();     // the dark where she closes
+        g2.fillStyle=povGrad(g2,0,-2.4*Z,0,2.2*Z,[[0,povSh(fl,18)],[0.6,fl],[1,povSh(fl,-30)]]); g2.beginPath(); g2.moveTo(-wE*1.30,0.4*Z); g2.quadraticCurveTo(0,-3.6*Z,wE*1.30,0.4*Z); g2.quadraticCurveTo(0,1.8*Z,-wE*1.30,0.4*Z); g2.closePath(); g2.fill();   // her skin, hugging him
+        g2.strokeStyle='rgba(255,246,236,.45)'; g2.lineWidth=0.6*Z; g2.beginPath(); g2.moveTo(-wE*1.05,-0.6*Z); g2.quadraticCurveTo(0,-3.0*Z,wE*1.05,-0.6*Z); g2.stroke();
+        g2.restore(); }
+      { const rate=clamp(ST.push,0,1), br=0.5+0.5*Math.sin(T*0.09), fl=clamp(0.05+0.16*rate+0.18*pullK*(1-pullK)*4,0,0.42);
+        const vg=g2.createRadialGradient(240,150,70,240,150,300); vg.addColorStop(0,'rgba(255,90,140,0)'); vg.addColorStop(1,'rgba(255,70,120,'+(fl*(0.7+0.3*br)).toFixed(3)+')'); g2.fillStyle=vg; g2.fillRect(0,0,480,300);
+        if(pullK>0.05&&pullK<0.95){ g2.fillStyle='rgba(255,240,200,'+(0.18*Math.sin(pullK*Math.PI)).toFixed(3)+')'; g2.fillRect(0,0,480,300); }
+        if(pullK>0.6){ g2.save(); g2.globalAlpha=(pullK-0.6)*2; g2.fillStyle='#ffd0e0'; g2.font='bold 9px sans-serif'; g2.fillText('he pulls out, shaking',170,250); g2.restore(); } }
+      { const lb=inch.toFixed(1)+'″', q=L(B,E,0.45), x=Math.min(440,q[0]+wB+10), y=clamp(q[1],40,250); g2.font='bold 11px monospace'; g2.textAlign='left'; const tw=g2.measureText(lb).width;
+        g2.fillStyle='rgba(20,10,8,.78)'; g2.fillRect(x,y-11,tw+10,16); g2.strokeStyle='rgba(232,195,74,.85)'; g2.lineWidth=1; g2.strokeRect(x,y-11,tw+10,16); g2.fillStyle='#ffe296'; g2.fillText(lb,x+5,y+1); }
+      g2.restore(); };
+  }
   if(POV.body && P.he && !P.bare && ST.ld>0.02 && !(typeof BW!=='undefined'&&BW&&BW.rec&&BW.rec.myth)) povBody(g,{T,ld:ST.ld,hskin,hskinSh,hskinHi,kilt:povHex(he.cloth && typeof he.cloth==='string'? he.cloth : '#a63a26'),push:ST.push,drive,aro,camX,camY});
   /* ============ HIS HANDS, from the bottom corners — the near one, the far one ============ */
   if(POV.hands && P.he){
-    const gMain2=g; g=povLayer(1);
+    const gMain2=g; g=himL||povLayer(1);                     // (on the same layer as his length, so the skin passes cover both)
     g.save(); g.translate(240+camX*0.6, 150+camY*0.6); g.rotate(roll*0.6); g.scale(Z,Z); g.translate(-240-LX*0.28, -150-LY*0.28);
     const grip=(sx,hand,which)=>{
       // where this hand goes, by what the scene says it is doing
@@ -51051,8 +51119,8 @@ function povRender(P){
       else if(hand==='seat'){ Y+=Math.sin(T*0.5)*1.2*drive; }
       // squeeze/pull with the stroke
       if(hand==='hips'||hand==='waist'||hand==='side'){ X-=sx*ST.push*2.2; Y+=ST.push*1.6; }
-      const key=which? 'hR' : 'hL', S0=ST[key]||(ST[key]=[X,Y]);
-      S0[0]+=(X-S0[0])*0.30; S0[1]+=(Y-S0[1])*0.30; X=S0[0]; Y=S0[1];
+      const key=which? 'hR' : 'hL', S0=ST[key]||(ST[key]=[X,Y]), rate=(slapUp && he.handK>0)? 0.85 : 0.30;   // (the strike itself does not lag)
+      S0[0]+=(X-S0[0])*rate; S0[1]+=(Y-S0[1])*rate; X=S0[0]; Y=S0[1];
       const off=(Y>245); // resting out of view
       /* ✦ HIS FOREARM AND HAND, drawn as a forearm and a hand. They were a flat plank with a bronze cuff ending in a round
          paw with four parallel sausages. Now: the forearm swells near the elbow (nearest the eye, so widest) and tapers to
@@ -51093,9 +51161,9 @@ function povRender(P){
           g.fillStyle=povGrad(g,0,-2.2,fl,2.2,[[0,hskinHi],[0.5,hskin],[1,povSh(hskinSh,-8)]]);
           g.beginPath(); g.moveTo(0,-2.1); g.bezierCurveTo(fl*0.45,-2.6,fl*0.9,-1.8,fl+0.6,-0.4); g.quadraticCurveTo(fl+1.2,1.4,fl-0.4,1.9); g.bezierCurveTo(fl*0.6,2.4,fl*0.3,2.3,0,2.1); g.closePath(); g.fill();
           g.strokeStyle=povRGBA(hskinSh,0.55); g.lineWidth=0.5; g.beginPath(); g.moveTo(fl*0.45,-1.9); g.quadraticCurveTo(fl*0.5,0,fl*0.45,1.9); g.stroke();   // the middle joint
-          g.fillStyle=povRGBA(povMix(hskin,'#ffd0c0',0.4),0.8); g.beginPath(); g.ellipse(fl-0.2,0,1.3,1.1,0,0,7); g.fill();          // the nail
+          g.fillStyle=povRGBA(povMix(hskin,'#ffd8c8',0.22),0.45); g.beginPath(); g.ellipse(fl-0.2,0,1.2,1.0,0,0,7); g.fill();          // the nail
           g.restore();
-          g.fillStyle='rgba(255,246,230,.30)'; g.beginPath(); g.ellipse(5.2,fy2,1.5,1.3,0,0,7); g.fill(); }                    // the knuckle, catching the lamp
+          g.fillStyle='rgba(255,246,230,.12)'; g.beginPath(); g.ellipse(5.2,fy2,1.6,1.4,0,0,7); g.fill(); }                    // the knuckle, catching the lamp
         // the thumb, along her side, toward him
         g.fillStyle=povGrad(g,-8,-sx*8,2,-sx*12,[[0,hskin],[1,hskinSh]]);
         g.beginPath(); g.moveTo(-9,-sx*6.4); g.quadraticCurveTo(-4,-sx*12.4,2.6,-sx*12.2); g.quadraticCurveTo(4.6,-sx*11,2.4,-sx*9.4); g.quadraticCurveTo(-3,-sx*8.6,-5,-sx*5.6); g.closePath(); g.fill(); }
@@ -51108,7 +51176,10 @@ function povRender(P){
     grip(-1,farH==='hair'&&nearH==='hair'? 'hips' : farH,0); grip(1,nearH,1);
     g.restore();
     { const L1=g; povFinishSkin(L1, {x0:0, y0:120, x1:480, y1:270, lx:pal.lx, ly:pal.ly, warm:0.6, ao:0.6, rim:0.8, tex:0.36, sweat:clamp(aro*0.5-0.2,0,1), T});
-      g=gMain2; g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(L1.canvas,0,0); g.restore(); } }
+      g=gMain2; povLayerBlit(g, L1, 0, 40, 480, 270); } }
+  else if(himL){ povFinishSkin(himL, {x0:0, y0:120, x1:480, y1:270, lx:pal.lx, ly:pal.ly, warm:0.6, ao:0.6, rim:0.8, tex:0.36, sweat:clamp(aro*0.5-0.2,0,1), T});
+    povLayerBlit(g, himL, 0, 40, 480, 270); }
+  if(postFX){ try{ postFX(g); }catch(e){ (window.__POVERR||(window.__POVERR=[])).push('post '+e); } }
   POV_FRAMES++;
   /* ---- the eye: a blink, the heartbeat in the dark of the edges, the warmth of it, and the peak ---- */
   if(POV.blink){ ST.nextBlink--; if(ST.nextBlink<=0 && ST.blink<=0){ ST.blink=1; ST.nextBlink=170+Math.random()*320; } }
@@ -51173,7 +51244,11 @@ function povBlit(c, P, a, scene2){
   window.__povN=(window.__povN||0)+1;
   const keep=c.getTransform? c.getTransform() : null;
   let out=null;
-  const pal=povPalette(c.canvas); P.pal=pal; P.snap=POV_SN;
+  /* ✦ the room's colours are read back off the canvas — every frame, that stalls the GPU's whole pipeline. The room does
+     not change while she is bent over: read it once in 45 frames (and at once if the scene behind is new). */
+  const sig=(typeof BC!=='undefined' && BC)? (BC.place||'')+'|'+(BC.lastVi===undefined? '' : BC.lastVi) : '';
+  if(!POV_PAL || POV_PAL_N<=0 || POV_PAL_SIG!==sig){ POV_PAL=povPalette(c.canvas); POV_PAL_N=45; POV_PAL_SIG=sig; } else POV_PAL_N--;
+  const pal=POV_PAL; P.pal=pal; P.snap=POV_SN;
   // a blurred copy of the room is the picture behind her
   const _t0=performance.now();
   out=povRender(P);
@@ -51181,15 +51256,16 @@ function povBlit(c, P, a, scene2){
   // an after-image of the last frame while it is going hard
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=a;
   const SS=POV_S, myth=(typeof BW!=='undefined' && BW && BW.rec && BW.rec.myth);
-  if(POV.trail && POV_PREV && P.drive>0.45){ c.globalAlpha=a*0.20*P.drive; c.drawImage(POV_PREV,0,0,480,270); c.globalAlpha=a; }
+  const trailOn=POV.trail && POV_S<=1 && !myth;                                         // (above 1× the crisp picture covers it anyway)
+  if(trailOn && POV_PREV && P.drive>0.45){ c.globalAlpha=a*0.20*P.drive; c.drawImage(POV_PREV,0,0,480,270); c.globalAlpha=a; }
   if(myth){ c.drawImage(POV_CV,0,52*SS,480*SS,218*SS,0,12,480,218); }   // the film shows rows 12–230: bring the bottom of the frame up, where he is
   else c.drawImage(POV_CV,0,0,480*SS,270*SS,0,0,480,270);
   c.restore();
   /* ✦ and the picture itself goes on the crisp overlay at full resolution — the game canvas is 480×270 and blown up */
   if(c===ctx && !myth && POV_S>1){ try{ tctx.save(); tctx.setTransform(1,0,0,1,0,0); tctx.globalAlpha=a; tctx.imageSmoothingEnabled=true; tctx.imageSmoothingQuality='low'; tctx.drawImage(POV_CV,0,0,tcv.width,tcv.height); tctx.restore(); }catch(e){} }
   { const q=window.__povT||(window.__povT={render:0, blit:0, S:0}); q.render+=((_t1-_t0)-q.render)*0.1; q.blit+=((performance.now()-_t1)-q.blit)*0.1; q.S=POV_S; }
-  if(!POV_PREV || POV_PREV.width!==POV_CV.width){ POV_PREV=document.createElement('canvas'); POV_PREV.width=POV_CV.width; POV_PREV.height=POV_CV.height; }
-  if(POV.trail){ const pg=POV_PREV.getContext('2d'); pg.setTransform(1,0,0,1,0,0); pg.clearRect(0,0,POV_PREV.width,POV_PREV.height); pg.drawImage(POV_CV,0,0); }
+  if(trailOn && P.drive>0.35){ if(!POV_PREV){ POV_PREV=document.createElement('canvas'); POV_PREV.width=480; POV_PREV.height=270; }
+    const pg=POV_PREV.getContext('2d'); pg.setTransform(1,0,0,1,0,0); pg.clearRect(0,0,480,270); pg.drawImage(POV_CV,0,0,480,270); }
   // the answer, in the scene's own coordinates, so its hearts and its sparks fall where they should
   let inv=null; try{ inv=keep? keep.inverse() : null; }catch(e){ inv=null; }
   const map=(p)=>{ if(!p) return p; if(!inv) return p; const q=inv.transformPoint(new DOMPoint(p[0],p[1])); return [q.x,q.y]; };
@@ -51256,7 +51332,9 @@ function povBed1(vi,Q){
   if(!POV.on) return false;
   const rate=(vi===24? 0.60 : 0.36)*BED_RHYTHM, d=hsin(Q.T*rate);
   const st=Q.s&&Q.s.stage, peak=!!(st&&st.peak);
-  const P={T:povNow(), k:1, drive:d, wlook:Q.her, her:{expr:(d>0.55? Q.OH : Q.HE), blush:0.5+(peak? 0.3 : 0), rock:Math.sin(Q.T*rate)*0.5, pose:(vi===2||vi===25)? 'super' : 'wall', headUp:(vi===2? 0.5 : 0.2)}, he:{look:Q.him, aro:0.4+d*0.6, drive:d, hands:(vi===21? 'waist' : 'hips'), farHands:'hips', face:Q.HF}, hit:false, bare:true};
+  /* 🖐 a slap: your own near hand goes up, comes down hard on her right cheek, stays a moment, and goes back */
+  let SLh=null, SLk=undefined, SLf=undefined; { const ph=bedSlapPhase(Q.s); if(ph && ph.at<SLAP_HOLD){ SLh='seat'; SLf='wave'; SLk= ph.at<SLAP_WIND? 0 : ph.at<SLAP_HIT? Math.pow((ph.at-SLAP_WIND)/(SLAP_HIT-SLAP_WIND),2)*0.95 : 1; } }
+  const P={T:povNow(), k:1, drive:d, wlook:Q.her, her:{expr:((Q.s&&Q.s.slapFace&&Q.s.t-Q.s.slapFace.t<46)? Q.HE : d>0.55? Q.OH : Q.HE), blush:0.5+(peak? 0.3 : 0), rock:Math.sin(Q.T*rate)*0.5, pose:(vi===2||vi===25)? 'super' : 'wall', headUp:(vi===2? 0.5 : 0.2)}, he:{look:Q.him, aro:0.4+d*0.6, drive:d, hands:SLh||(vi===21? 'waist' : 'hips'), handK:SLk, handFrom:SLf, farHands:'hips', face:Q.HF}, hit:false, hitSide:1, bare:true, slaps:(Q.s&&Q.s.slaps)||null, slapT:Q.s? Q.s.t : 0};
   povBlit(Q.c,P,1); return true;
 }
 
@@ -75012,7 +75090,11 @@ function asiaRamp(h,lat){ const snow=0.93-Math.max(0,lat-30)*0.004;
   const S=[[0.14,null],[0.30,[214,198,150]],[0.48,[196,166,122]],[0.64,[168,134,96]],[0.78,[146,118,94]],[snow,[150,128,110]],[snow+0.12,[243,241,236]]];
   return S; }
 const _ASIA_CVS={};
-function asiaStatic(SS){
+/* ⏳ the sheet is painted in five stages, so a loading screen can show each one (asiaStaticAsync); asiaStatic still runs them straight through */
+function asiaStatic(SS){ SS=SS||3; const k=SS+'|'+dynKey(); if(_ASIA_CVS[k]) return _ASIA_CVS[k]; const it=asiaStaticGen(SS); let r; do{ r=it.next(); }while(!r.done); return r.value; }
+function asiaStaticAsync(SS, onStage, done){ SS=SS||3; const k=SS+'|'+dynKey(); if(_ASIA_CVS[k]){ done&&done(_ASIA_CVS[k]); return; }
+  const it=asiaStaticGen(SS); let i=0; const T=(window.__asiaStages=[]); const step=()=>{ let r; const t0=performance.now(); try{ r=it.next(); }catch(e){ console.error(e); done&&done(null); return; } T.push(Math.round(performance.now()-t0)); if(r.done){ done&&done(r.value); return; } i++; try{ onStage&&onStage(r.value, i); }catch(e){} setTimeout(step, 30); }; setTimeout(step, 60); }
+function* asiaStaticGen(SS){
   SS=SS||3; const _AK=SS+'|'+dynKey(); if(_ASIA_CVS[_AK]) return _ASIA_CVS[_AK];
   const S=SS, w=480, h=216, W=w*S, H=h*S, Pj=MAP_EAST_PROJ, Q=lonlatE, kx=w/(Pj.lonE-Pj.lonW);
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d'); c.setTransform(S,0,0,S,0,0); c.lineJoin='round'; c.lineCap='round';
@@ -75020,6 +75102,7 @@ function asiaStatic(SS){
   const land=new Path2D(); ASIA_LAND.forEach(R=>ring(land,R.r||R,true));
   const lakes=new Path2D(); ASIA_LAKES.forEach(L=>{ if(L.e){ const q=Q(L.e[0],L.e[1]); lakes.moveTo(q[0]+L.e[2]*kx,q[1]); lakes.ellipse(q[0],q[1],L.e[2]*kx,L.e[3]*kx,L.e[4]||0,0,Math.PI*2); lakes.closePath(); } else ring(lakes,L,false); });
   const polyP=(p)=>{ const P=new Path2D(); ring(P,p,false); return P; };
+  yield 'the sea and the shores';
   /* ---------------- 1 · THE SEA, deep to shallow, and the engraved ripple lines along every shore ---------------- */
   { const g=c.createLinearGradient(0,0,w*0.4,h); g.addColorStop(0,'#9cc8db'); g.addColorStop(0.55,'#86b8d0'); g.addColorStop(1,'#77aac6'); c.fillStyle=g; c.fillRect(0,0,w,h);
     const sh=document.createElement('canvas'); sh.width=W; sh.height=H; const s=sh.getContext('2d'); s.setTransform(S,0,0,S,0,0); s.lineJoin='round';
@@ -75028,6 +75111,7 @@ function asiaStatic(SS){
     const rp=document.createElement('canvas'); rp.width=W; rp.height=H; const r=rp.getContext('2d'); r.setTransform(S,0,0,S,0,0); r.lineJoin='round';
     [1.3,2.4,3.7].forEach((d,i)=>{ r.globalCompositeOperation='source-over'; r.strokeStyle='rgba(60,100,124,'+(0.34-i*0.08)+')'; r.lineWidth=2*d+0.28; r.stroke(land); r.globalCompositeOperation='destination-out'; r.lineWidth=2*d-0.28; r.stroke(land); });
     r.globalCompositeOperation='destination-out'; r.fill(land,'evenodd'); c.drawImage(rp,0,0,w,h); }
+  yield 'the mountains and the steppe';
   /* ---------------- 2 · THE GROUND: relief from the real ranges, lit from the north-west, tinted by height and biome ---------------- */
   const GW=1080, GH=486, gx2lon=(x)=>Pj.lonW+(x+0.5)/GW*(Pj.lonE-Pj.lonW), gy2lat=(y)=>Pj.latN-(y+0.5)/GH*(Pj.latN-Pj.latS);
   const mk=document.createElement('canvas'); mk.width=GW; mk.height=GH; const m=mk.getContext('2d'); m.setTransform(GW/w,0,0,GH/h,0,0); m.fillStyle='#fff'; m.fill(land,'evenodd');
@@ -75068,6 +75152,7 @@ function asiaStatic(SS){
   for(let la=10;la<=50;la+=10){ const a=Q(Pj.lonW,la), b=Q(Pj.lonE,la); c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.stroke(); }
   c.setLineDash([]); c.fillStyle='rgba(40,70,90,.7)'; c.font='italic 2.6px Georgia,serif'; c.textAlign='left';
   for(let lo=40;lo<=150;lo+=10){ const a=Q(lo,Pj.latS); c.fillText(lo+'°E',a[0]+0.6,h-1.2); } for(let la=10;la<=50;la+=10){ const a=Q(Pj.lonW,la); c.fillText(la+'°N',1.2,a[1]-0.6); } c.restore();
+  yield 'every people of the year 200';
   /* ---------------- 3 · THE PEOPLES: a colour wash for each, a band inside its border, and the border ---------------- */
   c.save(); c.clip(land,'evenodd');
   for(const P of ASIA_POL){ const pp=polyP(P.p); c.globalAlpha=P.han? 0.40 : 0.36; c.fillStyle=asiaPolC(P); c.fill(pp); c.globalAlpha=1; }
@@ -75092,6 +75177,7 @@ function asiaStatic(SS){
     road([[94.7,40.1],[89.8,40.5],[85.5,38.2],[82.7,37.0],[79.9,37.1],[77.3,38.4],[76,39.5]],'rgba(140,90,30,.7)',[1.4,1],0.32);
     road([[71.6,34],[69.2,34.5],[67,36.8],[64.6,37.6],[61.8,37.6]],'rgba(140,90,30,.7)',[1.4,1],0.32);
     road([[35.9,24.4],[39.6,15.3],[43.4,12.6],[45.0,12.5],[52,12.8],[60,13.5],[68,13],[73,11.5],[76.2,10.15],[78.2,7.6],[80.6,6.2],[82.2,7.4],[84,12],[86.6,17.4],[87.9,22.3],[90.4,20],[92.5,16],[97.7,12],[98.2,7.6],[100.6,4.3],[103.9,1.5],[104.6,8.6],[105.1,10.25],[107.4,12.8],[109.2,15.4],[108.2,18.8],[107.6,20.6],[110.2,20.9],[113.3,22.8]],'rgba(40,80,140,.75)',[0.6,0.9],0.4); }
+  yield 'the names, so none sits on another';
   /* ---------------- 4 · THE WORDS, laid out so that no name lands on another name or on a province's tag ----------------
      A textbook sheet is legible first and pretty second. Every label is measured, then placed: the province tags the
      game lays over the sheet are obstacles from the start, so are the cartouche, the rose and the scale bar; the big
@@ -75155,6 +75241,7 @@ function asiaStatic(SS){
   [['INDIAN OCEAN',78,4,5.2,2.4],['ARABIAN SEA',63,16,3.8,1.6],['BAY OF BENGAL',88.6,15,3.6,1.4],['SOUTH CHINA SEA',114,14,3.4,1.3],['EAST CHINA SEA',125.2,28.4,2.8,0.9],['YELLOW SEA',123.6,35.4,2.6,0.8],['SEA OF JAPAN',134.6,40.2,2.8,0.9],['MARE ERYTHRAEUM',39.2,20.6,2.4,0.5,-1.0],['PERSIAN GULF',51.6,27.2,2.2,0.4,-0.6],['CASPIAN SEA',50.6,41.6,2.6,0.6,-1.2],['BLACK SEA',34.4,43.4,2.8,0.9],['ARAL',59.9,45.2,2,0.4],['PACIFIC OCEAN',146,36,3.6,1.5,-1.1]].forEach(([t,lo,la,fs,ls,rot])=>quiet(t,lo,la,fs,SEA,{it:1,b:false,ls,rot,halo:'rgba(220,240,248,.55)'},true));
   [['HIMALAYA',84.5,28.6,2.6,0.9,-0.32],['KUNLUN',86,36.1,2.4,0.8,0],['TIAN SHAN',80.6,42.9,2.4,0.8,0.08],['ALTAI',91.2,48.6,2.4,0.8,-0.25],['HINDU KUSH',69.6,35.6,2.2,0.4,0.25],['ZAGROS',49.2,32.4,2.2,0.5,-0.75],['CAUCASUS',43.2,42.7,2,0.4,-0.25],['PAMIR',73.8,38,2,0.4,0],['KHINGAN',120.2,47.6,2,0.4,-1.0],['QINLING',108.4,33.9,1.9,0.3,0],['ZAGROS',49.2,32.4,0.1,0,0]].forEach(([t,lo,la,fs,ls,rot])=>{ if(fs>0.5) quiet(t,lo,la,fs,'rgba(96,64,40,.85)',{it:1,b:false,ls,rot}); });
   ASIA_DESERTS.forEach(d=>{ if(d[0] && d[2]) quiet(d[0],d[2][0],d[2][1],2.2,'rgba(120,84,40,.85)',{it:1,b:false,ls:0.5}); });
+  yield 'the title, the legend and the compass';
   /* ---------------- 5 · THE FURNITURE: title, legend, scale, rose, ships ---------------- */
   { const a=Q(137.4,30.8), b=Q(151.4,3.4), x=a[0], y=a[1], ww=b[0]-a[0], hh=b[1]-a[1];
     c.save(); c.shadowColor='rgba(0,0,0,.35)'; c.shadowBlur=3; c.fillStyle='#f3e8cc'; c.fillRect(x,y,ww,hh); c.restore();
@@ -75773,9 +75860,10 @@ function silkTicker(){
 }
 function drawMapCanvasEast(){
   mapZoomForWorld();
-  const HI=mapHiRes()? mapHiReady('asia6|'+dynKey(),()=>asiaStatic(6)) : null, R=HI? 6 : 3;
+  const BASE=asiaEnsure(3); if(!BASE) return;                                   // ⏳ the first time, through the loading screen
+  const HI=mapHiRes()? asiaEnsureQuiet(6) : null, R=HI? 6 : 3;
   mapSize(480*R,216*R); mctx.setTransform(1,0,0,1,0,0); mctx.imageSmoothingEnabled=true;
-  mctx.drawImage(HI||asiaStatic(),0,0);
+  mctx.drawImage(HI||BASE,0,0);
   /* the seats: an ink dot each, and a hairline to the tag where the tag had to move */
   try{ drawSilkOverlay(); silkTicker(); }catch(e){}
   try{ if(!EAST_PIN_POS[REGIONS_EAST[0].id]) layoutEastPins(); const c=mctx; c.save(); c.setTransform(R,0,0,R,0,0);
@@ -77197,8 +77285,12 @@ function drawMapCanvas(){
   mapSize(w*S,h*S);
   if(!sheet){
     if(!_mapStatic || _mapStaticKey!==key){
-      if(!_mapStatic){ _mapStatic=document.createElement('canvas'); _mapStatic.width=w*MAP_SHEET.S; _mapStatic.height=h*MAP_SHEET.S; }
-      paintRomeSheet(_mapStatic.getContext('2d'), held, cleared); _mapStaticKey=key;
+      /* ⏳ painting the sheet takes about a second: through the loading screen, not a freeze */
+      if(!ROME_LOADING){ ROME_LOADING=1; const first=!_mapStatic;
+        loadingRun(first? '🗺 THE ROMAN WORLD OF 200 AD' : '🗺 REDRAWING YOUR PROVINCES', first? 'the coasts, the provinces and every tribe' : 'the provinces you hold now', 'rome_sheet.map ▸ '+(first? '/coasts+/provinces+/tribes' : '/provinces/held'), ()=>{
+          if(!_mapStatic){ _mapStatic=document.createElement('canvas'); _mapStatic.width=w*MAP_SHEET.S; _mapStatic.height=h*MAP_SHEET.S; }
+          paintRomeSheet(_mapStatic.getContext('2d'), held, cleared); _mapStaticKey=key; ROME_LOADING=0; }); }
+      if(!_mapStatic) return;
     }
     sheet=_mapStatic; }
   mctx.setTransform(1,0,0,1,0,0); mctx.imageSmoothingEnabled=true; mctx.drawImage(sheet,0,0);
@@ -79702,6 +79794,7 @@ function realmXY(id, W, H){ const R=(typeof regionAny==='function')? regionAny(i
 function realmDraw(cv){
   const c=cv.getContext('2d'), W=cv.width, H=cv.height, E=realmInit(), V=REALM_VIEW;
   c.fillStyle='#1a140c'; c.fillRect(0,0,W,H);
+  if(!_ASIA_CVS['3|'+dynKey()]){ if(!cv._loading){ cv._loading=1; loadingRun('🗺 THE REALM, ON THE ASIA OF THE YEAR 200', 'the sheet your realm sits on', LOAD_FILES.ground, ()=>{ asiaStatic(3); cv._loading=0; try{ realmDraw(cv); }catch(e){} }); } return; }   // ⏳ (not a frozen second)
   try{ const A=asiaStatic(3), a=lonlatE(V.lonW,V.latN), b=lonlatE(V.lonE,V.latS); c.drawImage(A, a[0]*3, a[1]*3, (b[0]-a[0])*3, (b[1]-a[1])*3, 0, 0, W, H); }catch(e){}
   c.fillStyle='rgba(20,12,6,.18)'; c.fillRect(0,0,W,H);
   for(const id of REALM_PROV){ const P=realmXY(id,W,H); if(!P) continue; const p=E.prov[id], L=REALM_UI.lens;
@@ -81974,6 +82067,9 @@ function povLinenTex(){ if(POV_LINEN) return POV_LINEN; const N=64, cv=document.
   for(let i=0;i<40;i++){ g.fillStyle='rgba(90,70,50,.18)'; g.fillRect((Math.random()*N)|0,(Math.random()*N)|0,2,1); }   // slubs in the thread
   POV_LINEN=cv; return cv; }
 /* the surface passes, on a body layer (only where the body is) */
+/* a body layer onto the picture: only its box (x0, y0, x1, y1 in the game's units), not the whole canvas */
+function povLayerBlit(g, L, x0, y0, x1, y1){ const S=POV_S, sx=Math.max(0,Math.floor(x0*S)), sy=Math.max(0,Math.floor(y0*S)), sw=Math.min(L.canvas.width,Math.ceil(x1*S))-sx, sh=Math.min(L.canvas.height,Math.ceil(y1*S))-sy;
+  if(sw<=0 || sh<=0) return; g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(L.canvas, sx, sy, sw, sh, sx, sy, sw, sh); g.restore(); }
 function povFinishSkin(L, o){
   const S=POV_S, bx=Math.max(0,Math.floor((o.x0||0)*S)), by=Math.max(0,Math.floor((o.y0||0)*S)), W2=Math.min(L.canvas.width,Math.ceil((o.x1||480)*S))-bx, H2=Math.min(L.canvas.height,Math.ceil((o.y1||270)*S))-by;
   if(W2<=0 || H2<=0) return;
@@ -82015,7 +82111,281 @@ function povBokeh(g, pal, LX, T){
     const g2=g.createRadialGradient(x,y,r*0.2,x,y,r); g2.addColorStop(0,'rgba(255,214,150,'+w+')'); g2.addColorStop(0.8,'rgba(255,190,120,'+(w*0.7)+')'); g2.addColorStop(1,'rgba(255,190,120,0)'); g.fillStyle=g2; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
 }
 
-window.__SS = { organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* =====================================================================
+   ⏳ THE LOADING SCREEN. The Asia sheet takes about a second to paint the first time (and the detailed sheet longer),
+   and the game simply froze. Now a card comes up first — a turning compass rose over the parchment, the stage it is
+   on and the "file" it is drawing, a bar that moves with the real stages, and a tip or a fact from the age that
+   changes every few seconds — then the sheet is painted a stage at a time behind it. The rose turns on the GPU, so it
+   keeps turning even through the heaviest stage.
+   ===================================================================== */
+const LOAD_TIPS=[
+  '🚶 WALK THE VILLA is the gold button beside HOME on the town bar.',
+  '🖐 In a woohoo, press SPACE (or tap 🖐) to slap — the handprint comes up red and fades slowly.',
+  '⏭ In a woohoo, ENTER slips away to the morning.',
+  '◀ ▶ during a woohoo pick the next position; W hands it back to the running order.',
+  '👁 Press V during a bend for the first-person view and its settings.',
+  '⎋ Esc closes any panel; clicking outside a panel closes it too.',
+  '⚔ The wars of Wa, the Rkrai shore and the Ice are under WAR & GLORY on the town bar.',
+  '⭐ Recruit a hero and he leads your army in person — and his own men march under his banner.',
+  '🧭 The long road east (or west) is under TRAVEL: the Silk Road, the steppe, the sea.',
+  '🏛 Your temple is in HOME: offerings bring omens, and the gods remember.',
+  '💾 Saves keep a picture of the moment, so you can tell your slots apart.',
+  '🏃 Hold S in the villa to run.',
+  '🎵 Every people has its own music: the scale changes when you travel.',
+  '📜 In 200 AD Cao Cao held the emperor at Xu; that year he beat Yuan Shao at Guandu with far fewer men.',
+  '🐎 “Among men, Lü Bu; among horses, Red Hare.” Lü Bu was executed at Xiapi in 199.',
+  '🧵 There was no single “Silk Road”: it was a web of routes, and few traders ever went the whole way.',
+  '🏺 A Roman legionary in 200 AD was paid in silver denarii — and Severus had just given them a raise.',
+  '🏹 The Xianbei and Wuhuan horse-archers could shoot backwards at a full gallop.',
+  '⛩ In Sengoku Japan, an army told friend from foe in the smoke by the sashimono banners on their backs.',
+  '🦣 The Ice Age bands painted the beasts they hunted on cave walls — some of the paintings are 30,000 years old.',
+  '🌊 The Han emperor Wu sent Zhang Qian west in 138 BC; he came back thirteen years later with news of Rome’s silk-hungry markets.',
+  '🐘 The Kushan kings minted coins with Greek, Persian, Indian and their own gods side by side.',
+  '🏰 Hadrian’s Wall was already eighty years old in 200 AD.',
+  '🪵 The Rkrai count by notches: a tally post tells a house what it owes and what it is owed.',
+  '🍶 Each people keeps its own wine by the bed: sake, a bronze hu, kumis, a surahi, an amphora.',
+];
+const LOAD_FILES={sea:'asia_sheet.map ▸ /sea/shores', ground:'asia_sheet.map ▸ /relief/ranges', peoples:'asia_sheet.map ▸ /polities/200ad', words:'asia_sheet.map ▸ /labels/layout', furniture:'asia_sheet.map ▸ /plate/legend'};
+let LOAD_EL=null, LOAD_TIP_T=null, LOAD_T0=0;
+function loadingShow(title, stages){
+  if(!LOAD_EL){ LOAD_EL=document.createElement('div'); LOAD_EL.id='load-ov'; document.body.appendChild(LOAD_EL);
+    const st=document.createElement('style'); st.textContent='#load-ov{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#3a2a18 0%,#1a120a 60%,#0a0604 100%);font-family:Georgia,serif;color:#e8dcc2;transition:opacity .45s} #load-ov.hide{opacity:0;pointer-events:none}'
+      +' #load-ov .card{width:min(620px,92vw);text-align:center;padding:22px 26px;border:2px solid #b08a4a;border-radius:10px;background:linear-gradient(#2e2214,#1c140c);box-shadow:0 10px 40px rgba(0,0,0,.6),inset 0 0 40px rgba(232,195,74,.06)}'
+      +' #load-ov .rose{width:110px;height:110px;margin:4px auto 10px;animation:loadspin 6s linear infinite;filter:drop-shadow(0 0 10px rgba(232,195,74,.35))} @keyframes loadspin{to{transform:rotate(360deg)}}'
+      +' #load-ov .ttl{font-size:22px;color:#f0d890;letter-spacing:2px} #load-ov .stage{font-size:14px;margin:8px 0 4px;color:#f6e8c8;min-height:20px} #load-ov .file{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#c8a868;opacity:.9;min-height:16px}'
+      +' #load-ov .bar{height:10px;border:1px solid #8a6a3a;border-radius:6px;overflow:hidden;margin:10px 0 14px;background:#140e08;position:relative} #load-ov .fill{height:100%;width:0;background:linear-gradient(90deg,#8a5a1a,#e8c34a,#fff0b0);transition:width .35s ease}'
+      +' #load-ov .bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);animation:loadshine 1.4s linear infinite;transform:translateX(-100%)} @keyframes loadshine{to{transform:translateX(100%)}}'
+      +' #load-ov .tip{font-size:14px;line-height:1.5;min-height:44px;padding:10px 12px;border-top:1px solid rgba(176,138,74,.4);color:#e8dcc2;transition:opacity .3s} #load-ov .tiph{font-size:11px;letter-spacing:2px;color:#c8a060;margin-top:6px}';
+    document.head.appendChild(st); }
+  const rose='<svg class="rose" viewBox="-50 -50 100 100"><circle r="46" fill="none" stroke="#b08a4a" stroke-width="1.5"/><circle r="40" fill="none" stroke="#6a4a2a" stroke-width="0.8" stroke-dasharray="2 2"/>'
+    +[0,90,180,270].map(a=>'<polygon points="0,-44 6,0 0,0" fill="#e8c34a" transform="rotate('+a+')"/><polygon points="0,-44 -6,0 0,0" fill="#8a6420" transform="rotate('+a+')"/>').join('')
+    +[45,135,225,315].map(a=>'<polygon points="0,-30 4,0 -4,0" fill="#c8a868" opacity=".8" transform="rotate('+a+')"/>').join('')+'<circle r="5" fill="#2a1a0c" stroke="#e8c34a" stroke-width="1.5"/><text y="-30" font-size="9" text-anchor="middle" fill="#f0d890" font-family="Georgia">N</text></svg>';
+  LOAD_EL.className=''; LOAD_EL.style.display='flex';
+  LOAD_EL.innerHTML='<div class="card">'+rose+'<div class="ttl">'+title+'</div><div class="stage" id="load-stage">getting the inks ready…</div><div class="file" id="load-file">▸ opening the sheet</div><div class="bar"><div class="fill" id="load-fill"></div></div><div class="tiph">TIP OF THE AGE</div><div class="tip" id="load-tip"></div></div>';
+  LOAD_EL._n=stages||5; LOAD_T0=performance.now();
+  const tipEl=()=>document.getElementById('load-tip'); let ti=(Math.random()*LOAD_TIPS.length)|0; const setTip=()=>{ const e=tipEl(); if(!e) return; e.style.opacity=0; setTimeout(()=>{ e.textContent=LOAD_TIPS[ti%LOAD_TIPS.length]; e.style.opacity=1; ti++; },180); };
+  setTip(); clearInterval(LOAD_TIP_T); LOAD_TIP_T=setInterval(setTip, 3200);
+}
+function loadingStage(label, i, file){ if(!LOAD_EL) return; const s=document.getElementById('load-stage'), f=document.getElementById('load-file'), b=document.getElementById('load-fill');
+  if(s) s.textContent='Painting '+label+'…'; if(f) f.textContent='▸ '+(file||'')+'  ['+'█'.repeat(i)+'░'.repeat(Math.max(0,LOAD_EL._n-i))+']'; if(b) b.style.width=Math.round(i/LOAD_EL._n*100)+'%'; }
+function loadingHide(){ if(!LOAD_EL) return; const b=document.getElementById('load-fill'); if(b) b.style.width='100%'; const s=document.getElementById('load-stage'); if(s) s.textContent='Done — the sheet is laid out.';
+  const wait=Math.max(0, 900-(performance.now()-LOAD_T0));                       // long enough to read, not a flash
+  setTimeout(()=>{ LOAD_EL.className='hide'; clearInterval(LOAD_TIP_T); setTimeout(()=>{ if(LOAD_EL && LOAD_EL.className==='hide') LOAD_EL.style.display='none'; },480); }, wait); }
+let ROME_LOADING=0;
+function loadingRun(title, stage, file, fn){ loadingShow(title, 2); loadingStage(stage, 1, file);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{ try{ fn(); }catch(e){ console.error(e); } loadingHide(); },40))); }
+/* the Asia sheet, through the loading screen */
+let ASIA_LOADING={};
+function asiaEnsure(SS){ const k=SS+'|'+dynKey(); if(_ASIA_CVS[k]) return _ASIA_CVS[k]; if(ASIA_LOADING[k]) return null;
+  ASIA_LOADING[k]=1; const keys=['sea','ground','peoples','words','furniture'];
+  loadingShow(SS>3? '🔍 THE DETAILED SHEET OF ASIA' : '🗺 THE ASIA OF THE YEAR 200', 5);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ asiaStaticAsync(SS, (label,i)=>loadingStage(label, i, LOAD_FILES[keys[i-1]]), ()=>{ ASIA_LOADING[k]=0; loadingHide(); }); }));
+  return null; }
+
+/* the detailed sheet, when you zoom in: built a stage at a time in the background, so the map never freezes */
+function asiaEnsureQuiet(SS){ const k=SS+'|'+dynKey(); if(_ASIA_CVS[k]) return _ASIA_CVS[k]; if(!ASIA_LOADING[k]){ ASIA_LOADING[k]=1; try{ toast('🔍 Drawing the detailed sheet…',1600); }catch(e){} asiaStaticAsync(SS, null, ()=>{ ASIA_LOADING[k]=0; }); } return null; }
+
+/* =====================================================================
+   🖐 THE SLAP. During a woohoo, SPACE (or the 🖐 button) is his open hand on her seat. He draws it back and up, it comes
+   down fast, stays there a moment, and leaves a real mark. The mark is the shape of the hand that made it:
+     - four finger welts, outlined in red, with paler skin left down the middle of each;
+     - the heel of the palm and the thumb;
+     - tiny burst spots along the edges where it struck hardest;
+     - raised welts that catch the lamp.
+   It comes up white for a breath, blooms red, then fades slowly to a pink that lasts the night, and the marks stack.
+   You can slap in any position. The marks show whenever her seat is turned to you, and in first person you watch your
+   own hand go up and come down. ENTER now slips away to the morning.
+   ===================================================================== */
+const SLAP_WIND=6, SLAP_HIT=9, SLAP_HOLD=15, SLAP_END=27, SLAP_COOL=18, SLAP_MAX=10;
+const SLAP_WORDS=['SMACK!','SLAP!','THWACK!','SMACK!','CRACK!'];
+let BED_SLAP_SEAT=null, SLAP_LAYER=null, SLAP_MASK=null;
+function bedSlapOk(s){ try{ return !!ADULT && !!MEDIUM_CENSOR && !!s && !s.kanvekOnly && typeof s.lastVi==='number' && s.t>=(s.T0pos||520) && !(s.fin && s.fin.ph==='ask'); }catch(e){ return false; } }
+function bedSlapUpdate(s, dt){
+  const T=s.t;
+  if(s.slapHeat) s.slapHeat=Math.max(0, s.slapHeat-dt*0.00012);
+  if(consume('space') && bedSlapOk(s)) s.slapQ=T;                                     // (a press a little early is kept, not lost)
+  if(s.slapQ!==undefined && T-s.slapQ>30) s.slapQ=undefined;
+  if(s.slapQ!==undefined && bedSlapOk(s) && (!s.slapAnim || T-s.slapAnim.t0>=SLAP_COOL)){ s.slapQ=undefined;
+    s.slapAnim={t0:T, hit:false, side:1, k:0.85+Math.random()*0.3}; s.slapN=(s.slapN||0)+1; }
+  const A=s.slapAnim; if(!A) return;
+  const at=T-A.t0;
+  if(!A.hit && at>=SLAP_HIT){ A.hit=true;
+    const M=(s.slaps||(s.slaps=[]));
+    const recent=M.filter(m=>T-m.t<120).length, k=clamp(A.k*(1+recent*0.08),0.7,1.5);                  // a quick run of them comes harder
+    M.push({t:T, side:A.side, k, jx:(Math.random()-0.5)*0.34, jy:(Math.random()-0.5)*0.30, ja:(Math.random()-0.5)*0.42, seed:(Math.random()*1e9)|0, word:SLAP_WORDS[(Math.random()*SLAP_WORDS.length)|0]});
+    if(M.length>SLAP_MAX*2) M.splice(0, M.length-SLAP_MAX*2);
+    try{ sfx('slap'); }catch(e){}
+    s.slapFx={t:T, k}; s.slapFace={t:T, after:Math.random()<0.5? 'bite' : 'oh'}; s.slapHeat=Math.min(0.25,(s.slapHeat||0)+0.025*k);
+    try{ for(let i=0;i<4;i++) s.hearts.push({x:200+rnd(-30,30), y:140+rnd(-14,14), vy:rnd(0.6,1.2), life:rnd(26,40), c:pick(['#ff6a9a','#ff4a5a','#ffb0d0'])}); }catch(e){}
+    try{ if(Math.random()<0.55) setTimeout(()=>{ try{ sfx(Math.random()<0.5? 'moan' : 'giggle'); }catch(e){} }, 170); }catch(e){} }
+  if(at>SLAP_END+2) s.slapAnim=null;
+}
+/* her face, for a moment after: a start, then she bites her lip (or just gasps) */
+function bedSlapFace(s, face){ const F=s&&s.slapFace; if(!F) return face; const a=s.t-F.t; return a<14? 'shock' : a<46? F.after : face; }
+/* the jolt it gives her (forward, then settling) */
+function bedSlapJolt(s){ const F=s&&s.slapFx; if(!F) return 0; const a=s.t-F.t; return a<26? Math.sin(a*0.55)*Math.exp(-a/7)*1.1*F.k : 0; }
+/* the camera's kick */
+function bedSlapShake(s){ const F=s&&s.slapFx; if(!F) return [0,0]; const a=s.t-F.t; if(a>12) return [0,0]; const m=(1-a/12)*1.4*F.k; return [Math.sin(a*2.1)*m, Math.cos(a*1.7)*m*0.6]; }
+/* where his near hand is mid-slap: from where it rests, up and back, fast down onto her seat, a moment there, and home */
+function bedSlapHand(s, rest, seat, hip, lean){
+  const A=s&&s.slapAnim; if(!A || !seat || !hip) return null;
+  const at=s.t-A.t0; if(at>SLAP_END) return null;
+  rest=rest||[hip[0]+(seat[0]>hip[0]? 4 : -4), hip[1]-8];
+  const dir=Math.sign(seat[0]-hip[0])||1, sh=[hip[0]+Math.sin(lean||0)*24, hip[1]-Math.cos(lean||0)*24];
+  const up=[sh[0]-dir*5, sh[1]-10], hit=[seat[0]+dir*0.6, seat[1]-0.4];
+  const ez=(t)=>t*t*(3-2*t), L=(a,b,t)=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+  if(at<SLAP_WIND) return L(rest, up, ez(at/SLAP_WIND));
+  if(at<SLAP_HIT){ const t=(at-SLAP_WIND)/(SLAP_HIT-SLAP_WIND); return L(up, hit, t*t); }             // it accelerates all the way down
+  if(at<SLAP_HOLD) return [hit[0], hit[1]+Math.sin((at-SLAP_HIT)/(SLAP_HOLD-SLAP_HIT)*Math.PI)*0.5];   // stays, presses a little
+  return L(hit, rest, ez((at-SLAP_HOLD)/(SLAP_END-SLAP_HOLD)));
+}
+function bedSlapPhase(s){ const A=s&&s.slapAnim; if(!A) return null; const at=s.t-A.t0; return at>SLAP_END? null : {at, A}; }
+
+/* ---------------------------------------------------------------------
+   THE PRINT. Built once per slap (at the size it is shown) on its own small canvases, in two tones (fresh and old)
+   and a pale "blanch" layer. Each frame only mixes them by the mark's age.
+   --------------------------------------------------------------------- */
+const SLAP_CACHE=new Map();
+function slapRand(seed){ let x=(seed>>>0)||1; return ()=>{ x^=x<<13; x>>>=0; x^=x>>17; x^=x<<5; x>>>=0; return (x%100000)/100000; }; }
+/* the hand, in units of its length: fingers along +x, the wrist at x=-0.5, the thumb on the -y side */
+const SLAP_FINGERS=[{y:-0.158, w:0.040, len:0.41, a:-0.09}, {y:-0.053, w:0.042, len:0.47, a:-0.02}, {y:0.052, w:0.040, len:0.44, a:0.04}, {y:0.150, w:0.034, len:0.34, a:0.12}];
+const SLAP_THUMB={x:-0.27, y:-0.19, w:0.046, len:0.27, a:-0.62};
+function slapFingerCap(g, x0, y0, a, len, w, u){ const ca=Math.cos(a), sa=Math.sin(a), nx=-sa, ny=ca, X=(x)=>x*u;
+  const tx=x0+ca*len, ty=y0+sa*len;
+  g.beginPath(); g.moveTo(X(x0+nx*w), X(y0+ny*w)); g.lineTo(X(tx+nx*w*0.92), X(ty+ny*w*0.92));
+  g.arc(X(tx), X(ty), X(w*0.92), Math.atan2(ny,nx), Math.atan2(-ny,-nx), true);
+  g.lineTo(X(x0-nx*w), X(y0-ny*w)); g.closePath(); }
+function slapPalm(g, u){ const X=(x)=>x*u;
+  g.beginPath(); g.moveTo(X(0.03),X(-0.20)); g.bezierCurveTo(X(-0.12),X(-0.225),X(-0.34),X(-0.215),X(-0.44),X(-0.16));
+  g.bezierCurveTo(X(-0.53),X(-0.09),X(-0.53),X(0.09),X(-0.44),X(0.165)); g.bezierCurveTo(X(-0.32),X(0.215),X(-0.12),X(0.205),X(0.03),X(0.19));
+  g.quadraticCurveTo(X(0.06),X(0),X(0.03),X(-0.20)); g.closePath(); }
+function slapBuild(seed, Lpx){
+  const key=seed+'|'+Lpx; let C=SLAP_CACHE.get(key); if(C) return C;
+  const S=Math.ceil(Lpx*1.5)+4, u=Lpx;
+  const mk=()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=S; const g=cv.getContext('2d'); g.translate(S/2, S/2); g.lineJoin='round'; g.lineCap='round'; return [cv,g]; };
+  const shapes=(g, fn)=>{ slapPalm(g,u); fn('palm'); SLAP_FINGERS.forEach((f,i)=>{ slapFingerCap(g, 0.0, f.y, f.a, f.len, f.w, u); fn('f'+i); }); slapFingerCap(g, SLAP_THUMB.x, SLAP_THUMB.y, SLAP_THUMB.a, SLAP_THUMB.len, SLAP_THUMB.w, u); fn('thumb'); };
+  const tone=(t)=>{ const L=(a,b)=>Math.round(a+(b-a)*t);
+    return {line:[L(204,212),L(84,126),L(90,132)], outer:[L(226,230),L(124,156),L(122,154)], fill:[L(246,246),L(184,200),L(174,194)], halo:[L(234,236),L(140,172),L(134,168)], pet:[L(184,190),L(84,118),L(92,128)], hi:[255,238,228]}; };   // (a flush, not a wound: pink-red, never crimson)
+  const rgba=(c,a)=>'rgba('+c[0]+','+c[1]+','+c[2]+','+a.toFixed(3)+')';
+  const welt=(t)=>{ const [cv,g]=mk(), K=tone(t), R=slapRand(seed);
+    // 1. the flush of the whole hand, its edge soft (the strokes spread it out like a blur)
+    shapes(g, ()=>{ g.fillStyle=rgba(K.halo,0.20); g.fill(); });
+    for(const [lw,a] of [[0.10,0.035],[0.065,0.05],[0.035,0.07]]){ g.lineWidth=lw*u; g.strokeStyle=rgba(K.halo,a); shapes(g, ()=>g.stroke()); }
+    // 2. the palm: mottled, its heel the hardest-hit part
+    g.save(); slapPalm(g,u); g.clip();
+    for(let i=0;i<26;i++){ const x=(-0.48+R()*0.5)*u, y=(-0.2+R()*0.4)*u, r=(0.02+R()*0.05)*u; g.fillStyle=rgba(K.outer,0.03+R()*0.06); g.beginPath(); g.ellipse(x,y,r,r*(0.6+R()*0.6),R()*3,0,7); g.fill(); }
+    { const hg=g.createRadialGradient(-0.40*u,0,0,-0.40*u,0,0.20*u); hg.addColorStop(0,rgba(K.line,0.20)); hg.addColorStop(1,rgba(K.line,0)); g.fillStyle=hg; g.fillRect(-0.62*u,-0.25*u,0.44*u,0.5*u); }
+    g.restore();
+    slapPalm(g,u); g.lineWidth=0.022*u; g.strokeStyle=rgba(K.line,0.24); g.stroke();
+    // 3. the fingers and the thumb: welts outlined in red, the paler skin spared down the middle, the pads darkest
+    const finger=(x0,y0,a,len,w,str)=>{ const ca=Math.cos(a), sa=Math.sin(a), nx=-sa, ny=ca;
+      slapFingerCap(g,x0,y0,a,len,w,u); g.lineWidth=0.055*u; g.strokeStyle=rgba(K.outer,0.16*str); g.stroke();
+      g.fillStyle=rgba(K.fill,0.16*str); g.fill();
+      g.lineWidth=0.024*u; g.strokeStyle=rgba(K.line,0.46*str); g.stroke();
+      g.lineWidth=0.020*u; g.strokeStyle='rgba(255,226,216,'+(0.30*str).toFixed(3)+')'; g.beginPath(); g.moveTo((x0+ca*0.04)*u,(y0+sa*0.04)*u); g.lineTo((x0+ca*(len-0.03))*u,(y0+sa*(len-0.03))*u); g.stroke();
+      const px=(x0+ca*(len-0.035))*u, py=(y0+sa*(len-0.035))*u, pg=g.createRadialGradient(px,py,0,px,py,w*1.3*u); pg.addColorStop(0,rgba(K.pet,0.20*str)); pg.addColorStop(1,rgba(K.pet,0)); g.fillStyle=pg; g.beginPath(); g.arc(px,py,w*1.3*u,0,7); g.fill();
+      // the raised welt catching the lamp, along its upper edge
+      g.lineWidth=0.009*u; g.strokeStyle='rgba(255,238,228,'+(0.42*str).toFixed(3)+')'; g.beginPath(); g.moveTo((x0+nx*w*1.05+ca*0.03)*u,(y0+ny*w*1.05+sa*0.03)*u); g.lineTo((x0+nx*w*1.0+ca*(len-0.05))*u,(y0+ny*w*1.0+sa*(len-0.05))*u); g.stroke();
+      // the creases of the knuckles, as two faint lines across
+      g.lineWidth=0.008*u; g.strokeStyle=rgba(K.line,0.14*str); for(const q of [0.42,0.70]){ const cx2=x0+ca*len*q, cy2=y0+sa*len*q; g.beginPath(); g.moveTo((cx2+nx*w*0.8)*u,(cy2+ny*w*0.8)*u); g.lineTo((cx2-nx*w*0.8)*u,(cy2-ny*w*0.8)*u); g.stroke(); }
+      // the burst spots, crowded along both edges
+      for(let i=0;i<8;i++){ const t2=0.05+R()*(len-0.05), sd=R()<0.5? 1 : -1, off=w*(0.95+R()*0.35)*sd, x=(x0+ca*t2+nx*off)*u, y=(y0+sa*t2+ny*off)*u, r=(0.005+R()*0.008)*u;
+        g.fillStyle=rgba(K.pet,(0.16+R()*0.22)*str); g.beginPath(); g.arc(x,y,r,0,7); g.fill(); } };
+    SLAP_FINGERS.forEach(f=>finger(0.0, f.y, f.a, f.len, f.w, 1));
+    finger(SLAP_THUMB.x, SLAP_THUMB.y, SLAP_THUMB.a, SLAP_THUMB.len, SLAP_THUMB.w, 0.7);
+    // the spots along the palm's edge, thinner
+    for(let i=0;i<12;i++){ const a=R()*Math.PI*2, x=(-0.22+Math.cos(a)*0.25)*u, y=(Math.sin(a)*0.205)*u; g.fillStyle=rgba(K.pet,0.12+R()*0.18); g.beginPath(); g.arc(x,y,(0.004+R()*0.007)*u,0,7); g.fill(); }
+    return cv; };
+  const blanch=(()=>{ const [cv,g]=mk(); shapes(g, ()=>{ g.fillStyle='rgba(255,246,238,.80)'; g.fill(); });
+    g.lineWidth=0.04*u; g.strokeStyle='rgba(255,246,238,.25)'; shapes(g, ()=>g.stroke()); return cv; })();
+  C={fresh:welt(0), old:welt(1), blanch, S}; SLAP_CACHE.set(key, C);
+  if(SLAP_CACHE.size>48) SLAP_CACHE.delete(SLAP_CACHE.keys().next().value);
+  return C;
+}
+/* how it looks at a given age (in ticks): the blanch, the red, the move to pink, the sting round it */
+function slapAgeLook(age){
+  const blanch=age<18? Math.pow(1-age/18,1.5)*0.6 : 0;
+  const red= age<40? 0.35+0.65*(age/40) : age<300? 1 : Math.max(0.45, 1-0.55*(age-300)/2100);
+  const old=clamp((age-600)/2400,0,1), sting=Math.exp(-age/300);
+  return {blanch, red, old, sting};
+}
+/* paint one print: (x, y) its centre, L its length (in g's units), ang the way the fingers point, scale = pixels per unit */
+function slapPrint(g, x, y, L, ang, m, age, scale, thumb){
+  const Lpx=Math.max(12, Math.round(L*scale/3)*3), C=slapBuild(m.seed, Lpx), A=slapAgeLook(age), k=clamp(m.k||1,0.6,1.5);
+  const D=C.S/Lpx*L;                                                     // the canvas, back in g's units
+  g.save(); g.translate(x,y); g.rotate(ang); if(thumb<0) g.scale(1,-1);
+  if(A.sting>0.02){ const r=L*0.78, hg=g.createRadialGradient(-L*0.1,0,0,-L*0.1,0,r); hg.addColorStop(0,'rgba(236,120,116,'+(0.14*A.sting*k).toFixed(3)+')'); hg.addColorStop(1,'rgba(236,120,116,0)'); g.fillStyle=hg; g.fillRect(-r-L*0.1,-r,r*2,r*2); }
+  const wa=clamp(A.red*(0.62+0.18*k),0,0.85);
+  if(wa>0.01){ if(A.old<0.99){ g.globalAlpha=wa*(1-A.old); g.drawImage(C.fresh,-D/2,-D/2,D,D); } if(A.old>0.01){ g.globalAlpha=wa*A.old; g.drawImage(C.old,-D/2,-D/2,D,D); } }
+  if(A.blanch>0.01){ g.globalAlpha=A.blanch; g.drawImage(C.blanch,-D/2,-D/2,D,D); }
+  g.globalAlpha=1;
+  // the moment it lands: a ripple running out over her skin
+  if(age<14){ const t=age/14; g.strokeStyle='rgba(255,236,230,'+(0.5*(1-t)).toFixed(3)+')'; g.lineWidth=L*0.03*(1-t)+0.2; g.beginPath(); g.ellipse(-L*0.05,0,L*(0.35+0.6*t),L*(0.30+0.5*t),0,0,7); g.stroke(); }
+  g.restore();
+}
+/* the whole cheek, sore from the lot of them */
+function slapSoreness(M, T, side){ let v=0; for(const m of M||[]) if(m.side===side){ const A=slapAgeLook(T-m.t); v+=A.red*0.03*(m.k||1); } return Math.min(0.15, v); }
+
+/* ---------------------------------------------------------------------
+   THIRD PERSON: the marks on her seat, painted on the crisp overlay at four times the game's pixels, clipped to the seat
+   and kept off his hand and forearm; his hand's swing as streaks; the word that pops off it.
+   --------------------------------------------------------------------- */
+function bedSlapMarks3(c, s, HR, hand, hims, front){
+  if(c!==ctx || !HR || !HR.seat || typeof tctx==='undefined') return;
+  const M=(s.slaps||[]).filter(m=>m.side===1), ph=bedSlapPhase(s), FX=s.slapFx;
+  if(!M.length && !ph && !(FX && s.t-FX.t<40)) return;
+  const m0=c.getTransform(), K=tcv.width/c.canvas.width, sc=Math.hypot(m0.a,m0.b)*K;
+  const seat=HR.seat, rs=HR.rs||6, wv=HR.waist||HR.hip||[seat[0]+4,seat[1]-6];
+  let ang=Math.atan2(wv[1]-seat[1], wv[0]-seat[0]); if(!isFinite(ang)) ang=-Math.PI/2;
+  try{
+    if(M.length){
+      // the patch of the overlay it covers
+      const R=rs*1.3, pts=[[-R,-R],[R,-R],[R,R],[-R,R]].map(([dx,dy])=>[(m0.a*(seat[0]+dx)+m0.c*(seat[1]+dy)+m0.e)*K, (m0.b*(seat[0]+dx)+m0.d*(seat[1]+dy)+m0.f)*K]);
+      const ox0=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[0])))), oy0=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1])))), ox1=Math.min(tcv.width,Math.ceil(Math.max(...pts.map(p=>p[0])))), oy1=Math.min(tcv.height,Math.ceil(Math.max(...pts.map(p=>p[1]))));
+      const w=ox1-ox0, h=oy1-oy0;
+      if(w>4 && h>4){
+        if(!SLAP_LAYER) SLAP_LAYER=document.createElement('canvas').getContext('2d');
+        if(SLAP_LAYER.canvas.width<w || SLAP_LAYER.canvas.height<h){ SLAP_LAYER.canvas.width=Math.max(w,SLAP_LAYER.canvas.width); SLAP_LAYER.canvas.height=Math.max(h,SLAP_LAYER.canvas.height); }
+        const LC=SLAP_LAYER; LC.setTransform(1,0,0,1,0,0); LC.globalCompositeOperation='source-over'; LC.globalAlpha=1; LC.clearRect(0,0,w+2,h+2);
+        LC.save(); LC.setTransform(m0.a*K, m0.b*K, m0.c*K, m0.d*K, m0.e*K-ox0, m0.f*K-oy0);
+        LC.beginPath(); LC.ellipse(seat[0], seat[1], rs*1.10, rs*1.0, ang+Math.PI/2, 0, Math.PI*2); LC.clip();
+        const sore=slapSoreness(M, s.t, 1); if(sore>0.01){ const g2=LC.createRadialGradient(seat[0],seat[1],0,seat[0],seat[1],rs*1.1); g2.addColorStop(0,'rgba(232,124,120,'+sore.toFixed(3)+')'); g2.addColorStop(1,'rgba(232,124,120,'+(sore*0.4).toFixed(3)+')'); LC.fillStyle=g2; LC.fillRect(seat[0]-rs*1.2, seat[1]-rs*1.2, rs*2.4, rs*2.4); }
+        const L=rs*1.62;
+        for(const m of M){ const age=s.t-m.t; if(age<SLAP_HOLD-SLAP_HIT) continue;              // (still under his hand)
+          slapPrint(LC, seat[0]-Math.cos(ang)*rs*0.12+m.jx*rs, seat[1]-Math.sin(ang)*rs*0.12+m.jy*rs, L, ang+m.ja, m, age, sc, 1); }
+        LC.restore();
+        // whatever is drawn in front of her seat (his arm, her near leg) covers the marks exactly, pixel for pixel
+        if(front){ if(!SLAP_MASK || SLAP_MASK.canvas.width!==c.canvas.width || SLAP_MASK.canvas.height!==c.canvas.height){ const cv=document.createElement('canvas'); cv.width=c.canvas.width; cv.height=c.canvas.height; SLAP_MASK=cv.getContext('2d'); }
+          const MC=SLAP_MASK; MC.setTransform(1,0,0,1,0,0); MC.clearRect(0,0,MC.canvas.width,MC.canvas.height); MC.setTransform(m0); try{ front(MC); }catch(e){} MC.setTransform(1,0,0,1,0,0);
+          LC.globalCompositeOperation='destination-out'; LC.imageSmoothingEnabled=false; LC.drawImage(MC.canvas, ox0/K, oy0/K, w/K, h/K, 0, 0, w, h); LC.globalCompositeOperation='source-over'; }
+        tctx.save(); tctx.setTransform(1,0,0,1,0,0); tctx.drawImage(LC.canvas, 0, 0, w, h, ox0, oy0, w, h); tctx.restore(); } }
+    tctx.save(); tctx.setTransform(m0.a*K, m0.b*K, m0.c*K, m0.d*K, m0.e*K, m0.f*K);
+    // his hand's swing, as three streaks along its path
+    if(ph && ph.at>=SLAP_WIND-1 && ph.at<=SLAP_HIT+1 && hand){ const a=clamp((ph.at-SLAP_WIND+1)/(SLAP_HIT-SLAP_WIND+2),0,1);
+      const up=bedSlapHand(Object.assign({}, s, {t:ph.A.t0+SLAP_WIND}), hand, seat, hims&&hims.hip, hims&&hims.lean)||[hand[0]-6,hand[1]-12];
+      tctx.lineCap='round';
+      for(let i=0;i<3;i++){ const o=(i-1)*1.4, fade=(1-Math.abs(a-0.6))*0.7; tctx.strokeStyle='rgba(255,246,236,'+(0.55*fade).toFixed(3)+')'; tctx.lineWidth=0.6-Math.abs(i-1)*0.18;
+        tctx.beginPath(); tctx.moveTo(up[0]+o, up[1]+o*0.3); tctx.quadraticCurveTo((up[0]+hand[0])/2+o-3, (up[1]+hand[1])/2+o*0.3, hand[0]+o*0.6, hand[1]-1.5); tctx.stroke(); } }
+    // the word, popping off it
+    if(FX && s.t-FX.t<40 && M.length){ const a=s.t-FX.t, m=M[M.length-1], t=a/40, pop=a<6? 0.6+0.7*(a/6) : 1.3-0.3*Math.min(1,(a-6)/10);
+      tctx.save(); tctx.translate(seat[0]-rs*0.6, seat[1]-rs*1.9-t*6); tctx.rotate(-0.12); tctx.scale(pop*0.11, pop*0.11);
+      tctx.globalAlpha=t<0.7? 1 : 1-(t-0.7)/0.3; tctx.font='bold 54px Georgia, serif'; tctx.textAlign='center'; tctx.lineJoin='round';
+      tctx.lineWidth=10; tctx.strokeStyle='rgba(40,8,10,.9)'; tctx.strokeText(m.word||'SMACK!',0,0);
+      const gg=tctx.createLinearGradient(0,-40,0,6); gg.addColorStop(0,'#fff0b0'); gg.addColorStop(0.5,'#ffb04a'); gg.addColorStop(1,'#e0342e'); tctx.fillStyle=gg; tctx.fillText(m.word||'SMACK!',0,0);
+      tctx.restore(); }
+    tctx.restore();
+  }catch(e){ (window.__SLAPERR||(window.__SLAPERR=[])).push(''+e); }
+}
+/* in any position: his near hand, mid-slap, goes to her seat (where she was this frame) */
+function bedSlapHim(s, vi, M){
+  if(!s || !s.slapAnim || REAR_POSES.indexOf(vi)>=0) return M;
+  if(M.only && M.only!=='near') return M;
+  const SS=BED_SLAP_SEAT; if(!SS || SS.vi!==vi || !M.hip) return M;
+  const rest=(M.hands&&M.hands.near)||null, H=bedSlapHand(s, rest, SS.seat, M.hip, M.lean||0);
+  return H? Object.assign({}, M, {hands:Object.assign({}, M.hands||{}, {near:H})}) : M;
+}
+
+window.__SS = { bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,
