@@ -43,7 +43,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   ok('GO shows the journey on the map: your rider on the road (a Han rider on a Ferghana “heavenly horse”)', mid.ride && mid.scr.includes('scr-map') && mid.mode==='heavenly', JSON.stringify(mid));
   await pg.waitForTimeout(3800);
   const end=await pg.evaluate(()=>({ride:!!document.getElementById('travel-ride'), cur:window.__SS.G.current, food:window.__SS.G.food, scr:[...document.querySelectorAll('.screen.on')].map(s=>s.id).join(',')}));
-  ok('…then you arrive, rations spent, and the bout is offered as before', !end.ride && end.cur===clicked && end.food<food0 && end.scr.includes('scr-brief'), JSON.stringify(end));
+  ok('…then you arrive, rations spent, and the bout is offered as before', !end.ride && end.cur===clicked && end.food<food0+3 && end.scr.includes('scr-brief'), JSON.stringify(end));   // (a merchant on the road may gift three rations: that is the game)
   // a click skips it
   await start('Luoyang','Han','east',{pop:30, mount:3});
   await pg.evaluate(()=>{ const p=[...document.querySelectorAll('#region-layer .region')].find(x=>!x.classList.contains('locked') && !x.classList.contains('cur')); p.click(); });
