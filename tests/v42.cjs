@@ -55,7 +55,9 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     sel.world='east'; sel.arch=null; sel.roll=null; S.openCreate();
     const rb=[...document.querySelectorAll('#class-row button')]; rb[rb.length-1].click();
     const got={};
-    for(const key of ['SteppeRider','Tamil','Cataphract']){ const c=[...document.getElementById('card-list').children].find(x=>x.firstChild.textContent===S.ARCHETYPES[key].name);
+    for(const [key,home] of [['SteppeRider','Xianbei Steppe'],['Tamil','Chola Country'],['Cataphract','Gandhara']]){   // (V93: each card is on the sheet of its own people's homes)
+      sel.origin=home; document.getElementById('sel-home').value=home; S.openCreate(); { const rb2=[...document.querySelectorAll('#class-row button')]; rb2[rb2.length-1].click(); }
+      const c=[...document.getElementById('card-list').children].find(x=>x.firstChild.textContent===S.ARCHETYPES[key].name);
       c.click(); got[key]=sel.arch===key && !document.getElementById('btn-create-go').disabled; }
     return got; });
   ok('on the eastern sheet the horse-archer, the Tamil champion and the Kushan cataphract can be chosen', !R.err && R.SteppeRider && R.Tamil && R.Cataphract, R.err||JSON.stringify(R));

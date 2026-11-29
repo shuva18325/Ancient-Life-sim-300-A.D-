@@ -1586,6 +1586,7 @@ function gearStockedHere(g, slot){
   /* THE FARM SHED IS NOT AN IMPORT. Every one of these is a tool that was
      already in the village, so it is on sale in its own world and nowhere
      else — but it is on sale to ANYONE, at prices a labourer can meet. */
+  if(w==='east'){ const v=gearRegVerdict(g.id); if(v===true) return true; if(v===false){ try{ if(G && G.owned && G.owned[slot] && G.owned[slot].indexOf(g.id)>=0) return true; }catch(e){} return false; } }   // 🧭 your region's own wall
   if(gearWorldOf(g)===w) return true;
   // and anything already in your kit bag stays visible so you can re-equip it
   try{ if(G && G.owned && G.owned[slot] && G.owned[slot].indexOf(g.id)>=0) return true; }catch(e){}
@@ -1619,6 +1620,7 @@ function rangedWords(bw){
 function rangedShelfName(){
   const w=(typeof playerWorld==='function')? playerWorld() : 'west';
   return w==='wa'? '鉄砲 THE GUN-WORKS & THE POWDER SHED'
+       : (w==='east' && SHOP_REG[playerEastGroup()])? SHOP_REG[playerEastGroup()].shelf
        : w==='east'? '弩 THE BOWYER & THE CROSSBOW BENCH'
        : 'THE BOWYER';
 }
@@ -2386,6 +2388,7 @@ function socialSetForSel(){
     if(sel.world==='rk') return socialSetFor('rkrai');
     if(sel.world==='wa') return socialSetFor('wa');
     if(sel.world!=='east') return null;
+    { const k=(typeof eastSocialKey==='function')? eastSocialKey(sel.arch||null, null) : null; if(k) return SOCIAL_EAST[k]; }   // 🧭 the ladder of the land you were born in
     const cid = sel.arch? ARCH_CULTURE[sel.arch] : (WORLDS.east.homeCulture||'han');
     return socialSetFor(cid);
   }catch(e){ return null; }
@@ -3520,9 +3523,12 @@ const CURRENCY = {
     note:'Silver by weight, in flattened lumps off the Iwami cupellation hearths. The reason the southern barbarians came.',
     src:'Iwami Ginzan and imported cupellation made Japan one of the world’s great silver producers from the 1530s.' },
 };
+CURRENCY.drachm={id:'drachm', name:'drachms', one:'drachm', short:'dr', kind:'struck', metal:'#d8dde4', metalHi:'#f6f8fb', metalSh:'#808892',
+  note:'Arsacid silver: the King of Kings in his diadem on one side, the seated archer with his bow on the other.',
+  src:'Every Parthian drachm carries the archer on the reverse \u2014 the dynasty\u2019s founder, Arsaces, with the weapon that made them.'};
 const CURRENCY_OF = {
   roman:'denarius', greek:'denarius', celt:'denarius', germanic:'denarius',
-  numidian:'denarius', persian:'denarius', egyptian:'denarius',
+  numidian:'denarius', persian:'drachm', egyptian:'denarius',
   han:'wuzhu', korean:'wuzhu',
   rkrai:'tally',
   steppe:'bolt',
@@ -14864,7 +14870,7 @@ function freshCareerBase(name,origin,arch,social){
   const A=ARCHETYPES[arch]||ARCHETYPES.Roman;
   /* WHICH LADDER THIS CAREER CLIMBS. An eastern champion is born onto his
      own people's rungs, not onto Rome's. */
-  const _set = A.ice? 'icecave' : A.rk? 'rkrai' : A.wa? 'wa' : A.east? (ARCH_CULTURE[arch]||'han') : null;
+  const _set = A.ice? 'icecave' : A.rk? 'rkrai' : A.wa? 'wa' : A.east? (((typeof eastSocialKey==='function')? eastSocialKey(arch, social) : null) || ARCH_CULTURE[arch]||'han') : null;
   const S=(_set && SOCIAL_EAST[_set] && SOCIAL_EAST[_set].ranks[social])
         ? SOCIAL_EAST[_set].ranks[social] : (SOCIAL[social]||SOCIAL.gladiator);
   const cls=A.cls;
@@ -15097,7 +15103,7 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V92 · 🏠 the old town bar is back, every button where it was · 🗺 travel fixed in Asia and Wa (no more locked map) · 🐎 watch your rider, chariot or ship cross the map';
+const BUILD_STAMP='V93 · 🧭 your birthplace decides who you can be: Persian, Indian, Tamil, steppe champions, ladders and titles · ⚔ the armourers of Ctesiphon and the āyudhāgāra — gorz, nistrimśa, gadā, the bamboo cāpa · 🐘 every world its own road: camels, Nisaean greys, cataphracts, zebu carts, elephants, parasol chariots, dog sleds';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
@@ -15235,10 +15241,14 @@ const MOUNT_WORDS={
 function mountOf(i, world){
   const M=MOUNTS[i]||MOUNTS[0];
   const w=world || ((typeof playerWorld==='function')? playerWorld() : 'west');
-  const t=(MOUNT_WORDS[w]||MOUNT_WORDS.west)[i];
+  const onCreate=(typeof sel!=='undefined' && sel && $('scr-create') && $('scr-create').classList.contains('on'));      // (on the cards, the birthplace you are choosing)
+  const grp=(w==='east' && typeof playerEastGroup==='function')? (onCreate? eastGroupOf(sel.origin) : playerEastGroup()) : null;
+  const t=((grp && MOUNT_WORDS_REG[grp]) || MOUNT_WORDS[w] || MOUNT_WORDS.west)[i];
   return t? Object.assign({}, M, {name:t[0], short:t[1], icon:t[2]}) : Object.assign({}, M, {icon:'🚶'});
 }
 const BOAT_WORD={west:'a sailing ship', east:'a river junk', wa:'a coasting boat', rk:'a skin boat'};
+const BOAT_WORD_REG={steppe:'a hide raft and a ferryman', persia:'a quffa and a Gulf trader', india:'a sewn-plank coaster', tamil:'a sewn-plank ship of Muziris', kushan:'an Indus river boat'};
+function boatWordHere(w){ try{ const g=(w==='east' && typeof playerEastGroup==='function')? playerEastGroup() : null; if(g && BOAT_WORD_REG[g]) return BOAT_WORD_REG[g]; }catch(e){} return BOAT_WORD[w]||BOAT_WORD.west; }
 /* =====================================================================
    WHAT YOU START WITH IS WHAT THE CARD SAYS YOU START WITH
    ---------------------------------------------------------------------
@@ -15742,6 +15752,7 @@ const HORSE_COATS={
   chestnut:{base:'#a65a28', lit:'#d98e52', deep:'#5a2a0f', belly:'#86461c', points:null, mane:'#e2b674', maneLit:'#f6dca4', muzzle:'#4a2a1a', nose:'#1e120c', eye:'#1a0e08', hoof:'#3a2a1c', blaze:'blaze', socks:['nf']},
 };
 for(const k in HORSE_COATS) BST_SPEC['horse_'+k]=Object.assign({}, BST_HORSE, {col:HORSE_COATS[k], coat:k});
+BST_SPEC.zebu=Object.assign({}, BST_SPEC.bull, {head:Object.assign({}, BST_SPEC.bull.head, {ang:0.55}), col:{base:'#cdc4b6', lit:'#ebe5da', deep:'#8c8478', belly:'#e0d9cc', muzzle:'#4e4842', nose:'#2a2420', eye:'#120c08', horn:'#d6cbb0', hornTip:'#3a3226', hoof:'#2a2420'}});   // 🐂 the white Indian draught ox
 /* 🦣 THE ICE AGE'S BEASTS ON THE SAME PAINTED BODIES. They were still the old eight-pixel rig, because the
    painter had no spec for them; each is now one of the gold beasts, resized and recoloured:
    · the WOOLLY MAMMOTH on the elephant, in a red-brown winter coat, as the frozen carcasses show it;
@@ -16724,6 +16735,8 @@ function drawTorso(f,C){
       px(rx+(ry%2),yy,1,1,'#c4ccd4'); }
     px(-7,-36,14,2,'#8a929c'); px(-7,-36,14,1,'#c4ccd4');  // the gorget
     px(-8,-34,2,7,'#6e747e'); px(6,-34,2,7,'#6e747e');
+  } else if(a==='pata'){                                      // 🧵 quilted cotton, nothing over it
+    px(-6,-34,12,13,'#ece4d0'); px(-6,-34,12,2,'#fbf6ea'); for(let ry=0;ry<6;ry++) px(-6,-32+ry*2,12,1,'#c8bca0'); px(-1,-34,2,13,'#d8ccb0');
   } else if(a==='kavacha'){
     px(-6,-34,12,13,'#d8c8a8'); px(-6,-34,12,2,'#eee0c4');
     for(let ry=0;ry<5;ry++) px(-6,-32+ry*2,12,1,'#b0a080');  // quilted cotton ground
@@ -33667,6 +33680,7 @@ const NB_ARMOR={
   tosei:       {kind:'plate',    mat:'lacquer', gilt:true, top:1.02, bot:0.04, skirt:'lacquer'},
   nanban_do:   {kind:'plate',    mat:'metal',  ridge:true, dent:true, top:1.02, bot:0.06, skirt:'metal'},
   kavacha:     {kind:'quilt',    col:'#d8c8a8', brass:true, top:1.0, bot:0.02, hem:0.36, sleeve:'short'},
+  pata:        {kind:'quilt',    col:'#ece4d0', brass:false, top:1.0, bot:0.02, hem:0.42, sleeve:'short'},
   lorica_plumata:{kind:'scale',  col:'#cdd3dc', top:1.0, bot:0.02, hem:0.42, sleeve:'short', slcol:'#aab2bc', belt:true},
   linothorax:  {kind:'quilt',    col:'#e8dcbe', top:1.0, bot:0.04, hem:0.18, pteruges:true},
   pijia:       {kind:'lamellar', col:'#7a2a22', lace:['#c8a24a','#1a1414'], top:1.0, bot:0.02, hem:0.46, sleeve:'short', slcol:'#5a1e1a'},
@@ -34505,7 +34519,10 @@ function armyStyle(id){
 function armyStyleMine(){
   let w='west', c='roman'; try{ w=playerWorld(); }catch(e){} try{ c=playerCulture().id; }catch(e){}
   if(w==='wa'){ return (typeof waClanAt==='function' && waClanAt())||'wa_samurai'; } if(w==='rk') return 'rk_house'; if(w==='ice') return 'ice_band';
-  if(w==='east'){ return ({han:'han_cao', steppe:'xianbei', kushan:'kushan', tamil:'tamil', korean:'korean', persian:'parthian'})[c] || 'han_cao'; }
+  if(w==='east'){ const grp=(typeof playerEastGroup==='function')? playerEastGroup() : null;
+    if(grp==='steppe' || (typeof EAST_GROUP_FRINGE!=='undefined' && EAST_GROUP_FRINGE.has(G.origin))){ try{ const st=armyStyleHere(G.origin); if(st && ARMY_STYLE[st]) return st; }catch(e){} if(grp==='steppe') return 'xianbei'; }   // the grass and the fringe: your own people's look
+    if(grp && ({persia:'parthian', india:'andhra', tamil:'tamil', kushan:'kushan', han:'han_cao'})[grp] && ARMY_STYLE[({persia:'parthian', india:'andhra', tamil:'tamil', kushan:'kushan', han:'han_cao'})[grp]]) return ({persia:'parthian', india:'andhra', tamil:'tamil', kushan:'kushan', han:'han_cao'})[grp];
+    return ({han:'han_cao', steppe:'xianbei', kushan:'kushan', tamil:'tamil', korean:'korean', persian:'parthian'})[c] || 'han_cao'; }
   return ({celt:'celt', germanic:'germanic', persian:'parthian', numidian:'desert', egyptian:'legion', greek:'legion'})[c] || 'legion';
 }
 /* whose ground you are standing on, when nobody said whom you are fighting */
@@ -34792,15 +34809,21 @@ function drawBattleLand(land, night){
 function nbCardFighter(cnv, A, fem){
   const c=cnv.getContext('2d'), CW=cnv.width, CH=cnv.height;
   const L=A.loadout||{};
-  const f=makeFighter({isPlayer:false, x:240, y:262, facing:1, skin:A.skin||'#caa06a', tunic:A.tunic||'#7a2f22', name:A.name||'card',
-    female:!!fem, beard:!fem && !!(A.name && A.name.length%2), beardC:'#2a1a10', stance:'mid', scale:(CH-10)/(74*NB_K*1.35),
+  const mk=(k)=>makeFighter({isPlayer:false, x:240, y:262, facing:1, skin:A.skin||'#caa06a', tunic:A.tunic||'#7a2f22', name:A.name||'card',
+    female:!!fem, beard:!fem && !!(A.name && A.name.length%2), beardC:'#2a1a10', stance:'mid', scale:(CH-10)/(74*NB_K*1.35)*k,
     gear:{ weapon:gearOf('weapon',L.weapon||'gladius'), shield:gearOf('shield',L.shield||'none'),
            helmet:gearOf('helmet',L.helmet||'none'), armor:gearOf('armor',L.armor||'subarmalis') }});
   const saved=ctx.getImageData(0,0,W,H);
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H);
-  let ok=true; try{ drawGladiatorNB(f); }catch(e){ ok=false; }
-  ctx.restore();
-  if(ok){ c.save(); c.setTransform(1,0,0,1,0,0); c.imageSmoothingEnabled=false; c.drawImage(cv, 240-CW/2+6, 262-CH+4, CW, CH, 0, 0, CW, CH); c.restore(); }
+  const draw=(f)=>{ ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,W,H); let ok=true; try{ drawGladiatorNB(f); }catch(e){ ok=false; } ctx.restore(); return ok; };
+  const y0=262-CH+4;
+  /* how far the man and what he holds reach, left to right, across the card's rows */
+  const span=()=>{ try{ const x0=Math.max(0,240-CW*2), w=Math.min(W-x0, CW*4), d=ctx.getImageData(x0,y0,w,CH).data; let lo=-1, hi=-1;
+      for(let x=0;x<w;x++){ for(let y=0;y<CH;y+=2){ if(d[(y*w+x)*4+3]>60){ if(lo<0) lo=x; hi=x; break; } } } return lo<0? null : [x0+lo, x0+hi]; }catch(e){ return null; } };
+  let ok=draw(mk(1)), sx=240-CW/2+6, S=ok? span() : null;
+  /* a long weapon: the man steps back on the card, and if that is not enough he is drawn a little smaller, so the head of the thing shows */
+  if(S && S[1]-S[0]+6>CW){ const k=Math.max(0.66,(CW-6)/(S[1]-S[0])); ok=draw(mk(k)); S=ok? span() : null; }
+  if(S){ sx=Math.max(sx, S[1]+3-CW); sx=Math.min(sx, S[0]-3); }
+  if(ok){ c.save(); c.setTransform(1,0,0,1,0,0); c.imageSmoothingEnabled=false; c.drawImage(cv, sx, y0, CW, CH, 0, 0, CW, CH); c.restore(); }
   ctx.putImageData(saved,0,0);
   NB_DRAWS.card++;
   return ok;
@@ -45881,6 +45904,10 @@ function openTemptAftermath(){
 function hallProvince(){
   if(typeof G==='undefined' || !G) return 'Italia';
   if(G.legacy && G.legacy.prov) return G.legacy.prov;
+  /* ✦ YOUR HOUSE STAYS AT HOME. It followed you: ride to Gaul and the villa became a longhouse, bedroom and all. Your
+     house is in the province you come from — while it is in the world you are living in (after the long road it is
+     wherever you now stand). */
+  try{ if(G.origin && regionAny(G.origin) && worldOfRegion(G.origin)===playerWorld()) return G.origin; }catch(e){}
   return G.current || 'Italia';
 }
 function hallStyle(){
@@ -52505,6 +52532,8 @@ function drawCardPortrait(cnv,A,sex,rank){
       P(-19,-20,4,16,ms); P(17,-20,4,16,ms);                               // it wraps the arms too
       P(-19,-20,4,1,mh); P(17,-20,4,1,mh);
       for(let i=0;i<5;i++) P(-14+i*7,0,5,4,ms); }                          // and hangs past the belt
+    else if(a==='pata'){                                                   // 🧵 quilted cotton, nothing over it
+      P(-15,-22,30,20,'#ece4d0'); P(-15,-22,30,2,'#fbf6ea'); for(let i=0;i<7;i++) P(-15,-20+i*3,30,1,'#c8bca0'); for(let i=0;i<5;i++) P(-13+i*6,-22,1,20,'#d8ccb0'); }
     else if(a==='kavacha'){                                                // quilted cotton over iron plates
       P(-15,-22,30,20,'#d8c49a'); P(-15,-22,30,2,'#f0e0bc');
       for(let i=0;i<6;i++) P(-15,-20+i*3,30,1,'#b0a078');
@@ -54476,7 +54505,7 @@ function openCreate(){
       o.value=r.id; o.textContent=r.id; hs.appendChild(o); });
     hs.dataset.built=sel.world;
     if(!regionsForWorld(sel.world).some(r=>r.id===sel.origin)) sel.origin=WORLDS[sel.world].home;
-    hs.value=sel.origin; hs.onchange=()=>{ sel.origin=hs.value; };
+    hs.value=sel.origin; hs.onchange=()=>{ const g0=eastGroupOf(sel.origin); sel.origin=hs.value; if(sel.world==='east' && eastGroupOf(sel.origin)!==g0){ if(sel.arch && archsForSel().indexOf(sel.arch)<0){ sel.arch=null; } openCreate(); } };   // 🧭 a new birthplace, a new set of cards
   }
   hs.value=sel.origin;
   // ---- WHICH WORLD YOU ARE BORN INTO ----
@@ -54627,7 +54656,7 @@ function openCreate(){
   // cards
   const cl=$('card-list'); cl.innerHTML='';
   { const _S0=socialSetForSel(), _o0=_S0? _S0.order : SOCIAL_ORDER, _a0=Math.max(0,_o0.indexOf(sel.social));
-    const _r0=Math.round(_a0/Math.max(1,_o0.length-1)*4), _all=WORLDS[sel.world].archs;
+    const _r0=Math.round(_a0/Math.max(1,_o0.length-1)*4), _all=archsForSel();
     const _open=_all.filter(k=>archRank(k)<=_r0).length, cc=$('card-count');
     if(cc) cc.textContent='\u25bc '+_all.length+' CHAMPIONS ON THIS SHEET \u00b7 '+_open+' OPEN TO YOUR BIRTH'
       +(_open<_all.length? ' \u2014 \ud83d\udd12 the other '+(_all.length-_open)+' need a higher rank' : '');
@@ -54640,7 +54669,7 @@ function openCreate(){
   const _order=_SET? _SET.order : SOCIAL_ORDER;
   const _at=Math.max(0,_order.indexOf(sel.social));
   const _myRank=Math.round(_at/Math.max(1,_order.length-1)*4);
-  WORLDS[sel.world].archs.forEach(key=>{
+  archsForSel().forEach(key=>{                                    // 🧭 (in the East, the cards of your birthplace's own people)
     const A=ARCHETYPES[key];
     const need=archRank(key);
     const shut=need>_myRank;
@@ -54707,7 +54736,8 @@ function openCreate(){
     }
     card.appendChild(body);
     card.onclick=()=>{ if(shut){ toast('\ud83d\udd12 '+rankLockNote(sel.world,need)+' \u2014 choose a higher birth first.',3600); return; }
-      sel.arch=key; sel.origin=A.home; $('sel-home').value=A.home;
+      if(!(sel.world==='east' && archsForSel().indexOf(key)>=0)){ sel.origin=A.home; $('sel-home').value=A.home; }   // (a card of your own people keeps the home you chose)
+      sel.arch=key;
       openCreate(); };
     cl.appendChild(card);
   });
@@ -54784,7 +54814,7 @@ $('btn-create-go').onclick=()=>{
       for(const r of list) if(!best || (r.tier||9)<(best.tier||9)) best=r;
       return best? best.id : (WORLDS[w0]? WORLDS[w0].home : 'Italia');
     };
-    G.current = (R0 && R0.tier===1) ? origin : softest();
+    G.current = startProvinceFor(origin, softest);                    // 🧭 home — or the gentlest province of your OWN people
   }
   // ---- THE WARDROBE OF RANK: an elite house or the imperial line needs no
   //      purchase and no ceremony — the crown and the robe are already yours ----
@@ -59738,7 +59768,7 @@ function openStable(){
   });
   // boat (harbour) — needed for overseas islands (Britannia, Sicilia, Creta, Cyprus, Bosporus)
   const boat=document.createElement('div'); boat.className='shopcard'+(G.boat?' eq':'');
-  { const bw=playerWorld(), bn=(BOAT_WORD[bw]||BOAT_WORD.west);
+  { const bw=playerWorld(), bn=boatWordHere(bw);
     boat.innerHTML=`<div><b style="color:var(--gold)">⛵ ${bn.charAt(0).toUpperCase()+bn.slice(1)}</b> <span class="small muted">— ${bw==='west'? 'cross open sea to islands (Creta, Cyprus, Sicilia, Britannia…)' : 'cross open water to the far shore'}</span></div>`; }
   const brow=document.createElement('div'); brow.className='row gap6';
   if(G.boat){ const e=document.createElement('span'); e.className='pill'; e.textContent='MOORED'; brow.appendChild(e); }
@@ -67602,8 +67632,8 @@ function detCost(fromId,toId,size){
 /* the old screens were written in denarii, "200d"; in the East they are rewritten as they appear, in the local cash */
 const _EAST_COIN_RX=/(\d[\d,]*)d\b/g;
 function eastCoinStr(t){ try{ const sh=currencyHere().short||''; return t.replace(_EAST_COIN_RX,(m,n)=>n+(sh==='d'? 'd' : ' '+sh)); }catch(e){ return t; } }
-function eastCoinFix(root){ if(!root || playerWorld()!=='east') return; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null); const hit=[]; let n; while((n=w.nextNode())){ const p=n.parentNode; if(p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue; _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(n.nodeValue)) hit.push(n); } hit.forEach(t=>{ t.nodeValue=eastCoinStr(t.nodeValue); }); }
-try{ const _eco=new MutationObserver((ms)=>{ if(typeof G==='undefined' || !G || playerWorld()!=='east') return; for(const m of ms){ if(m.type==='characterData'){ const t=m.target; _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(t.nodeValue||'')) t.nodeValue=eastCoinStr(t.nodeValue); } else m.addedNodes.forEach(a=>{ if(a.nodeType===3){ _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(a.nodeValue)) a.nodeValue=eastCoinStr(a.nodeValue); } else if(a.nodeType===1) eastCoinFix(a); }); } });
+function eastCoinFix(root){ if(!root || playerWorld()!=='east') return; const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null); const hit=[]; let n; while((n=w.nextNode())){ const p=n.parentNode; if(p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue; _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(n.nodeValue)) hit.push(n); } hit.forEach(t=>{ const nv=eastCoinStr(t.nodeValue); if(nv!==t.nodeValue) t.nodeValue=nv; }); }   // (only when it changes: writing back the same text fired the observer forever — in Persia, where the coin was still 'd', the armoury froze the game)
+try{ const _eco=new MutationObserver((ms)=>{ if(typeof G==='undefined' || !G || playerWorld()!=='east') return; for(const m of ms){ if(m.type==='characterData'){ const t=m.target; _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(t.nodeValue||'')){ const nv=eastCoinStr(t.nodeValue); if(nv!==t.nodeValue) t.nodeValue=nv; } } else m.addedNodes.forEach(a=>{ if(a.nodeType===3){ _EAST_COIN_RX.lastIndex=0; if(_EAST_COIN_RX.test(a.nodeValue)){ const nv=eastCoinStr(a.nodeValue); if(nv!==a.nodeValue) a.nodeValue=nv; } } else if(a.nodeType===1) eastCoinFix(a); }); } });
   _eco.observe(document.body,{subtree:true, childList:true, characterData:true}); }catch(e){}
 function campaignRegions(){ return (playerWorld()==='east' && typeof REGIONS_EAST!=='undefined')? REGIONS_EAST.filter(r=>!(typeof regionBlocked==='function' && regionBlocked(r.id))) : REGIONS; }
 function detReachable(toId){
@@ -77632,26 +77662,26 @@ function openBrief(reg,imperial){
 }
 $('btn-brief-back').onclick=()=>enterMap();
 $('btn-fight-go').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{forbiddenEquipped:b.eqForbidden, rigged:false, imperial:b.imperial, upperHelp:b.upperHelp, wager:b.wager||0});
 };
 $('btn-skirmish').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{forbiddenEquipped:b.eqForbidden, gauntlet:2+b.tier, pit:true, upperHelp:b.upperHelp, wager:b.wager||0});
   toast('You march out past the walls to the fighting pits…',1500);
 };
 $('btn-venatio').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{venatio:true, upperHelp:b.upperHelp, wager:b.wager||0});
   toast('The gates grind open — a beast is loosed onto the sand…',1700);
 };
 $('btn-naumachia').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{naumachia:true, forbiddenEquipped:b.eqForbidden, upperHelp:b.upperHelp, wager:b.wager||0});
   toast('⚓ Sluice-gates thunder open — the arena floods, and the warships are loosed…',2000);
 };
 $('btn-essedarii').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{chariot:true, forbiddenEquipped:b.eqForbidden, upperHelp:b.upperHelp, wager:b.wager||0});
   toast('🐎 The gates open on two war cars and their teams — the essedarii!',2000);
 };
@@ -77668,7 +77698,7 @@ $('btn-hire').onclick=()=>{
   toast('A hired champion takes the sand in your name…',1600);
 };
 $('btn-ambush').onclick=()=>{
-  const b=briefCtx;
+  const b=briefCtx; if(!b || !b.reg){ enterMap(); return; }      // (no bout set up any more — back to the map, not an error)
   startFight(b.reg,{forbiddenEquipped:b.eqForbidden, ambush:true, imperial:false});
   toast('You waylay your foe in the dark before the bout…',1600);
 };
@@ -78602,6 +78632,8 @@ function drawGearIcon(cnv,cat,g){
       P(9,10,3,14,ms); P(29,10,3,14,ms);                                  // it wraps round the arms too
       P(9,10,3,1,mh); P(29,10,3,1,mh);
       P(13,30,14,4,ms); for(let i=0;i<5;i++) P(13+i*3,30,2,4,m); }        // and hangs to the thigh
+    else if(id==='pata'){                                                 // 🧵 quilted cotton, nothing over it
+      P(13,8,14,22,'#ece4d0'); P(13,8,14,2,'#fbf6ea'); for(let i=0;i<7;i++) P(13,11+i*3,14,1,'#c8bca0'); for(let i=0;i<3;i++) P(15+i*4,8,1,22,'#d8ccb0'); }
     else if(id==='kavacha'){                                              // quilted cotton over iron plates
       P(13,8,14,22,'#d8c49a'); P(13,8,14,2,'#f0e0bc');
       for(let i=0;i<7;i++) P(13,11+i*3,14,1,'#b0a078');                   // the quilting lines
@@ -78683,6 +78715,7 @@ function openShop(){
   { const ti=$('shop-title'); if(ti){ const w=playerWorld();
       ti.innerHTML = w==='wa'
         ? '\u5203 THE SMITHS &amp; THE GUN-WORKS <span class="small muted">— blades, harness, and the powder that beat both</span>'
+        : (w==='east' && SHOP_REG[playerEastGroup()])? SHOP_REG[playerEastGroup()].title
         : w==='east'
         ? '\u6b66\u5eab THE ARSENAL <span class="small muted">— the commandery workshops, and what the law lets you carry out of them</span>'
         : 'THE ARMOURY <span class="small muted">— real arms &amp; armour of the imperial arena</span>'; } }
@@ -78693,6 +78726,7 @@ function openShop(){
       ? {icon:'\u2668', name:'THE SWEAT HOUSE', note:'\u2014 hot stones, seal oil, and every rumour on the coast in one small room'}
       : playerWorld()==='wa'
       ? {icon:'\u6e6f', name:'THE SENT\u014c', note:'\u2014 a wooden tub, a scrub, and the whole street\u2019s news'}
+      : (playerWorld()==='east' && SHOP_REG[playerEastGroup()])? SHOP_REG[playerEastGroup()].bath
       : playerWorld()==='east'
       ? {icon:'\u6c64', name:'THE BATH-HOUSE', note:'\u2014 hot water, \u6fa1\u8c46 bath-beans, and who said what at court'}
       : {icon:'\ud83c\udfdb', name:'THE TOWN BATHS', note:'\u2014 caldarium, strigil, gossip'};
@@ -78750,6 +78784,7 @@ function openShop(){
       +'<div class="small muted" style="line-height:1.45">'
       +(playerWorld()==='wa'
         ? 'Barrels off Sakai, saltpetre off a Portuguese ship. A gun is not a weapon you own, it is a weapon you SUPPLY — and it is the one thing on this wall that will sell to anybody at all.'
+        : (playerWorld()==='east' && SHOP_REG[playerEastGroup()] && SHOP_REG[playerEastGroup()].blurb)? SHOP_REG[playerEastGroup()].blurb
         : 'Horn, sinew and yew. It never runs dry, it does not care whether it is raining, and it takes a lifetime to be any good with it.')
       +'</div>';
     grid.appendChild(hd); }
@@ -78761,6 +78796,7 @@ function openShop(){
       const w=playerWorld(), mine=(G.bowsOwned||[]).includes(bw.id);
       if(w==='ice') return mine;
       if(bw.wa) return w==='wa' || mine;
+      if(w==='east' && !mine){ const v=gearRegVerdict(WPN_RANGED[bw.id]||('_bow_'+bw.id)); if(v===false) return false; if(v===true) return true; }   // 🧭 the bowyer of your own region
       if(bw.east) return w==='east' || mine;
       if(bw.rk) return w==='rk' || mine;
       if(bw.west) return w==='west' || mine;
@@ -82410,57 +82446,158 @@ function bedSlapHim(s, vi, M){
    Click anywhere to skip.
    ===================================================================== */
 const TRIDE_SPR=new Map(); let TRIDE=null;
-function travelMode(seaCross){ if(seaCross) return 'ship'; let w='west'; try{ w=playerWorld(); }catch(e){} const m=(G&&G.mount)|0;
-  if(w==='rk') return m>=2? 'sled' : 'foot'; if(w==='ice') return 'foot';
-  return m<=0? 'foot' : m===1? 'mule' : m===2? 'horse' : (w==='wa'? 'horse' : 'chariot'); }
+function travelMode(seaCross){ if(seaCross) return 'ship'; let w='west'; try{ w=playerWorld(); }catch(e){} const m=(G&&G.mount)|0, grp=(w==='east')? playerEastGroup() : null;
+  if(w==='rk') return m<=0? 'foot' : m===1? 'dogs' : m===2? 'sled' : 'caribou';
+  if(w==='ice' || m<=0) return 'foot';
+  if(w==='wa') return m===1? 'packhorse' : m===2? 'wa_horse' : 'remounts';
+  if(grp==='persia') return m===1? 'camel' : m===2? 'nisaean' : 'cataphract';
+  if(grp==='india' || grp==='tamil') return m===1? 'bullock' : m===2? 'horse' : 'elephant';
+  if(grp==='kushan') return m===1? 'camel' : m===2? 'horse' : 'elephant';
+  if(grp==='han') return m===1? 'mule' : m===2? 'heavenly' : 'han_chariot';
+  if(grp==='steppe') return m===1? 'camel' : m===2? 'horse' : 'cataphract';
+  if(w==='east') return m===1? 'mule' : m===2? 'horse' : 'chariot';
+  return m===1? 'mule' : m===2? 'horse' : 'roman_chariot'; }
 function travelStyle(){ let S=null; try{ S=armyStyle(armyStyleMine()); }catch(e){} if(!S || !S.id){ try{ S=armyStyle('legion'); }catch(e){} } return S; }
-function travelShipStyle(){ let w='west'; try{ w=playerWorld(); }catch(e){} return (w==='east'||w==='wa')? 'junk' : 'roman'; }
-/* one frame of the traveller, drawn at three pixels per game unit, its feet at (ox, oy) */
+function travelShipStyle(){ let w='west'; try{ w=playerWorld(); }catch(e){} const grp=(w==='east')? playerEastGroup() : null;
+  return (grp==='persia'||grp==='india'||grp==='tamil'||grp==='kushan')? 'indian' : (w==='east'||w==='wa')? 'junk' : 'roman'; }
+/* one frame of the traveller, drawn at three pixels per game unit, its feet at (ox, oy) — every world its own transport */
 function travelSprite(mode, frame, S){
   const key=mode+'|'+frame+'|'+(S&&S.id); let E=TRIDE_SPR.get(key); if(E) return E;
-  const R=3, W=150*R, H=100*R, ox=78*R, oy=86*R, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  const R=3, W=170*R, H=110*R, ox=92*R, oy=96*R, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
   c.imageSmoothingEnabled=false; c.setTransform(R,0,0,R,ox,oy);
-  const tunic=hexOf((S&&(S.tunic||S.cloak))||'#8a3a2a'), cape=hexOf((S&&(S.cloak||S.tunic))||'#8a2a1a');
+  const tunic=hexOf((S&&(S.tunic||S.cloak))||'#8a3a2a'), cape=hexOf((S&&(S.cloak||S.tunic))||'#8a2a1a'), NF=BT_MOUNT_NF, OL='rgba(30,18,8,.9)';
   const rider=(f)=>{ try{ return heroChampSprite(S, f%4, 2); }catch(e){ return null; } };
-  const mounted=(coat, k, pack)=>{ const NF=BT_MOUNT_NF, M=btMountSprite('horse_'+coat, frame%NF);
+  const topAt=(x, fallback)=>{ try{ const px=Math.round(ox+x*R), d=c.getImageData(px-1,0,3,oy).data; for(let y=0;y<oy;y++){ if(d[(y*3+1)*4+3]>120) return (y-oy)/R; } }catch(e){} return fallback; };
+  const upper=(x,y,w)=>{ const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 70, x-w*0.47, y-w*0.97, w, w*1.03); };   // a man, waist up, standing at (x, y)
+  const wheel=(x,y,r,spokes,rim,hub)=>{ const a0=frame*0.7; c.strokeStyle=OL; c.lineWidth=2.2; c.beginPath(); c.arc(x,y,r,0,7); c.stroke(); c.strokeStyle=rim; c.lineWidth=1.3; c.beginPath(); c.arc(x,y,r,0,7); c.stroke();
+    c.lineWidth=0.7; for(let i=0;i<spokes;i++){ const a=a0+i*Math.PI*2/spokes; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r); c.stroke(); } c.fillStyle=hub; c.beginPath(); c.arc(x,y,1.6,0,7); c.fill(); };
+  const mounted=(coat, k, o)=>{ o=o||{}; const M=o.barded? btBarded('horse_'+coat, frame%NF, o.barded) : btMountSprite('horse_'+coat, frame%NF);
     c.save(); c.scale(k,k); c.drawImage(M.cv, -BST_OX, -BST_OY);
     const r=0.70/0.30, bob=Math.sin((frame%NF)/NF*Math.PI*2)*1.6, ax=M.saddle[0]-BST_OX, ay=M.saddle[1]-BST_OY+bob;
-    if(pack){ c.fillStyle='#8a6a42'; c.fillRect(ax-22, ay-6, 12, 9); c.fillStyle='#5a4228'; c.fillRect(ax-22, ay-2, 12, 1.6); c.fillStyle='#c8b080'; c.fillRect(ax-20, ay-9, 8, 4); }   // the bundle behind the saddle
-    c.fillStyle=cape; c.fillRect(ax-13, ay-1, 24, 11); c.fillStyle='#e8c34a'; c.fillRect(ax-13, ay+9, 24, 2.2);                                     // the saddle-cloth in your colour
+    if(o.pack){ c.fillStyle='#8a6a42'; c.fillRect(ax-24, ay-7, 13, 10); c.fillStyle='#5a4228'; c.fillRect(ax-24, ay-3, 13, 1.6); c.fillStyle='#c8b080'; c.fillRect(ax-22, ay-10, 9, 4); }
+    if(!o.barded){ c.fillStyle=o.cloth||cape; c.fillRect(ax-13, ay-1, 24, 11); c.fillStyle=o.trim||'#e8c34a'; c.fillRect(ax-13, ay+9, 24, 2.2); }
     c.fillStyle=shade(tunic,-20); c.fillRect(ax-3, ay-4, 9, 14); c.fillStyle=shade(tunic,-45); c.fillRect(ax+2, ay+8, 5, 10); c.fillStyle='#2a1c10'; c.fillRect(ax+2, ay+17, 6, 3);
-    const sp=rider((frame>>1)); if(sp) c.drawImage(sp, 0, 0, 68, 70, ax-15*r, ay-33*r, 34*r, 35*r);
+    if(o.banner){ c.strokeStyle='#2a1a0c'; c.lineWidth=2.4; c.beginPath(); c.moveTo(ax-10, ay-14); c.lineTo(ax-10, ay-96); c.stroke();          // ⛩ the sashimono on his back
+      const T=frame*0.8; c.fillStyle=o.banner; c.beginPath(); c.moveTo(ax-10,ay-94); c.lineTo(ax+8,ay-94); c.quadraticCurveTo(ax+10+Math.sin(T)*2,ay-70,ax+8,ay-48); c.lineTo(ax-10,ay-48); c.closePath(); c.fill();
+      c.fillStyle='#f4ecd8'; c.beginPath(); c.arc(ax-1,ay-71,6,0,7); c.fill(); c.fillStyle=o.banner; c.beginPath(); c.arc(ax-1,ay-71,3.2,0,7); c.fill(); }
+    const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 70, ax-15*r, ay-33*r, 34*r, 35*r);
+    if(o.lance){ c.lineCap='round'; for(const [w,cl] of [[4.4,OL],[2.6,'#8e6a3e']]){ c.strokeStyle=cl; c.lineWidth=w; c.beginPath(); c.moveTo(ax-50, ay-40); c.lineTo(ax+76, ay-11.6); c.stroke(); }
+      c.fillStyle=OL; c.beginPath(); c.moveTo(ax+74, ay-16.4); c.lineTo(ax+96, ay-7.4); c.lineTo(ax+72, ay-7.2); c.closePath(); c.fill(); c.fillStyle='#e4eaf2'; c.beginPath(); c.moveTo(ax+75, ay-15); c.lineTo(ax+93, ay-7.8); c.lineTo(ax+73.5, ay-8.4); c.closePath(); c.fill();
+      c.fillStyle='#8a1d2a'; c.beginPath(); c.moveTo(ax+58, ay-15.6); c.lineTo(ax+70, ay-13); c.lineTo(ax+62, ay-6); c.lineTo(ax+56, ay-9); c.closePath(); c.fill(); c.fillStyle='#e8c34a'; c.fillRect(ax+57, ay-15, 1.6, 7); }   // the kontos, couched
     c.restore(); return M; };
   try{
     if(mode==='foot'){ const sp=rider(frame); if(sp){ c.save(); c.scale(1.05,1.05); c.drawImage(sp, -15, -43, 34, 46); c.restore(); }
-      c.strokeStyle='#6a4a2a'; c.lineWidth=1; c.beginPath(); c.moveTo(9,-30); c.lineTo(12+Math.sin(frame*0.8)*1.2,0); c.stroke(); }                   // a walking staff
-    else if(mode==='mule') mounted('grey', 0.29, true);
-    else if(mode==='horse') mounted('bay', 0.345, false);
-    else if(mode==='chariot'){ const k=0.31, NF=BT_MOUNT_NF;
-      // the far horse, a little ahead and higher, then the near one
-      const Mf=btMountSprite('horse_black', (frame+3)%NF); c.save(); c.translate(5,-3); c.scale(k*0.96,k*0.96); c.globalAlpha=0.9; c.drawImage(Mf.cv,-BST_OX,-BST_OY); c.restore();
-      const Mn=btMountSprite('horse_bay', frame%NF); c.save(); c.scale(k,k); c.drawImage(Mn.cv,-BST_OX,-BST_OY); c.restore();
-      const cx=-40, wr=8.5, spin=frame*0.7;
-      c.strokeStyle='#3a2414'; c.lineWidth=1.6; c.beginPath(); c.moveTo(cx+6,-11); c.lineTo(-14,-17); c.stroke();                                        // the pole to the yoke
-      c.fillStyle='#7a4a22'; c.beginPath(); c.moveTo(cx-9,-20); c.lineTo(cx+8,-20); c.lineTo(cx+6,-9); c.lineTo(cx-8,-9); c.closePath(); c.fill();          // the car
-      c.fillStyle='#c8902e'; c.fillRect(cx-9,-21,17,2); c.fillStyle=cape; c.fillRect(cx-7,-17,12,4);                                                        // its gilt rail and painted side
-      c.strokeStyle='#2a1a0c'; c.lineWidth=1.4; c.beginPath(); c.arc(cx,-wr,wr,0,7); c.stroke();                                                           // the wheel
-      c.lineWidth=0.8; for(let i=0;i<6;i++){ const a=spin+i*Math.PI/3; c.beginPath(); c.moveTo(cx,-wr); c.lineTo(cx+Math.cos(a)*wr,-wr+Math.sin(a)*wr); c.stroke(); }
-      c.fillStyle='#c8902e'; c.beginPath(); c.arc(cx,-wr,1.6,0,7); c.fill();
-      const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 70, cx-14, -20-30, 30, 31);                                                               // you, standing at the reins
-      c.strokeStyle='rgba(40,24,12,.8)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(cx+6,-30); c.quadraticCurveTo(-8,-30,4,-30); c.stroke(); }
+      c.strokeStyle='#6a4a2a'; c.lineWidth=1; c.beginPath(); c.moveTo(9,-30); c.lineTo(12+Math.sin(frame*0.8)*1.2,0); c.stroke(); }
+    else if(mode==='mule') mounted('grey', 0.29, {pack:true});
+    else if(mode==='packhorse') mounted('bay', 0.30, {pack:true});
+    else if(mode==='horse') mounted('bay', 0.345);
+    else if(mode==='heavenly') mounted('chestnut', 0.355, {cloth:'#8a1d1d', trim:'#e8c34a'});                       // a Ferghana horse, the kind the Han went to war for
+    else if(mode==='nisaean') mounted('white', 0.36, {cloth:'#5a2a6a', trim:'#e8c34a'});                            // the white horses of the Median pastures
+    else if(mode==='wa_horse') mounted('black', 0.345, {banner:cape, cloth:'#1a1a1e', trim:'#c8342a'});
+    else if(mode==='remounts'){ const M2=btMountSprite('horse_chestnut', (frame+4)%NF); c.save(); c.translate(-30,-2); c.scale(0.31,0.31); c.globalAlpha=0.92; c.drawImage(M2.cv,-BST_OX,-BST_OY); c.restore();
+      c.strokeStyle='#3a2414'; c.lineWidth=0.7; c.beginPath(); c.moveTo(-14,-24); c.quadraticCurveTo(-8,-18,0,-22); c.stroke();                              // the lead rein
+      mounted('black', 0.345, {banner:cape, cloth:'#1a1a1e', trim:'#c8342a'}); }
+    else if(mode==='cataphract') mounted('grey', 0.36, {barded:'#7a7a86', lance:true});
+    else if(mode==='camel'){ const sp=camelSprite(1, 0, frame%CAMEL_NF, false); const k=0.50;
+      c.save(); c.scale(k,k); c.drawImage(sp, -CAMEL_OX, -CAMEL_OY-7.9*CAMEL_U*0.98); c.restore();
+      const ty=topAt(1,-34);                                                                                              // the top of his back, measured
+      c.fillStyle=OL; c.beginPath(); c.ellipse(1,ty+2.2,9,3.4,0,0,7); c.fill(); c.fillStyle=cape; c.beginPath(); c.ellipse(1,ty+2.2,8.2,2.8,0,0,7); c.fill();   // a saddle-rug over the hump
+      c.fillStyle='#e8c34a'; c.fillRect(-7,ty+4,16,1.2); c.fillStyle='#c8342a'; for(let i=0;i<4;i++) c.fillRect(-6+i*4.4,ty+5,1.2,2.6);                // its fringe
+      upper(1,ty+3.4,28); }
+    else if(mode==='elephant'){ const M=btMountSprite('elephant', frame%NF), k=0.30; c.save(); c.scale(k,k); c.drawImage(M.cv,-BST_OX,-BST_OY); c.restore();
+      const sx=(M.saddle[0]-BST_OX)*k, sy=topAt(sx,(M.saddle[1]-BST_OY)*k)+0.6;
+      // the caparison over his back, red bordered in gold, with a hanging bell
+      c.fillStyle='#a8202a'; c.beginPath(); c.moveTo(sx-11,sy+0.5); c.lineTo(sx+7,sy+0.5); c.lineTo(sx+8,sy+10); c.lineTo(sx-12,sy+10); c.closePath(); c.fill();
+      c.fillStyle='#e8c34a'; c.fillRect(sx-12,sy+8.8,20,1.4); c.fillRect(sx-11,sy+0.5,1.2,9); for(let i=0;i<4;i++){ c.beginPath(); c.arc(sx-9+i*5,sy+11,0.9,0,7); c.fill(); }   // the caparison, tasselled
+      // the howdah: a small lacquered box, a gilt rail, a canopy on four posts
+      c.fillStyle='#5a2e14'; c.fillRect(sx-8,sy-5,13,5.5); c.fillStyle='#e8c34a'; c.fillRect(sx-8,sy-5,13,1); c.fillRect(sx-8,sy-0.4,13,0.9);
+      upper(sx-1.5,sy-4,15);
+      c.strokeStyle='#e8c34a'; c.lineWidth=0.7; c.beginPath(); c.moveTo(sx-7.6,sy-5); c.lineTo(sx-7.6,sy-18); c.moveTo(sx+4.6,sy-5); c.lineTo(sx+4.6,sy-18); c.stroke();
+      c.fillStyle='#c8342a'; c.beginPath(); c.moveTo(sx-10,sy-17.6); c.quadraticCurveTo(sx-1.5,sy-24.5,sx+7,sy-17.6); c.closePath(); c.fill(); c.fillStyle='#e8c34a'; c.fillRect(sx-10,sy-18.2,17,1.1); c.fillRect(sx-2.2,sy-26,1.4,3);
+      // the mahout on the neck, ankuśa raised
+      const nx=sx+14, ny=topAt(sx+14, sy+1)+0.8; upper(nx,ny,11); c.strokeStyle='#4a3020'; c.lineWidth=0.8; c.beginPath(); c.moveTo(nx+2.6,ny-6); c.lineTo(nx+6,ny-13); c.stroke(); c.strokeStyle='#c6ced8'; c.beginPath(); c.moveTo(nx+6,ny-13); c.quadraticCurveTo(nx+8.2,ny-14,nx+7.4,ny-11.4); c.stroke(); }
+    else if(mode==='bullock'){ const M=btMountSprite('zebu', frame%NF), k=0.27; c.save(); c.translate(10,0); c.scale(k,k); c.drawImage(M.cv,-BST_OX,-BST_OY); c.restore();
+      const hx=10+(M.saddle[0]-BST_OX)*k+5.5, sy=topAt(hx+3,(M.saddle[1]-BST_OY)*k)+0.4, sx=hx-6;                           // the hump rides the top of his shoulders
+      c.fillStyle=OL; c.beginPath(); c.moveTo(hx-0.6,sy+2.6); c.quadraticCurveTo(hx+0.6,sy-4.4,hx+3.6,sy-4.0); c.quadraticCurveTo(hx+6.6,sy-3.4,hx+6.8,sy+2.6); c.closePath(); c.fill();
+      c.fillStyle='#b2aa9e'; c.beginPath(); c.moveTo(hx,sy+2.8); c.quadraticCurveTo(hx+1,sy-3.6,hx+3.6,sy-3.3); c.quadraticCurveTo(hx+6,sy-2.8,hx+6.1,sy+2.8); c.closePath(); c.fill();
+      c.fillStyle='#d6cec2'; c.beginPath(); c.moveTo(hx+1.2,sy+2.8); c.quadraticCurveTo(hx+1.8,sy-2.6,hx+3.8,sy-2.6); c.quadraticCurveTo(hx+5.4,sy-2.2,hx+5.4,sy+2.8); c.closePath(); c.fill();
+      c.fillStyle='#f0ebe2'; c.beginPath(); c.ellipse(hx+3.6,sy-1.8,1.5,0.7,-0.2,0,7); c.fill();
+      c.fillStyle='#c8342a'; c.fillRect(hx+7.6,sy+2.4,1.2,5); c.fillStyle='#e8c34a'; c.beginPath(); c.arc(hx+8.2,sy+8.2,1,0,7); c.fill();   // a red neck-cord and a brass bell
+      for(const [w,cl] of [[2.2,OL],[1.2,'#6a4424']]){ c.strokeStyle=cl; c.lineWidth=w; c.beginPath(); c.moveTo(hx+7,sy+3); c.lineTo(-11,-13); c.stroke(); }   // the yoke-pole, to the yoke on his neck in front of the hump
+      for(const [w,cl] of [[2.4,OL],[1.4,'#8a5a2a']]){ c.strokeStyle=cl; c.lineWidth=w; c.beginPath(); c.moveTo(hx+6.6,sy-0.6); c.lineTo(hx+7.8,sy+5.4); c.stroke(); }
+      // the cart: a slatted bed under an arched thatch hood, and its big spoked wheel
+      c.fillStyle='#7a5228'; c.fillRect(-32,-18,22,5); c.fillStyle='#a87a42'; for(let i=0;i<5;i++) c.fillRect(-31+i*4.4,-18,2.6,5);
+      c.fillStyle='#b8984a'; c.beginPath(); c.moveTo(-33,-18); c.quadraticCurveTo(-22,-38,-10,-18); c.closePath(); c.fill(); c.strokeStyle='#8a6a2a'; c.lineWidth=0.6; for(let i=1;i<6;i++){ c.beginPath(); c.moveTo(-33+i*3.8,-18); c.quadraticCurveTo(-22,-35+Math.abs(i-3)*2,-22,-31); c.stroke(); }
+      wheel(-21,-8.5,8.5,8,'#5a3a1a','#c8902e');
+      upper(-9.5,-16.5,22); }
+    else if(mode==='han_chariot' || mode==='roman_chariot' || mode==='chariot'){ const roman=mode==='roman_chariot', han=mode==='han_chariot', k=han? 0.37 : 0.34;
+      // the car sits behind the horse's rump, its axle under the middle; a Han carriage has one horse between two bowed shafts, the others a pair on a pole
+      const cx=han? -26 : -25, wr=han? 8.2 : 6.2, rail=han? -16.5 : -14, half=han? 7.5 : 6.2, wood=roman? '#a82a20' : han? '#2a1a14' : '#7a4a22', trim=han? '#c8342a' : '#d8a63a';
+      if(!han){ const Mf=btMountSprite(roman? 'horse_grey' : 'horse_black', (frame+3)%NF); c.save(); c.translate(3.5,-2.2); c.scale(k*0.97,k*0.97); c.drawImage(Mf.cv,-BST_OX,-BST_OY); c.restore(); }
+      const shaft=(w,col)=>{ c.strokeStyle=col; c.lineWidth=w; c.lineCap='round'; c.beginPath(); c.moveTo(cx+half-0.5,-wr+0.5); c.quadraticCurveTo(han? 1 : -10,han? -7.4 : -8, han? 6.5 : 5, han? -17.5 : -15); c.stroke(); };
+      shaft(2.6,OL); shaft(1.5,'#4a2c14');                                                              // the far shaft / the pole, behind the near horse
+      const Mn=btMountSprite(han? 'horse_chestnut' : roman? 'horse_white' : 'horse_bay', frame%NF); c.save(); c.scale(k,k); c.drawImage(Mn.cv,-BST_OX,-BST_OY); c.restore();
+      let nose=[16,-19]; try{ const d=c.getImageData(0,0,W,oy-6*R).data; outer: for(let x=W-1;x>ox;x--){ for(let y=0;y<oy-6*R;y++){ if(d[(y*W+x)*4+3]>140){ nose=[(x-ox)/R,(y-oy)/R+1.5]; break outer; } } } }catch(e){}
+      if(han){ shaft(2.4,OL); shaft(1.3,'#6a3a1c'); c.fillStyle=OL; c.beginPath(); c.ellipse(6.5,-17.6,2.4,1.3,0,0,7); c.fill(); c.fillStyle='#8a1d1d'; c.beginPath(); c.ellipse(6.5,-17.6,1.8,0.8,0,0,7); c.fill(); }   // the near shaft, and the yoke saddle at his withers
+      else { c.strokeStyle='rgba(30,18,8,.75)'; c.lineWidth=0.7; c.beginPath(); c.moveTo(cx+half,-10); c.lineTo(2,-12); c.stroke(); }                               // the trace
+      wheel(cx,-wr,wr,han? 16 : roman? 8 : 6,'#2a1a0c',han? '#c8342a' : '#c8902e');
+      // the car
+      c.fillStyle=OL; c.beginPath();
+      if(roman){ c.moveTo(cx-half-0.6,-wr+1.4); c.lineTo(cx+half+0.8,-wr+1.4); c.quadraticCurveTo(cx+half+2.2,rail-0.6,cx+half-1,rail-0.8); c.lineTo(cx-half+1,rail+3.4); c.lineTo(cx-half-0.6,rail+3.6); }
+      else { c.moveTo(cx-half-0.6,-wr+1.2); c.lineTo(cx+half+0.6,-wr+1.2); c.lineTo(cx+half+0.6,rail-0.6); c.lineTo(cx-half-0.6,rail-0.6); }
+      c.closePath(); c.fill(); c.fillStyle=wood; c.beginPath();
+      if(roman){ c.moveTo(cx-half,-wr+0.8); c.lineTo(cx+half,-wr+0.8); c.quadraticCurveTo(cx+half+1.4,rail,cx+half-1.2,rail); c.lineTo(cx-half+1.2,rail+3.8); c.lineTo(cx-half,rail+4); }
+      else { c.rect(cx-half,rail,half*2,-wr+0.8-rail); }
+      c.closePath(); c.fill();
+      if(roman){ c.strokeStyle=trim; c.lineWidth=0.9; c.beginPath(); c.moveTo(cx-half+1.2,rail+3.6); c.lineTo(cx+half-1.2,rail+0.2); c.quadraticCurveTo(cx+half+1.1,rail+0.6,cx+half+0.4,-wr+1); c.stroke();
+        c.fillStyle=trim; c.beginPath(); c.arc(cx+1.4,(rail-wr)/2+0.8,1.7,0,7); c.fill(); c.fillStyle=wood; c.beginPath(); c.arc(cx+1.4,(rail-wr)/2+0.8,0.8,0,7); c.fill(); }     // a gilt rail and a boss on the breastwork
+      else { c.fillStyle=trim; c.fillRect(cx-half,rail,half*2,1.1); c.fillStyle=han? 'rgba(232,195,74,.7)' : 'rgba(0,0,0,.25)'; for(let i=1;i<6;i++) c.fillRect(cx-half+i*half/3,rail+1.1,0.45,-wr-rail-1.8); }   // a lacquered box, a red rail, a lattice side
+      upper(cx-0.5,rail+2.2,han? 25 : 24);
+      if(han){ const P=-40; c.strokeStyle='#1a0e08'; c.lineWidth=1.1; c.beginPath(); c.moveTo(cx-2.5,rail); c.lineTo(cx-2.5,P); c.stroke();                                   // the parasol, the mark of an official's carriage
+        c.fillStyle=OL; c.beginPath(); c.ellipse(cx-2.5,P,13,3.8,0,Math.PI,0); c.fill(); c.fillStyle='#8a1d1d'; c.beginPath(); c.ellipse(cx-2.5,P,12.2,3.2,0,Math.PI,0); c.fill();
+        c.fillStyle='#1a0e08'; c.fillRect(cx-15.5,P-0.5,26,1.3); c.strokeStyle='rgba(232,195,74,.85)'; c.lineWidth=0.45; for(let i=-3;i<=3;i++){ c.beginPath(); c.moveTo(cx-2.5,P-3.2); c.lineTo(cx-2.5+i*4,P); c.stroke(); }
+        c.fillStyle='#e8c34a'; c.beginPath(); c.arc(cx-2.5,P-3.7,1.1,0,7); c.fill(); for(let i=-3;i<=3;i+=2){ c.fillRect(cx-2.6+i*4,P+0.6,0.4,1.8); } }
+      c.strokeStyle='rgba(30,18,8,.9)'; c.lineWidth=0.5; c.beginPath(); c.moveTo(cx+3.4,rail-4.6); c.quadraticCurveTo((cx+nose[0])/2,rail-1.4,nose[0]-2.6,nose[1]); c.stroke(); }   // the reins, his hands to the bit
     else if(mode==='ship'){ const u=4, sp=shipSprite(travelShipStyle(), frame%8, u); c.drawImage(sp, -15*1.6, -22*1.6, 34*1.6, 30*1.6); }
-    else if(mode==='sled'){ // a sled on its runners, three dogs in a line ahead
-      c.strokeStyle='#5a3a1e'; c.lineWidth=1.4; c.beginPath(); c.moveTo(-26,0); c.lineTo(-4,0); c.quadraticCurveTo(0,0,1,-3); c.stroke();
-      c.fillStyle='#8a6a42'; c.fillRect(-24,-6,18,5); c.fillStyle='#e8e0d0'; c.fillRect(-22,-8,8,3);
-      const sp=rider(frame>>1); if(sp) c.drawImage(sp, 0, 0, 68, 60, -30, -36, 30, 27);
-      for(let i=0;i<3;i++){ const dx=6+i*11, ph=frame*0.9+i*1.3, up=Math.abs(Math.sin(ph))*1.2;
-        c.fillStyle=i%2? '#6a5a4a' : '#8a7a68'; c.beginPath(); c.ellipse(dx,-5-up,4.4,2.4,0,0,7); c.fill(); c.beginPath(); c.ellipse(dx+4.2,-7-up,1.9,1.6,0,0,7); c.fill();
-        c.fillStyle='#e8e0d0'; c.fillRect(dx+5,-7.4-up,1.4,1); c.strokeStyle='#3a2a1a'; c.lineWidth=0.8; c.beginPath(); c.moveTo(dx-3,-3-up); c.lineTo(dx-3+Math.sin(ph)*1.5,0); c.moveTo(dx+2,-3-up); c.lineTo(dx+2-Math.sin(ph)*1.5,0); c.stroke(); }
-      c.strokeStyle='rgba(60,40,20,.7)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(1,-3); c.lineTo(32,-6); c.stroke(); }
-  }catch(e){ (window.__TRIDEERR||(window.__TRIDEERR=[])).push(''+e); }
-  // how tall it actually is, for the scale on the map
+    else if(mode==='sled' || mode==='caribou' || mode==='dogs'){
+      // a husky: grey saddle, white legs and belly, a curled tail, prick ears, a red harness
+      const dog=(dx,ph,pack)=>{ const s=Math.sin(ph), up=Math.max(0,Math.cos(ph))*0.9, fur='#77716a', dark='#4e4944', white='#ece6da';
+        c.save(); c.translate(dx,-up); c.lineCap='round';
+        const leg=(x,a,col)=>{ const p=[[x,-5.2],[x+a*1.6,-2.6],[x+a*2.2,-0.1+up]]; for(const [w,cl] of [[2.0,OL],[1.15,col]]){ c.strokeStyle=cl; c.lineWidth=w; c.beginPath(); c.moveTo(p[0][0],p[0][1]); c.lineTo(p[1][0],p[1][1]); c.lineTo(p[2][0],p[2][1]); c.stroke(); } };
+        leg(3.4,-s,dark); leg(-3.4,s,dark);
+        for(const [w,cl] of [[2.8,OL],[1.9,fur]]){ c.strokeStyle=cl; c.lineWidth=w; c.beginPath(); c.moveTo(-4.6,-7); c.quadraticCurveTo(-7.4,-10.4,-5.1,-11.3); c.quadraticCurveTo(-3.1,-11.8,-3.5,-9.6); c.stroke(); }
+        c.fillStyle=white; c.beginPath(); c.arc(-3.5,-9.6,0.8,0,7); c.fill();
+        c.fillStyle=OL; c.beginPath(); c.ellipse(0,-6.3,5.6,2.65,-0.04,0,7); c.fill(); c.fillStyle=fur; c.beginPath(); c.ellipse(0,-6.4,5.05,2.15,-0.04,0,7); c.fill();
+        c.fillStyle=white; c.beginPath(); c.ellipse(0.6,-5.0,4.0,1.05,0,0,7); c.fill();
+        c.fillStyle=OL; c.beginPath(); c.moveTo(2.6,-8.4); c.lineTo(6.2,-11.6); c.lineTo(8.8,-9.8); c.lineTo(5.4,-5.2); c.closePath(); c.fill();
+        c.fillStyle=fur; c.beginPath(); c.moveTo(3.0,-8.0); c.lineTo(6.2,-10.9); c.lineTo(8.0,-9.6); c.lineTo(5.2,-5.8); c.closePath(); c.fill(); c.fillStyle=white; c.beginPath(); c.moveTo(4.8,-6); c.lineTo(7.4,-9.2); c.lineTo(6.4,-6.8); c.closePath(); c.fill();
+        c.fillStyle=OL; c.beginPath(); c.ellipse(7.3,-10.5,2.3,1.85,0,0,7); c.fill(); c.beginPath(); c.moveTo(5.8,-11.2); c.lineTo(6.4,-14.3); c.lineTo(7.9,-11.5); c.closePath(); c.fill();
+        c.fillStyle=fur; c.beginPath(); c.ellipse(7.3,-10.5,1.8,1.4,0,0,7); c.fill(); c.fillStyle=dark; c.beginPath(); c.moveTo(6.2,-11.4); c.lineTo(6.5,-13.4); c.lineTo(7.4,-11.6); c.closePath(); c.fill();
+        c.fillStyle=OL; c.beginPath(); c.ellipse(9.3,-9.8,1.7,1.05,0.1,0,7); c.fill(); c.fillStyle=white; c.beginPath(); c.ellipse(9.2,-9.8,1.35,0.75,0.1,0,7); c.fill(); c.beginPath(); c.ellipse(7.9,-10.0,0.9,0.7,0,0,7); c.fill();
+        c.fillStyle='#1a1410'; c.fillRect(10.4,-10.3,0.8,0.7); c.fillRect(7.6,-11.0,0.6,0.55);
+        c.fillStyle='#b8302a'; c.fillRect(2.8,-8.5,1.3,4.6); c.fillRect(-1,-8.6,4,0.9);                                            // the harness
+        if(pack){ c.fillStyle=OL; c.fillRect(-3.6,-10,6,4.6); c.fillStyle='#8a6a42'; c.fillRect(-3.2,-9.6,5.2,3.8); c.fillStyle='#5a4228'; c.fillRect(-3.2,-7.6,5.2,0.8); }   // a pack dog's panniers
+        leg(4.3,s,white); leg(-2.7,-s,white);
+        c.restore(); };
+      if(mode==='dogs'){ const sp=rider(frame); if(sp){ c.save(); c.scale(1.05,1.05); c.drawImage(sp, -15, -43, 34, 46); c.restore(); }
+        c.strokeStyle='#6a4a2a'; c.lineWidth=1; c.beginPath(); c.moveTo(9,-30); c.lineTo(12+Math.sin(frame*0.8)*1.2,0); c.stroke();
+        dog(17, frame*0.9, true); dog(31, frame*0.9+1.4, true); }
+      else { const sx=mode==='caribou'? -6 : -2;                                                                                    // the front of the sled
+        // the musher stands on the runner tails, hands on the handlebar
+        const sp=rider(frame>>1); if(sp){ c.drawImage(sp, sx-56, -44, 32, 43); }
+        for(const [dy,cl] of [[-1.4,'#6a4a2a'],[0,'#3a2414']]){ c.strokeStyle=cl; c.lineWidth=1.3; c.beginPath(); c.moveTo(sx-42,dy); c.lineTo(sx-6,dy); c.quadraticCurveTo(sx-1,dy,sx-1,dy-4.2); c.quadraticCurveTo(sx-1,dy-6,sx-3,dy-5.4); c.stroke(); }   // two runners, curled up in front
+        c.strokeStyle='#5a3a1e'; c.lineWidth=0.9; for(const x of [-38,-29,-20,-11]){ c.beginPath(); c.moveTo(sx+x,0); c.lineTo(sx+x,-5.2); c.stroke(); }
+        c.strokeStyle='#5a3a1e'; c.lineWidth=1.1; c.beginPath(); c.moveTo(sx-39,-5.2); c.lineTo(sx-39.5,-14); c.lineTo(sx-36.5,-14.5); c.stroke();      // the handlebar
+        c.fillStyle=OL; c.fillRect(sx-38.6,-7.6,33,3.2); c.fillStyle='#9a7448'; c.fillRect(sx-38,-7.2,32,2.4); c.fillStyle='#6e5030'; for(let i=0;i<7;i++) c.fillRect(sx-37+i*4.6,-7.2,0.5,2.4);   // the slatted bed
+        c.fillStyle=OL; c.beginPath(); c.ellipse(sx-17,-9.6,9.4,3.4,0,Math.PI,0); c.fill(); c.fillRect(sx-26.4,-9.8,18.8,2.6); c.fillStyle='#e8e0d0'; c.beginPath(); c.ellipse(sx-17,-9.6,8.8,2.9,0,Math.PI,0); c.fill(); c.fillRect(sx-25.8,-9.8,17.6,2.2);   // furs
+        c.fillStyle='#b8a890'; for(let i=0;i<5;i++) c.fillRect(sx-24+i*3.6,-10.6,0.6,1.6); c.strokeStyle='#8a2a1a'; c.lineWidth=0.7; c.beginPath(); c.moveTo(sx-21,-12.6); c.lineTo(sx-21,-7.4); c.moveTo(sx-12,-12.4); c.lineTo(sx-12,-7.4); c.stroke();   // lashed down
+        if(mode==='caribou'){ const M=btMountSprite('giantdeer', frame%NF); c.strokeStyle='rgba(50,32,16,.85)'; c.lineWidth=0.7; c.beginPath(); c.moveTo(sx-1,-4); c.lineTo(sx+14,-13); c.stroke();
+          c.save(); c.translate(sx+24,0); c.scale(0.26,0.26); c.drawImage(M.cv,-BST_OX,-BST_OY); c.restore(); }
+        else { c.strokeStyle='rgba(50,32,16,.9)'; c.lineWidth=0.6; c.beginPath(); c.moveTo(sx-1,-4.5); c.lineTo(sx+46,-7.6); c.stroke();               // the gangline
+          for(let i=2;i>=0;i--) dog(sx+8+i*17, frame*0.9+i*1.3); } } }
+  }catch(e){ (window.__TRIDEERR||(window.__TRIDEERR=[])).push(mode+': '+e); }
   let top=H, bot=0; try{ const d=c.getImageData(0,0,W,H).data; for(let y=0;y<H;y+=2){ for(let x=0;x<W;x+=3){ if(d[(y*W+x)*4+3]>40){ if(y<top) top=y; if(y>bot) bot=y; break; } } } }catch(e){}
-  E={cv, ox, oy, h: Math.max(10, bot-top)}; TRIDE_SPR.set(key, E); if(TRIDE_SPR.size>120) TRIDE_SPR.delete(TRIDE_SPR.keys().next().value);
+  E={cv, ox, oy, h: Math.max(10, bot-top)}; TRIDE_SPR.set(key, E); if(TRIDE_SPR.size>160) TRIDE_SPR.delete(TRIDE_SPR.keys().next().value);
   return E;
 }
 function travelPinAt(id, base){ const L=document.getElementById('region-layer'); if(!L) return null;
@@ -82481,8 +82618,8 @@ function travelRide(dest, seaCross, days, done){
   const C=[(A[0]+B[0])/2+nx*bow, (A[1]+B[1])/2+ny*bow];
   const at=(u)=>[(1-u)*(1-u)*A[0]+2*(1-u)*u*C[0]+u*u*B[0], (1-u)*(1-u)*A[1]+2*(1-u)*u*C[1]+u*u*B[1]];
   const dust=[]; let ended=false, last=t0;
-  const targetH= mode==='foot'? 24 : mode==='ship'? 26 : mode==='sled'? 22 : 30;
-  const icon={foot:'🚶', mule:'🐴', horse:'🐎', chariot:'🏇', ship:'⛵', sled:'🛷'}[mode]||'🐎';
+  const targetH=({foot:24, dogs:22, ship:26, sled:17, caribou:24, camel:32, elephant:40, cataphract:32, han_chariot:34, roman_chariot:30, nisaean:31, wa_horse:34, remounts:34})[mode]||30;
+  const icon={foot:'🚶', mule:'🐴', packhorse:'🐴', horse:'🐎', heavenly:'🐎', nisaean:'🐎', wa_horse:'🐎', remounts:'🐎', cataphract:'🐎', chariot:'🏇', roman_chariot:'🏇', han_chariot:'🏇', camel:'🐫', bullock:'🐂', elephant:'🐘', ship:'⛵', sled:'🛷', caribou:'🦌', dogs:'🐕'}[mode]||'🐎';
   const finish=()=>{ if(ended) return; ended=true; try{ cv.remove(); }catch(e){} try{ block.remove(); }catch(e){} TRIDE=null; done(); };
   const block=document.createElement('div'); block.style.cssText='position:fixed;inset:0;z-index:9000;cursor:pointer;background:transparent'; document.body.appendChild(block);   // (the rest of the screen waits too)
   const skip=(e)=>{ e.preventDefault(); e.stopPropagation(); finish(); }; cv.addEventListener('pointerdown', skip); block.addEventListener('pointerdown', skip);
@@ -82524,7 +82661,306 @@ function travelRide(dest, seaCross, days, done){
   TRIDE={finish}; requestAnimationFrame(frame);
 }
 
-window.__SS = { travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* =====================================================================
+   🧭 WHERE YOU ARE BORN IN THE EAST DECIDES WHO YOU CAN BE. The Eastern sheet offered every birthplace the same six
+   cards (Yellow Turban, two Han soldiers, a Xianbei, a Tamil and a Kushan), so a man born in Ctesiphon or the Deccan
+   could only be a "Kushan cataphract" at the top of the ladder. The oath also moved him to the gentlest province of the
+   whole sheet, which is Chinese, so he woke up in Jing Province. Now:
+     - your home province's people decide the cards: Persia, India, the Tamil south, the Kushan lands and Han China each
+       have their own champions, one or more for every rung of the ladder;
+     - you start where you were born (or in the gentlest province of your own people, if your home is a capital);
+     - the armoury, the bowyer, the bath and the stable speak your region, with new Persian and Indian weapons drawn by
+       the armoury's own painter: Arsacid longsword, gorz ox-head mace, nēzag spear; nistrimśa two-hand sword, leaf-blade
+       asi, gadā mace, bamboo kunta, the man-high bamboo cāpa bow; and a quilted cotton jacket for the Indian foot;
+     - the stable's animals are your region's: a Bactrian camel, a white Nisaean horse and a barded cataphract horse in
+       Persia; a pack bullock, a Kamboja horse and a war elephant in India; a heavenly horse and a parasol chariot in Han.
+   Sources: Arrian (the Indian bow "of equal length with the man"), Dura-Europos finds (scale horse-armour), Parthian
+   kontos and cataphract accounts, Sangam literature (the vel).
+   ===================================================================== */
+const EAST_GROUP_OF={
+  Ctesiphon:'persia', Istakhr:'persia', Atropatene:'persia', Adiabene:'persia', Hatra:'persia', Characene:'persia', Elymais:'persia', Sakastan:'persia', Margiana:'persia', Chorasmia:'persia', Sogdiana:'persia', Armenia:'persia',
+  Malwa:'india', Deccan:'india', Magadha:'india', Kalinga:'india', Vanga:'india', Kamarupa:'india', Kuninda:'india', Padmavati:'india', 'Dakshina Kosala':'india', Sindh:'india', Banavasi:'india', Amaravati:'india',
+  'Chola Country':'tamil', 'Pandya Country':'tamil', 'Chera Country':'tamil', Kanchi:'tamil', Puzhinadu:'tamil', Taprobane:'tamil',
+  Gandhara:'kushan', Bactria:'kushan', Mathura:'kushan',
+  Luoyang:'han', 'Chang’an':'han', 'Ji Province':'han', 'Jing Province':'han', Wu:'han', 'Yi Province':'han', Liaodong:'han', 'Qing Province':'han', 'Yan Province':'han', 'Xu Province':'han',
+  'Bing Province':'han', 'Liang Province':'han', Jiaozhi:'han', Dunhuang:'han', Hanzhong:'han', Xuchang:'han', Kuaiji:'han', Nanhai:'han', Lelang:'han'
+};
+/* the grass, and the edges of the great civilisations that took their kings, their scripts or their gods from them */
+Object.assign(EAST_GROUP_OF, {
+  'Xianbei Steppe':'steppe', Ordos:'steppe', Wuhuan:'steppe', Dingling:'steppe', Wusun:'steppe', Kangju:'steppe', 'Hunnic Steppe':'steppe', Dahae:'steppe', Jiankun:'steppe', Shiwei:'steppe', Dongye:'steppe', Alania:'steppe', Siraces:'steppe',
+  Kartli:'persia', 'Caucasian Albania':'persia', Mazun:'persia',                                   // Arsacid cousins on the thrones of Iberia and Albania; Oman under the Parthian governors
+  Funan:'india', Linyi:'india', Langkasuka:'india', Pyu:'india', Thaton:'india', Arakan:'india'   // the Indianised kingdoms: Sanskrit kings, Brahmin advisers, war elephants
+});
+/* 🪜 THE LADDERS OF IRAN AND INDIA.
+   IRAN: the Paikuli inscription of Narseh (AD 293) lists the nobility in its four grades — the kings of the
+   provinces, the WISPUHRĀN (princes of the blood and of the great houses), the WUZURGĀN (grandees) and the
+   ĀZĀDĀN (free nobles). Below them the husbandman, the WĀSTARYŌŠ, and in the cities the merchant, the WĀZARGĀN.
+   INDIA: the Sātavāhana cave inscriptions at Nāsik and Kārle name their donors — GAHAPATI householders, guild
+   heads, ministers (AMĀTYA) and the MAHĀRATHIS, the hereditary lords of the Deccan whose daughter Nāganikā was
+   a queen; Uṣavadāta's Nāsik inscription deposits money with the weavers' guilds at interest. */
+SOCIAL_EAST.persian={ name:'ĒRĀNŠAHR', unit:'villages',
+  order:['wastaryosh','wazargan','azad','wuzurg','wispuhr'],
+  ranks:{
+    wastaryosh:{name:'Wāstaryōš · Husbandman', coin:70, honor:44, purse:1.0, rank:0.10,
+      note:'A farmer of the canal villages. You pay the land tax, you walk when the levy is called, and the lord of your district knows your father’s name and not yours.'},
+    wazargan:  {name:'Wāzargān · Merchant', coin:2400, honor:40, purse:1.1, rank:0.26,
+      note:'A trader of Seleucia or Charax: silk from the east, pearls from the Gulf, and the King of Kings’ toll at every gate. Rich, and nobody bows.'},
+    azad:      {name:'Āzād · Free Nobleman', coin:900, honor:62, purse:0.9, rank:0.46,
+      note:'Of the āzādān, the free nobility: a horse, a village or two, and the right to RIDE in the king’s host and not walk in it.'},
+    wuzurg:    {name:'Wuzurg · Grandee', coin:5600, honor:74, purse:0.6, rank:0.80,
+      note:'One of the wuzurgān, the great men. Your house holds a province, and its levies follow your banner before they follow the king’s.'},
+    wispuhr:   {name:'Wispuhr · Son of a Great House', coin:15000, honor:82, purse:0.4, rank:1.00,
+      note:'Of a house like the Sūrēn or the Kārin, whose head sets the crown on the King of Kings. The Paikuli list puts you below only the kings themselves.'},
+  }};
+SOCIAL_EAST.indian={ name:'BHĀRATAVARṢA', unit:'villages granted',
+  order:['karshaka','gahapati','shreshthin','amatya','maharathi'],
+  ranks:{
+    karshaka:  {name:'Kārṣaka · Cultivator', coin:70, honor:44, purse:1.0, rank:0.10,
+      note:'A cultivator of the black cotton soil. A sixth of the harvest is the king’s; the rest belongs to the moneylender, the temple and your daughter’s wedding.'},
+    gahapati:  {name:'Gahapati · Householder', coin:320, honor:56, purse:1.0, rank:0.30,
+      note:'A landed householder, the gahapati the monks court for gifts. At Kārle the cave inscriptions name men like you as the donors of a pillar.'},
+    shreshthin:{name:'Śreṣṭhin · Head of a Guild', coin:2800, honor:52, purse:1.1, rank:0.42,
+      note:'Head of a śreṇi. At Nāsik a viceroy deposits his endowment with the weavers’ guild at interest — the guilds are the banks, and kings borrow from you.'},
+    amatya:    {name:'Amātya · Minister', coin:5200, honor:74, purse:0.6, rank:0.78,
+      note:'A minister of the court, the Arthaśāstra’s amātya: the treasury, the granaries and the spies are yours, and the king keeps you exactly as long as you are useful.'},
+    maharathi: {name:'Mahārathi · Lord of a Great House', coin:15000, honor:82, purse:0.4, rank:1.00,
+      note:'The mahārathis of the Deccan give their daughters to the Sātavāhana kings — Queen Nāganikā was one. A house that gives queens does not take orders easily.'},
+  }};
+const EAST_SOCIAL_OF_GROUP={persia:'persian', india:'indian', tamil:'tamil', kushan:'kushan', steppe:'steppe', han:'han'};
+function eastSocialKey(arch, social){
+  try{ if(typeof sel!=='undefined' && sel && sel.world==='east' && document.getElementById('scr-create') && document.getElementById('scr-create').classList.contains('on')){
+      const g=eastGroupOf(sel.origin), k=g && EAST_SOCIAL_OF_GROUP[g];
+      if(k && SOCIAL_EAST[k] && (!arch || archsForSel().indexOf(arch)>=0) && (!social || SOCIAL_EAST[k].ranks[social])) return k; } }catch(e){}
+  try{ const A=ARCHETYPES[arch], k=A && A.reg && EAST_SOCIAL_OF_GROUP[A.reg]; if(k && SOCIAL_EAST[k] && (!social || SOCIAL_EAST[k].ranks[social])) return k; }catch(e){}
+  return null;
+}
+/* 👑 WHAT A TITLE IS CALLED where you are. [his, hers] */
+const TITLE_REG={
+  e_tianzi:   {persia:['ŠĀHĀN ŠĀH','BĀNBIŠNĀN BĀNBIŠN'], india:['MAHĀRĀJĀDHIRĀJA','MAHĀDEVĪ'], kushan:['ŠAONANOŠAO','MAHĀDEVĪ'], steppe:['CHANYU','YANZHI']},
+  e_wang:     {persia:['ŠĀH','BĀNBIŠN'], india:['RĀJA','RĀJÑĪ'], tamil:['VEṆTAN','KŌPPERUNTĒVI'], kushan:['ŠAO','RĀJÑĪ'], steppe:['DAREN · GREAT CHIEF','YANZHI']},
+  e_chengxiang:{persia:['WUZURG FRAMĀDĀR'], india:['MAHĀMANTRIN']},
+  e_taizi:    {persia:['WISPUHR','ŠĀHDUXT'], india:['YUVARĀJA','RĀJAKUMĀRĪ'], tamil:['IḶAṄKŌ','RĀJAKUMĀRĪ'], steppe:['WISE KING OF THE LEFT','JUCI']},
+  e_dajiangjun:{persia:['ĒRĀN SPĀHBED'], india:['MAHĀSENĀPATI'], tamil:['ĒNĀTI']},
+  e_sangong:  {persia:['FRAMĀDĀR'], india:['MANTRIN']},
+  e_zhoumu:   {persia:['ŠAHRAB · SATRAP'], india:['MAHĀKṢATRAPA'], kushan:['KṢATRAPA']},
+  e_liehou:   {persia:['WUZURG'], india:['MAHĀRATHI']},
+  e_jiangjun: {persia:['SPĀHBED'], india:['SENĀPATI']},
+  e_taishou:  {persia:['DIZPAT · FORT-LORD'], india:['VIṢAYAPATI']},
+  e_jiuqing:  {persia:['GANZWAR · TREASURER'], india:['AMĀTYA']},
+  e_xiaowei:  {persia:['HAZĀRBED'], india:['NĀYAKA']},
+  e_xiaolian: {persia:['DIBĪR · SCRIBE'], india:['PAṆḌITA']},
+  e_haozu:    {persia:['KADAG-XWADĀY'], india:['GAHAPATI']},
+  e_lishi:    {persia:['PAHLAWĀN'], india:['MALLA']},
+  e_youxia:   {persia:['ASWĀR'], india:['VĪRA']},
+  e_shi:      {persia:['ĀZĀD'], india:['KULAPUTRA']},
+  e_zu:       {persia:['PĀYAG'], india:['PADĀTI']},
+};
+{ const _tn=titleName; titleName=function(t){ try{ const R=t && TITLE_REG[t.id]; if(R && playerWorld()==='east'){ const g=playerEastGroup(); const r=R[g] || ((g==='tamil'||g==='kushan')? R.india : null);
+      if(r) return (G && G.isFemale && !t.femTakesMale && r[1])? r[1] : r[0]; } }catch(e){} return _tn(t); }; }
+const EAST_GROUP_FRINGE=new Set(['Kartli','Caucasian Albania','Mazun','Funan','Linyi','Langkasuka','Pyu','Thaton','Arakan']);
+const EAST_GROUP_NAME={persia:'Persia', india:'India', tamil:'the Tamil south', kushan:'the Kushan lands', han:'Han China', steppe:'the steppe'};
+function eastGroupOf(id){ return EAST_GROUP_OF[id]||null; }
+function playerEastGroup(){ try{ if(playerWorld()!=='east') return null; return eastGroupOf(G.origin)||eastGroupOf(G.current)||null; }catch(e){ return null; } }
+const EAST_ARCH_SETS={
+  han:   ['YellowTurban','HanCrossbow','HanGuard','SteppeRider'],
+  persia:['PersLevy','PersHillman','PersHorseArcher','PersAzat','PersCataphract'],
+  india: ['IndPadati','IndArcher','IndSwordsman','IndSamanta','IndMahout'],
+  tamil: ['TamilVel','IndArcher','Tamil','IndSwordsman','IndMahout'],
+  kushan:['IndPadati','IndArcher','SteppeRider','IndSwordsman','Cataphract'],
+  steppe:['SteppeHerder','SteppeRider','PersHorseArcher','SteppeLancer'],
+  other: ['YellowTurban','HanCrossbow','HanGuard','SteppeRider','Cataphract'],      // Korea, Tibet, the Tarim oases, Arabia: the general roster of the East
+};
+function archsForSel(){ const W=WORLDS[sel.world]; if(sel.world!=='east') return W.archs; const g=eastGroupOf(sel.origin); return (g && EAST_ARCH_SETS[g]) || EAST_ARCH_SETS.other; }
+/* where a new career starts: home, unless home is a capital far up the ladder — then the gentlest province of your own people */
+function startProvinceFor(origin, softest){
+  try{ const R=regionAny(origin); if(!R) return softest();
+    const step=(R.tier||1)-regionMinTier(R)+1; if(step<=2) return origin;
+    const grp=eastGroupOf(origin), w=worldOfRegion(origin), L=regionsForWorld(w).filter(r=>r.id!==origin && ((grp && !EAST_GROUP_FRINGE.has(origin))? eastGroupOf(r.id)===grp && !EAST_GROUP_FRINGE.has(r.id) : (r.cul && r.cul===R.cul)) && ((r.tier||1)-regionMinTier(r)+1)<=2);
+    if(!L.length) return origin;                                                       // (nothing gentler of his own: home it is)
+    const d=(r)=>Math.hypot(((r.gx!==undefined?r.gx:r.x)-(R.gx!==undefined?R.gx:R.x)), ((r.gy!==undefined?r.gy:r.y)-(R.gy!==undefined?R.gy:R.y)));
+    L.sort((a,b)=>d(a)-d(b)); return L[0].id;
+  }catch(e){ return softest(); }
+}
+
+/* ---------------- the trades (classes) ---------------- */
+Object.assign(CLASSES, {
+  Payag:{desc:'Pāyag — a foot soldier of Iran: levied from the villages, counted, rarely named.', hp:11, trait:'+reach', east:true, start:{weapon:'nezag',shield:'steppe_targe',helmet:'steppe_cap',armor:'steppe_coat'}},
+  Aswar:{desc:'Aswār — a horseman of Iran. The bow first, the sword after, the horse always.', hp:12, trait:'+speed', east:true, start:{weapon:'arsacid_sword',shield:'none',helmet:'persian_helm',armor:'steppe_coat'}},
+  Grivpanvar:{desc:'Grīwpānwar — the cataphract: man and horse in iron, one charge with the kontos.', hp:16, trait:'+armor', east:true, start:{weapon:'kontos',shield:'none',helmet:'persian_helm',armor:'kataphraktos'}},
+  Padati:{desc:'Padāti — the foot, the fourth limb of the army, and the largest.', hp:11, trait:'+reach', east:true, start:{weapon:'kunta',shield:'dhal',helmet:'pagri',armor:'pata'}},
+  Dhanurdhara:{desc:'Dhanurdhara — the bow-bearer, with a bow as tall as he is.', hp:10, trait:'+reach', east:true, start:{weapon:'asi',shield:'none',helmet:'pagri',armor:'pata'}},
+  Khadgin:{desc:'Khaḍgin — the swordsman of the heavy foot, two hands on a long blade.', hp:13, trait:'+attack', east:true, start:{weapon:'nistrimsa',shield:'none',helmet:'sirastrana',armor:'kavacha'}},
+  Ashvarohi:{desc:'Aśvārohī — a horseman, which in India means a man of means.', hp:13, trait:'+speed', east:true, start:{weapon:'gada',shield:'dhal',helmet:'sirastrana',armor:'kavacha'}},
+  Gajarohi:{desc:'Gajārohī — he rides the elephant, and the elephant decides the battle.', hp:15, trait:'+armor', east:true, start:{weapon:'ankusha',shield:'none',helmet:'sirastrana',armor:'kavacha'}},
+  Mumin:{desc:'牧民 — a herdsman of the grass. He rode before he walked and shot birds from the saddle before he was ten.', hp:11, trait:'+speed', east:true, start:{weapon:'akinakes',shield:'steppe_targe',helmet:'steppe_cap',armor:'steppe_coat'}},
+});
+/* ---------------- the champions ---------------- */
+Object.assign(ARCHETYPES, {
+  SteppeHerder:{name:'HERDSMAN OF THE FELT TENTS', tag:'The grass and the herds', home:'Xianbei Steppe', cls:'Mumin', east:true, rank:0, reg:'steppe',
+    desc:'A boy of the felt tents: an akinakes knife at the belt, a bow for birds and wolves, and a horse that is half the family’s wealth. Every herdsman is a soldier the day the drums go round.',
+    skin:'#b8865a', tunic:'#7a5a3a', loadout:{weapon:'akinakes',shield:'steppe_targe',helmet:'steppe_cap',armor:'steppe_coat'}, stats:{STR:5,SPD:8,DEF:4,VIT:7}},
+  SteppeLancer:{name:'LANCER OF A STEPPE KING', tag:'Iron on the grass', home:'Alania', cls:'Kataphraktos', east:true, rank:3, reg:'steppe',
+    desc:'The armoured lancers of the grass — Alans and Sarmatians in the west, Xianbei chiefs in the east: lamellar to the knee, a long lance couched for one charge. The reason a horde was more than horse-archers.',
+    skin:'#c0906a', tunic:'#8a2a1a', loadout:{weapon:'kontos',shield:'none',helmet:'steppe_cap',armor:'steppe_lamellar'}, stats:{STR:8,SPD:5,DEF:8,VIT:8}},
+  PersLevy:{name:'MESOPOTAMIAN LEVY', tag:'The canal villages', home:'Characene', cls:'Payag', east:true, rank:0, reg:'persia',
+    desc:'Called up from the date-palm villages between the two rivers: a nēzag spear, a wicker targe, a felt cap. The army the King of Kings counts and never names.',
+    skin:'#b07a4a', tunic:'#c8a868', loadout:{weapon:'nezag',shield:'steppe_targe',helmet:'steppe_cap',armor:'steppe_coat'}, stats:{STR:5,SPD:6,DEF:5,VIT:7}},
+  PersHillman:{name:'ZAGROS HILLMAN', tag:'From the high valleys', home:'Elymais', cls:'Payag', east:true, rank:1, reg:'persia',
+    desc:'An Elymaean hill-fighter: a sagaris axe, a conical helm and no horse at all. The mountain kings paid their tribute in men like him.',
+    skin:'#a8703e', tunic:'#6a4a8a', loadout:{weapon:'sagaris',shield:'steppe_targe',helmet:'persian_helm',armor:'subarmalis'}, stats:{STR:8,SPD:6,DEF:5,VIT:7}},
+  PersHorseArcher:{name:'PARTHIAN HORSE-ARCHER', tag:'The Parthian shot', home:'Margiana', cls:'Aswar', east:true, rank:2, reg:'persia',
+    desc:'The rider who broke Crassus at Carrhae: a deep composite bow loosed backwards at the gallop, and a long Arsacid sword for when the quivers are empty.',
+    skin:'#b07a4a', tunic:'#8a2f3a', loadout:{weapon:'arsacid_sword',shield:'none',helmet:'persian_helm',armor:'steppe_coat'}, stats:{STR:5,SPD:10,DEF:4,VIT:6}},
+  PersAzat:{name:'AZAT LANCER', tag:'A free man of Iran', home:'Atropatene', cls:'Aswar', east:true, rank:3, reg:'persia',
+    desc:'Of the āzādān, the free nobility: scale to the knee, a bull-headed gorz at the saddle-bow, and a white Nisaean horse from the Median pastures.',
+    skin:'#b8845a', tunic:'#2f5a8a', loadout:{weapon:'gorz',shield:'none',helmet:'persian_helm',armor:'squamata'}, stats:{STR:8,SPD:6,DEF:8,VIT:8}},
+  PersCataphract:{name:'GRĪWPĀNWAR OF A GREAT HOUSE', tag:'Iron men on iron horses', home:'Ctesiphon', cls:'Grivpanvar', east:true, rank:4, reg:'persia',
+    desc:'Of a house that crowns kings, like the Sūrēn. Man and horse cased in scale, a twelve-foot kontos couched for one charge: the cavalry Rome copied and never matched.',
+    skin:'#b8845a', tunic:'#5a2a6a', loadout:{weapon:'kontos',shield:'none',helmet:'persian_helm',armor:'kataphraktos'}, stats:{STR:9,SPD:3,DEF:10,VIT:9}},
+  IndPadati:{name:'PADĀTI FOOTMAN', tag:'The fourth limb', home:'Deccan', cls:'Padati', east:true, rank:0, reg:'india',
+    desc:'Of the four limbs of the army — elephants, horse, chariots, foot — the humblest and the most numerous: a bamboo-hafted kunta, a hide dhal, a cotton turban.',
+    skin:'#8a5a36', tunic:'#e8e0cc', loadout:{weapon:'kunta',shield:'dhal',helmet:'pagri',armor:'pata'}, stats:{STR:5,SPD:6,DEF:5,VIT:7}},
+  IndArcher:{name:'BAMBOO LONGBOWMAN', tag:'A bow as tall as he is', home:'Magadha', cls:'Dhanurdhara', east:true, rank:1, reg:'india',
+    desc:'Arrian saw them: a bamboo bow as long as the man, braced against the ground with the foot, loosing a cane arrow nothing in the West could stop. An asi at the hip for after.',
+    skin:'#8a5a36', tunic:'#e8c868', loadout:{weapon:'asi',shield:'none',helmet:'pagri',armor:'pata'}, stats:{STR:6,SPD:6,DEF:4,VIT:6}},
+  IndSwordsman:{name:'NISTRIMŚA SWORDSMAN', tag:'Two hands, one stroke', home:'Malwa', cls:'Khadgin', east:true, rank:2, reg:'india',
+    desc:'The long two-handed slashing sword of the heavy foot, swung from the shoulder, its blade widening toward the tip so the weight goes where the cut lands.',
+    skin:'#9a6a3e', tunic:'#c8342a', loadout:{weapon:'nistrimsa',shield:'none',helmet:'sirastrana',armor:'kavacha'}, stats:{STR:9,SPD:5,DEF:5,VIT:7}},
+  IndSamanta:{name:'SĀMANTA HORSEMAN', tag:'A lord of the marches', home:'Amaravati', cls:'Ashvarohi', east:true, rank:3, reg:'india',
+    desc:'A feudatory lord of the Sātavāhana kings on a Kamboja horse from the north-west: a gadā and an asi, gold at the throat, and villages of his own behind him.',
+    skin:'#9a6a3e', tunic:'#2a5a8a', loadout:{weapon:'gada',shield:'dhal',helmet:'sirastrana',armor:'kavacha'}, stats:{STR:8,SPD:6,DEF:7,VIT:8}},
+  IndMahout:{name:'GAJAPATI — LORD OF ELEPHANTS', tag:'Four tons of argument', home:'Kalinga', cls:'Gajarohi', east:true, rank:4, reg:'india',
+    desc:'Sātavāhana coins carry the elephant for a reason. From the howdah: the ankuśa in one hand, javelins in the other, and the beast does the rest.',
+    skin:'#9a6a3e', tunic:'#e8b83a', loadout:{weapon:'ankusha',shield:'none',helmet:'sirastrana',armor:'kavacha'}, stats:{STR:8,SPD:4,DEF:8,VIT:9}},
+  TamilVel:{name:'MARAVAR VEL-BEARER', tag:'The spear of Murugan', home:'Pandya Country', cls:'Padati', east:true, rank:0, reg:'tamil',
+    desc:'The broad-bladed vel, the spear the Sangam poets give the war-god Murugan, carried at the front of the line by men whose names the verses keep.',
+    skin:'#7a4e2c', tunic:'#e8b83a', loadout:{weapon:'vel',shield:'dhal',helmet:'none',armor:'pata'}, stats:{STR:6,SPD:7,DEF:4,VIT:7}},
+});
+Object.assign(ARCH_CULTURE, { SteppeHerder:'steppe', SteppeLancer:'steppe', PersLevy:'persian', PersHillman:'persian', PersHorseArcher:'persian', PersAzat:'persian', PersCataphract:'persian',
+  IndPadati:'kushan', IndArcher:'kushan', IndSwordsman:'kushan', IndSamanta:'kushan', IndMahout:'kushan', TamilVel:'tamil' });
+Object.assign(ARCH_START_EXTRA, {
+  SteppeHerder:{mount:1, bow:'steppe'},                    // a herd-pony and a bow for wolves
+  SteppeLancer:{mount:2, spare:{weapon:['steppe_sabre']}},
+  PersHorseArcher:{mount:2, bow:'parthian'}, PersAzat:{mount:2, spare:{weapon:['arsacid_sword']}}, PersCataphract:{mount:3, spare:{weapon:['gorz']}},
+  IndArcher:{bow:'capa'}, IndSamanta:{mount:2, spare:{weapon:['asi']}}, IndMahout:{mount:3, spare:{weapon:['asi']}},
+});
+/* ---------------- the new arms ---------------- */
+GEAR.weapon.push(
+  {id:'arsacid_sword', name:'Arsacid Longsword', cost:340, reach:40, dmg:3.9, spd:0.92, east:true,
+    desc:'The long straight sword of the Parthian horseman: a metre of steel, gold at the hilt, a garnet in the guard. Archers carried it for when the quiver ran dry.'},
+  {id:'gorz', name:'Gorz (Ox-Head Mace)', cost:300, reach:30, dmg:4.5, spd:0.78, east:true,
+    desc:'The bull-headed mace of the Iranian hero: bronze cast as a bull’s head on an iron haft. It does not cut armour; it folds the man inside it.'},
+  {id:'nezag', name:'Nēzag (Spear)', cost:190, reach:54, dmg:3.5, spd:0.86, east:true,
+    desc:'Middle Persian for the spear every levy carried: a long narrow head, a bronze socket, and a pennon in his lord’s colours.'},
+  {id:'nistrimsa', name:'Nistrimśa (Two-Hand Sword)', cost:360, reach:46, dmg:4.4, spd:0.70, east:true,
+    desc:'The long two-handed slashing sword of the Indian heavy foot. The blade widens toward the tip, so the weight goes where the cut lands.'},
+  {id:'asi', name:'Asi (Leaf-Blade Sword)', cost:200, reach:32, dmg:3.4, spd:1.08, east:true,
+    desc:'The broad leaf-bladed sword of the Sāñcī and Amarāvatī reliefs: ivory grip, gilt pommel, and a symbol of royal power as much as a weapon.'},
+  {id:'gada', name:'Gadā (War Mace)', cost:320, reach:32, dmg:4.7, spd:0.70, east:true,
+    desc:'The great fluted mace of the epics, Bhīma’s weapon: a gilt ball of iron on a long haft, swung with both hands.'},
+  {id:'kunta', name:'Kunta (Bamboo Spear)', cost:150, reach:56, dmg:3.3, spd:0.92, east:true,
+    desc:'An iron leaf-blade on a bamboo haft: light, long and cheap, the spear of the padāti, the foot.'}
+);
+GEAR.armor.push({id:'pata', name:'Quilted Cotton Jacket', cost:90, armor:.12, east:true,
+  desc:'Layers of cotton stitched thick: the armour of an Indian footman, and better against an arrow than it has any right to be.'});
+BOWS.push({id:'capa', name:'Cāpa (Bamboo Longbow)', cost:480, base:60, cd:16, stamina:9, speed:9.6, east:true, train:0.045,
+  desc:'Arrian: “a bow of equal length with the man who bears it.” Bamboo, braced against the ground with the foot, loosing a cane arrow over a metre long that went through shield and breastplate alike.'});
+/* which region's shop stocks what (anything not listed is stocked across the East, as before) */
+const GEAR_REG={
+  nu:['han'], huan_dao:['han'], ji:['han'], qiang:['han'], lian:['han'], lianjia:['han'], bian_dan:['han'], shou_fu:['han'], jian:['han'], ge:['han'],
+  steppe_bow:['han','kushan','persia','steppe'], steppe_sabre:['han','kushan','steppe'], kontos:['kushan','persia','steppe'],
+  khanda:['india','tamil','kushan'], ankusha:['india','tamil','kushan'], chakram:['india','tamil'], vel:['tamil','india'],
+  arsacid_sword:['persia'], gorz:['persia'], nezag:['persia'], akinakes:['persia','steppe'], sagaris:['persia','steppe'], bipennis:['persia'],
+  nistrimsa:['india','tamil','kushan'], asi:['india','tamil','kushan'], gada:['india','tamil','kushan'], kunta:['india','tamil','kushan'],
+  gou_xiang:['han'], han_dun:['han'], steppe_targe:['han','kushan','persia','steppe'], dhal:['india','tamil','kushan'],
+  dou_mou:['han'], he_guan:['han'], steppe_cap:['han','kushan','persia','steppe'], kushan_helm:['kushan','persia'], sirastrana:['india','tamil','kushan'], pagri:['india','tamil','kushan'], persian_helm:['persia'],
+  xuanjia:['han'], pijia:['han'], steppe_coat:['han','kushan','persia','steppe'], steppe_lamellar:['han','kushan','persia','steppe'], kataphraktos:['kushan','persia','steppe'], kavacha:['india','tamil','kushan'], pata:['india','tamil','kushan'], squamata:['persia'], subarmalis:['persia'],
+  _bow_steppe:['han','kushan','persia','steppe'], _bow_parthian:['persia','kushan','steppe'], _lian_nu:['han'], _bow_capa:['india','tamil','kushan']
+};
+function gearRegVerdict(id){ const R=GEAR_REG[id]; if(!R) return null; let grp=null; try{ if(playerWorld()!=='east') return null; }catch(e){ return null; } grp=playerEastGroup();
+  if(!grp) return R.indexOf('han')>=0 || R.indexOf('steppe')>=0;              // the general East: Han and steppe stock, not the Indian or Persian specialities
+  return R.indexOf(grp)>=0; }
+
+/* ---------------- their paintings (the armoury's own painter: the hand at the origin, the point along +x) ---------------- */
+Object.assign(WPN_ART, {
+  arsacid_sword: wSword({gripX0:-4.6, pommel:'disc', pr:1.9, ppal:WPAL.gold, gpal:WPAL.dark, wrap:'cord', guard:'bar', guardPal:WPAL.gold, gh:4.6, gt:1.3, L:23, blade:{w0:2.6, w1:2.3, tip:2.6, fuller:0.6},
+    extra:(g,r,gx)=>{ g.fillStyle='#a8162a'; g.beginPath(); g.arc(gx+0.65,0,0.95,0,Math.PI*2); g.fill(); g.fillStyle='rgba(255,220,220,.8)'; g.fillRect(gx+0.35,-0.5,0.4,0.4);   // the garnet in the guard
+      g.fillStyle=WPAL.gold[1]; for(const x of [-3.6,-2.2,-0.8]) g.fillRect(x,-1.3,0.45,2.6); }}),                                                              // gold wire on the grip
+  gorz: (g,C,gold)=>{ const B=gold? WPAL.gold : WPAL.bronze, OL='rgba(40,22,8,.9)';
+    wShaft(g,-7,15.4,2.2,WPAL.dark,{bands:[[-6.4,1.2,WPAL.bronze],[4,0.8,WPAL.bronze],[13.6,1.6,WPAL.bronze]]});
+    const x=15.6;
+    // the horns: out of the poll, back and then up and forward — a lyre, the far one a shade darker
+    const horn=(dx,dy,P,w)=>{ const p0=[x+2.4+dx,-3.4+dy], c1=[x-2.2+dx,-6.0+dy], p1=[x+1.4+dx,-9.6+dy];
+      g.lineCap='round'; g.strokeStyle=OL; g.lineWidth=w+0.8; g.beginPath(); g.moveTo(p0[0],p0[1]); g.quadraticCurveTo(c1[0],c1[1],p1[0],p1[1]); g.stroke();
+      g.strokeStyle=P; g.lineWidth=w; g.beginPath(); g.moveTo(p0[0],p0[1]); g.quadraticCurveTo(c1[0],c1[1],p1[0],p1[1]); g.stroke();
+      g.strokeStyle='#f4ecd8'; g.lineWidth=w*0.7; g.beginPath(); g.moveTo(p1[0]-0.3,p1[1]+1.1); g.lineTo(p1[0],p1[1]); g.stroke(); };    // the pale tip
+    horn(1.6,-0.4,B[2],1.2); horn(0,0,B[1],1.5);
+    g.fillStyle=B[2]; wPoly(g,[[x+1.2,-2.6],[x-2.4,-3.8],[x-0.6,-1.6]]); g.fill();                                                     // the ear
+    const head=[[x+0.2,-1.6],[x+1.2,-3.5],[x+5,-3.8],[x+7.6,-2.6],[x+9.6,-0.4],[x+10,1.4],[x+8.8,3.0],[x+4.2,3.7],[x+0.8,2.8]];
+    g.fillStyle=OL; g.beginPath(); g.moveTo(head[0][0]-0.6,head[0][1]); for(const p of head) g.lineTo(p[0]+(p[0]>x+6? 0.6:0), p[1]+(p[1]<0? -0.6:0.6)); g.closePath(); g.fill();
+    g.fillStyle=wLG(g,x,-4,x,3.8,[[0,B[0]],[0.45,B[1]],[1,B[2]]]); wPoly(g,head); g.fill();
+    g.fillStyle='rgba(255,250,220,.55)'; wPoly(g,[[x+1.4,-3.2],[x+5,-3.4],[x+7.4,-2.3],[x+4.6,-2.3]]); g.fill();                         // the light along the brow
+    g.fillStyle=B[0]; g.beginPath(); g.ellipse(x+9.0,1.2,1.3,1.6,0,0,Math.PI*2); g.fill();                                            // the broad muzzle, catching the light
+    g.strokeStyle=B[2]; g.lineWidth=0.45; g.beginPath(); g.moveTo(x+7.0,-1.6); g.quadraticCurveTo(x+8.2,-0.4,x+8.8,0.2); g.stroke();
+    g.fillStyle='#1a0e06'; g.beginPath(); g.ellipse(x+4.8,-1.5,0.85,0.65,0,0,Math.PI*2); g.fill(); g.fillStyle='#ffe8a0'; g.fillRect(x+4.55,-1.85,0.38,0.38);   // the eye
+    g.fillStyle='#2a1608'; g.beginPath(); g.ellipse(x+9.5,0.8,0.42,0.34,0,0,Math.PI*2); g.fill();                                       // the nostril
+    g.strokeStyle='#2a1608'; g.lineWidth=0.4; g.beginPath(); g.moveTo(x+9.4,2.3); g.lineTo(x+7.4,2.6); g.stroke();                    // the mouth
+    g.strokeStyle='rgba(40,22,8,.5)'; g.lineWidth=0.35; for(let k=0;k<3;k++){ g.beginPath(); g.moveTo(x+1.6+k*0.9,2.2); g.lineTo(x+2.2+k*0.9,3.2); g.stroke(); }   // the dewlap folds
+    g.fillStyle=B[1]; g.fillRect(x-0.8,-2.4,1.4,4.8); g.fillStyle=B[0]; g.fillRect(x-0.8,-2.4,1.4,0.6); },                           // the collar onto the haft
+  nezag: wPolearm({x0:-10, x1:31, w:2, spal:WPAL.oak, sock:2.8, sockPal:WPAL.bronze, head:'lance', hl:11, hw:3.0, butt:true, buttPal:WPAL.bronze,
+    extra:(g,x)=>{ const T=(typeof FT!=='undefined'&&FT&&FT.time)||0, fl=Math.sin(T*0.25)*0.8;                                                               // the pennon, in his lord's colours
+      g.fillStyle='#8a1d2a'; g.beginPath(); g.moveTo(x-3.4,-1); g.quadraticCurveTo(x-7.6,-3.4+fl,x-12.4,-2.2+fl*1.6); g.lineTo(x-11.6,-4.6+fl*1.4); g.quadraticCurveTo(x-7.4,-6.4+fl,x-3.4,-4.4); g.closePath(); g.fill();
+      g.fillStyle=WPAL.gold[1]; g.fillRect(x-3.6,-4.4,0.7,3.4); g.fillStyle='#e8c34a'; g.beginPath(); g.arc(x-7.4,-3.6+fl*0.9,0.7,0,Math.PI*2); g.fill(); }}),
+  nistrimsa: wSword({gripX0:-9.2, pommel:'disc', pr:2.2, ppal:WPAL.iron, gpal:WPAL.leather, wrap:'cord', guard:'bar', guardPal:WPAL.gold, gh:5.4, gt:1.4, L:27, blade:{w0:2.3, w1:3.7, tip:2.4, round:true, fuller:0.4},
+    extra:(g,r,gx)=>{ g.fillStyle=WPAL.gold[1]; g.fillRect(gx+1.6,-1.6,1.1,3.2); g.fillStyle=WPAL.gold[0]; g.fillRect(gx+1.6,-1.6,1.1,0.5);                  // a gilt collar at the root
+      g.fillStyle=WPAL.iron[2]; g.fillRect(-5.2,-1.4,0.6,2.8); }}),                                                                                         // and a ring between the two hands
+  asi: wSword({gripX0:-3.6, pommel:'lobes', pr:2.0, ppal:WPAL.gold, gpal:WPAL.ivory, wrap:'bands', guard:'heart', guardPal:WPAL.gold, gh:5.0, gt:1.5, L:15.5, blade:{w0:2.4, w1:2.6, waist:0.2, leaf:0.3, tip:3.6, fuller:0.3}}),
+  gada: (g,C,gold)=>{ const B=gold? WPAL.gold : WPAL.iron, Gd=WPAL.gold;
+    wShaft(g,-8,17,2.2,WPAL.dark,{bands:[[-7.4,1.2,Gd],[-1,0.8,Gd],[7,0.8,Gd],[15.6,1.4,Gd]]});
+    const cx=21.6, r=4.8;
+    g.fillStyle='rgba(30,18,8,.9)'; g.beginPath(); g.arc(cx,0,r+0.6,0,Math.PI*2); g.fill();
+    const rg=g.createRadialGradient(cx-1.6,-1.8,0.4,cx,0,r); rg.addColorStop(0,B[0]); rg.addColorStop(0.5,B[1]); rg.addColorStop(1,B[2]); g.fillStyle=rg; g.beginPath(); g.arc(cx,0,r,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(30,20,10,.55)'; g.lineWidth=0.5; for(let k=-3;k<=3;k++){ const s=k/3.6; g.beginPath(); g.ellipse(cx,0,Math.abs(s)*r+0.01,r,0,-Math.PI/2,Math.PI/2,s<0); g.stroke(); }   // the flutes
+    g.fillStyle=Gd[1]; g.fillRect(cx-r-0.8,-1.8,1.6,3.6); g.fillStyle=Gd[0]; g.fillRect(cx-r-0.8,-1.8,1.6,0.6);                                                  // the gilt collar
+    g.fillStyle=Gd[1]; wPoly(g,[[cx+r-0.4,-1.2],[cx+r+3.2,0],[cx+r-0.4,1.2]]); g.fill(); g.fillStyle=Gd[0]; g.beginPath(); g.arc(cx+r+0.2,0,0.9,0,Math.PI*2); g.fill();   // the finial
+    g.fillStyle='rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(cx-1.8,-2.2,1.2,0.8,-0.5,0,Math.PI*2); g.fill(); },
+  kunta: wPolearm({x0:-11, x1:31, w:2.2, spal:WPAL.bamboo, shaft:{nodes:7}, sock:2.4, sockPal:WPAL.iron, head:'leaf', hl:10, hw:4.0,
+    extra:(g,x)=>{ const T=(typeof FT!=='undefined'&&FT&&FT.time)||0; g.fillStyle='#e8a020'; g.beginPath(); g.moveTo(x-2.2,-1.2); g.quadraticCurveTo(x-5.4,-0.2+Math.sin(T*0.2)*0.6,x-7,2.6); g.lineTo(x-4.4,3); g.quadraticCurveTo(x-3.4,1.2,x-1.8,1.3); g.closePath(); g.fill();
+      g.fillStyle='#c8342a'; g.fillRect(x-3,-1.3,1.2,2.6); }}),
+  _bow_capa: (g)=>{ const P=WPAL.bamboo, pts=[[-1.6,-38],[0.6,-26],[1.8,-12],[2.4,-3],[2.6,0],[2.4,3],[1.8,12],[0.6,26],[-1.6,38]];   // as tall as the man: a bamboo stave in a shallow D
+    const xAt=(y)=>{ for(let i=1;i<pts.length;i++){ if(y<=pts[i][1]){ const [x0,y0]=pts[i-1], [x1,y1]=pts[i], t=(y-y0)/(y1-y0); return x0+(x1-x0)*t; } } return pts[pts.length-1][0]; };
+    wLine(g,pts,'#24240e',4.6); wBowLimb(g,pts,3.0,P);
+    g.fillStyle=P[2]; for(const y of [-32,-23,-14,14,23,32]){ const x=xAt(y); g.fillRect(x-1.7,y-0.5,3.4,1.1); } g.fillStyle=P[0]; for(const y of [-32,-23,-14,14,23,32]){ const x=xAt(y); g.fillRect(x-1.2,y+0.6,2.4,0.5); }   // the nodes, lit below
+    wLine(g,[[-1.6,-38],[-2.8,-40]],'#f0e0b8',1.6); wLine(g,[[-1.6,38],[-2.8,40]],'#f0e0b8',1.6);                                   // horn nocks
+    wLine(g,[[-2.5,-39.4],[-2.5,39.4]],'#3a2a18',1.1);                                                                              // the string, a twist of bamboo fibre
+    g.fillStyle='#24240e'; g.fillRect(0.6,-3.8,5,7.6); g.fillStyle='#c8342a'; g.fillRect(1.1,-3.3,4,6.6); g.fillStyle='#e8a020'; g.fillRect(1.1,-3.3,4,0.9); g.fillRect(1.1,2.4,4,0.9);   // a red cloth grip, gold-bound
+    wLine(g,[[-2.5,0],[25,0]],'#24240e',2.4); wLine(g,[[-2.5,0],[25,0]],'#d8c890',1.3);                                              // a cane arrow, a metre long
+    g.fillStyle='#e8e0d0'; wPoly(g,[[-2,0],[4.5,-2.4],[6,-0.4]]); g.fill(); g.fillStyle='#b8302a'; wPoly(g,[[-2,0],[4.5,2.4],[6,0.4]]); g.fill();   // its fletching
+    g.fillStyle='#24240e'; wPoly(g,[[24.4,-2],[31,0],[24.4,2]]); g.fill(); g.fillStyle='#c6ced8'; wPoly(g,[[25,-1.3],[30,0],[25,1.3]]); g.fill(); },   // and its leaf-shaped iron head
+  capa: (g)=>WPN_ART._bow_capa(g),
+});
+WPN_RANGED.capa='_bow_capa';
+NB_TWO_HANDED.push('nistrimsa','gada','kunta','nezag');
+
+/* ---------------- the stable, in your region's words ---------------- */
+const MOUNT_WORDS_REG={
+  persia:[null,['Bactrian camel','Camel','🐫'],['White Nisaean horse','Nisaean','🐎'],['Barded cataphract horse','Barded horse','🐎']],
+  india: [null,['Pack bullock','Bullock','🐂'],['Kamboja horse','Kamboja','🐎'],['War elephant','Elephant','🐘']],
+  tamil: [null,['Pack bullock','Bullock','🐂'],['Sindhi horse (by sea)','Horse','🐎'],['War elephant','Elephant','🐘']],
+  kushan:[null,['Bactrian camel','Camel','🐫'],['Kushan horse','Horse','🐎'],['War elephant','Elephant','🐘']],
+  han:   [null,['Pack mule','Mule','🐴'],['Ferghana “heavenly horse”','Heavenly horse','🐎'],['Parasol chariot','Chariot','🏇']],
+  steppe:[null,['Bactrian camel','Camel','🐫'],['Steppe horse','Horse','🐎'],['Barded lancer’s horse','Barded horse','🐎']],
+};
+const SHOP_REG={
+  steppe:{blurb:'Horn, sinew and birch, with bone laths stiffening the ears — the uneven steppe bow a boy starts drawing before he can count the herd.', title:'⚔ THE HORDE’S ARMOURER <span class="small muted">— Altai iron, bone-stiffened bows, and whatever the last raid brought home</span>', bath:{icon:'♨', name:'THE FELT SWEAT-TENT', note:'— hemp seed on red-hot stones, as Herodotus saw the Scythians do'}, shelf:'🏹 THE BOWYERS OF THE HORDE'},
+  persia:{blurb:'Horn on the belly, sinew on the back, a mulberry core between, glued in layers and left a year to cure: the bow that broke Crassus at Carrhae is the bow on this wall.', title:'⚔ THE ARMOURERS OF CTESIPHON <span class="small muted">— Arsacid steel, Median harness, and the King of Kings’ tolls</span>', bath:{icon:'♨', name:'THE GARMĀBA', note:'— a domed hot bath, rosewater, and the bazaar’s news'}, shelf:'🏹 THE BOWYERS OF THE BAZAAR'},
+  india: {blurb:'Bamboo, as tall as the man who draws it — Arrian saw them braced against the ground with the foot, loosing a cane arrow over a metre long that no shield or breastplate stopped.', title:'⚔ ĀYUDHĀGĀRA — THE ARSENAL <span class="small muted">— bamboo bows, leaf-bladed swords and the elephant’s goad</span>', bath:{icon:'♨', name:'THE STEPWELL', note:'— cool water down carved stairs, and the temple’s gossip'}, shelf:'🏹 THE BAMBOO-BOW MAKERS'},
+  tamil: {blurb:'Bamboo from the Western Ghats and arrows fletched with peacock — the Sangam poets count the bowmen of a chief before they count his elephants.', title:'⚔ THE ARSENAL OF THE THREE CROWNED KINGS <span class="small muted">— the vel, the long sword, and what the poets will say</span>', bath:{icon:'♨', name:'THE TEMPLE TANK', note:'— the stepped tank, jasmine oil, and the harbour’s news'}, shelf:'🏹 THE BAMBOO-BOW MAKERS'},
+  kushan:{blurb:'The steppe’s horn-and-sinew recurve and India’s bamboo longbow on one rack: the Kushan kings took the best of both and taxed the rest.', title:'⚔ THE ARSENAL OF THE KUSHAN KINGS <span class="small muted">— Greek, Persian, Indian and steppe steel on one wall</span>', bath:{icon:'♨', name:'THE BATHS OF TAXILA', note:'— a Greek bath on an Indian street, and every rumour of the road'}, shelf:'🏹 THE BOWYERS OF GANDHARA'},
+};
+
+
+window.__SS = { WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,

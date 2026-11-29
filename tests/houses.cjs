@@ -16,7 +16,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   await pg.goto(FILE); await pg.waitForTimeout(400);
   const R=await pg.evaluate(async ()=>{ const S=window.__SS, out={};
     for(const reg of ['Italia','Luoyang','Ctesiphon','Aegyptus','Funan','Loulan','Bod','Margiana']){
-      S.newDemo('Wei','Italia','Murmillo'); const G=S.G; const east=!!(S.REGION_EAST_BY_ID&&S.REGION_EAST_BY_ID[reg]); G.world=east?'east':'west'; G.current=reg;
+      S.newDemo('Wei','Italia','Murmillo'); const G=S.G; const east=!!(S.REGION_EAST_BY_ID&&S.REGION_EAST_BY_ID[reg]); G.world=east?'east':'west'; G.current=reg; G.origin=reg;
       G.married=true; G.isFemale=false; G.hasVilla=true; G.day=40; G.coin=9000;
       const w=S.makeBride(S.localCulture().id,true,8); w.male=false; G.wife=w; G.wifeRel=80;
       let err=null, sig=0; try{ S.openDomus(); await new Promise(r=>setTimeout(r,120)); S.drawDomus();

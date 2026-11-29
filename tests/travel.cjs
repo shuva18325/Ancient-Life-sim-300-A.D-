@@ -40,7 +40,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const food0=await pg.evaluate(()=>window.__SS.G.food);
   await pg.click('#btn-travel-go'); await pg.waitForTimeout(700);
   const mid=await pg.evaluate(()=>({ride:!!document.getElementById('travel-ride'), mode:window.__rideP&&window.__rideP[2], scr:[...document.querySelectorAll('.screen.on')].map(s=>s.id).join(','), cur:window.__SS.G.current}));
-  ok('GO shows the journey on the map: your rider on the road', mid.ride && mid.scr.includes('scr-map') && mid.mode==='horse', JSON.stringify(mid));
+  ok('GO shows the journey on the map: your rider on the road (a Han rider on a Ferghana “heavenly horse”)', mid.ride && mid.scr.includes('scr-map') && mid.mode==='heavenly', JSON.stringify(mid));
   await pg.waitForTimeout(3800);
   const end=await pg.evaluate(()=>({ride:!!document.getElementById('travel-ride'), cur:window.__SS.G.current, food:window.__SS.G.food, scr:[...document.querySelectorAll('.screen.on')].map(s=>s.id).join(',')}));
   ok('…then you arrive, rations spent, and the bout is offered as before', !end.ride && end.cur===clicked && end.food<food0 && end.scr.includes('scr-brief'), JSON.stringify(end));
@@ -51,7 +51,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const m2=await pg.evaluate(()=>window.__rideP&&window.__rideP[2]);
   await pg.mouse.click(640,300); await pg.waitForTimeout(300);
   const sk=await pg.evaluate(()=>({ride:!!document.getElementById('travel-ride'), scr:[...document.querySelectorAll('.screen.on')].map(s=>s.id).join(',')}));
-  ok('a chariot for the man who owns one, and a click skips the road', m2==='chariot' && !sk.ride && sk.scr.includes('scr-brief'), m2+' · '+JSON.stringify(sk));
+  ok('a parasol chariot for the Han man who owns one, and a click skips the road', m2==='han_chariot' && !sk.ride && sk.scr.includes('scr-brief'), m2+' · '+JSON.stringify(sk));
   for(const mode of ['foot','mule','horse','chariot','ship','sled']){ const r=await pg.evaluate((m)=>{ const E=window.__SS.travelSprite(m,1,null); return E && E.h; }, mode); ok('the '+mode+' traveller draws', r>8, 'h '+r); }
 
   console.log('\n=== 🏠 THE OLD TOWN BAR ===');
