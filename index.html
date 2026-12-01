@@ -15103,7 +15103,7 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V96.1 · 🏛 every rank title on its own plaque — a tabula ansata in porphyry, gold leaf, bronze, marble or wood (jade and lacquer in the Han registry), its insignia drawn properly · ⚜ every village name redrawn — HD medallions on gold plaques (the Booty Destroyer, the Wife Satisfier, the Whole Forum and all the rest) · 💬 the Life of Rhuna speaks in real bubbles, runs in order, and is told by the fire to a couple on the night before their wedding — ending under the Sky of the Rkrai · 🏡 VILLA & FARM back on the bar, and inside the villa · Sarvek says ass';
+const BUILD_STAMP='V97 · ⚭ the RHUNKORSKI DOMOK — on the Rkai coast a husband may wed an older woman (5–10 years his senior; seat curvy or bigger, bust fuller or more) by licence of the Mastery of Love for 2,400 taliks: the Manning Wife, ruler of the house. She commands the armies (her own muster, +8% in war) and runs the estate (+30%); he keeps no concubines; she fills the quota herself — three a month, “come here, honey”, a fine when three months lapse · 👗 her wardrobe: the Command Coat, the Ruling Gown, the House Dress, the Muster Suit and the Quota Robe, each its own garment and regalia, in an HD portrait on her card · 🏛 fading medallions fade as one piece; title words no longer run together';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
@@ -36785,7 +36785,7 @@ function pixelTextFx(txt, x, y, rgb, alpha, scale, fx, t, hi, kind){
   tctx.font=`bold ${fs}px "Trebuchet MS","Segoe UI",Verdana,sans-serif`;
   tctx.textAlign='left'; tctx.textBaseline='middle'; tctx.lineJoin='round';
   tctx.lineWidth=Math.max(2,fs*0.18); tctx.strokeStyle='rgba(0,0,0,0.85)';
-  const ws=ch.map(c=>tctx.measureText(c).width);
+  const ws=ch.map(c=>c===' '? Math.max(tctx.measureText(' ').width, fs*0.46) : tctx.measureText(c).width);   // a word gap the outline cannot close
   const gap = fx==='stretch'? (0.5+0.5*Math.sin(t*0.12))*0.45*TS
             : fx==='click'?   (1-Math.max(0,Math.sin(t*0.15)))*0.45*TS : 0;
   const total=ws.reduce((a,b)=>a+b,0)+gap*Math.max(0,m-1);
@@ -36878,7 +36878,7 @@ function titleTease(N, byMale){
 /* how wide a label comes out, in game pixels — the text is drawn on the hi-res canvas */
 function titleTextW(t, scale){
   try{ const fs=Math.round(6.4*scale*TS); tctx.save(); tctx.font=`bold ${fs}px "Trebuchet MS","Segoe UI",Verdana,sans-serif`;
-    const w=tctx.measureText(t).width/TS; tctx.restore(); return w; }catch(e){ return String(t).length*3.4*scale; }
+    const nsp=(String(t).match(/ /g)||[]).length, w=(tctx.measureText(t).width + nsp*Math.max(0, fs*0.46-tctx.measureText(' ').width))/TS; tctx.restore(); return w; }catch(e){ return String(t).length*3.4*scale; }
 }
 /* where the labels go: ONE row, the emoji on the OUTER side of each so they
    never sit on each other. Far enough apart, each name is centred over its
@@ -85105,14 +85105,22 @@ function titleCrestHD(g, kind, R, t){
 }
 /* ---- where the pictures are shown ---- */
 /* on the game screen: the medallion goes on the crisp layer, at the same spot the old sprite went */
+/* painted whole into a buffer first, then laid down at the fade — so a fading medallion fades as one piece
+   instead of its ring showing through its picture */
+let TCREST_BUF=null;
 drawTitleEmojiFaded=function(kind, x, y, t, alpha){
   if(!kind || !(alpha>0) || typeof tctx==='undefined') return;
-  const g=tctx; g.save(); g.setTransform(TS,0,0,TS,0,0); g.globalAlpha=Math.min(1,alpha)*ctx.globalAlpha; g.translate(x, y);
-  try{ titleCrestHD(g, kind, 10.5, t||0); }catch(e){ (window.__TCERR||(window.__TCERR=[])).push('hall '+e); } g.restore(); };
+  const R=10.5, P=9, px=Math.ceil((R+P)*2*TS);
+  if(!TCREST_BUF || TCREST_BUF.width!==px){ TCREST_BUF=document.createElement('canvas'); TCREST_BUF.width=TCREST_BUF.height=px; }
+  const b=TCREST_BUF.getContext('2d'); b.setTransform(1,0,0,1,0,0); b.globalAlpha=1; b.clearRect(0,0,px,px);
+  b.setTransform(TS,0,0,TS,0,0); b.translate(R+P, R+P);
+  try{ titleCrestHD(b, kind, R, t||0); }catch(e){ (window.__TCERR||(window.__TCERR=[])).push('hall '+e); }
+  const g=tctx; g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=Math.min(1,alpha)*ctx.globalAlpha;
+  g.drawImage(TCREST_BUF, Math.round((x-R-P)*TS), Math.round((y-R-P)*TS)); g.restore(); };
 /* on the pages: a canvas at twice the size it is shown, so the medallion is sharp on any screen */
 titleEmojiTag=function(N, house, scale){
   const k=titleEmojiKind(N, house); if(!k) return '';
-  const css=Math.round(26*(scale||2)), px=css*2;
+  const css=Math.max(30, Math.round(28*(scale||2))), px=css*2;
   return `<canvas class="temoji" data-tk="${k}" width="${px}" height="${px}" style="width:${css}px;height:${css}px;vertical-align:middle;margin:0 5px 0 0" aria-hidden="true"></canvas>`; };
 titleEmojiPaint=function(c){
   const g=c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.clearRect(0,0,c.width,c.height);
@@ -85141,7 +85149,7 @@ function hallTitleLayoutHD(px1, px2, N1, N2, withHouse, charm){
     const xl=mid-GAP/2-PAD/2-wl/2, xr=mid+GAP/2+PAD/2+wr/2; if(leftIs1){ x1=xl; x2=xr; } else { x1=xr; x2=xl; } }
   const fit=(x,w)=>clamp(x, 4+E+w/2+PAD/2, W-4-E-w/2-PAD/2);
   x1=fit(x1,w1); x2=fit(x2,w2);
-  return {S, r1:{x:x1, y, w:w1, side:leftIs1? -1 : 1}, r2:{x:x2, y, w:w2, side:leftIs1? 1 : -1}, house: withHouse? {x:clamp((px1+px2)/2, 70, W-70), y:y-19} : null}; }
+  return {S, clash:!!(N1 && N2 && Math.abs(px1-px2) < need), r1:{x:x1, y, w:w1, side:leftIs1? -1 : 1}, r2:{x:x2, y, w:w2, side:leftIs1? 1 : -1}, house: withHouse? {x:clamp((px1+px2)/2, 70, W-70), y:y-19} : null}; }
 drawHallTitles=function(pfy){
   const D=DM; if(!D || !G || !ADULT || !G.married || !G.wife) return;
   const busy = D.scene || D.floor || (typeof hallBusy==='function' && hallBusy());
@@ -85284,7 +85292,301 @@ drawTitleEmblem=function(cnv,t,worn){
 };
 
 /* ⟦/V96PLAQUES⟧ */
-window.__SS = { get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* ⟦V97DOMOK⟧ */
+/* =====================================================================
+   ⚭ V97 — THE RHUNKORSKI DOMOK
+   On the Rkai coast a husband may — rarely — marry a woman OLDER than himself, and when he does the coast has a word
+   and an office for her. She is the RHUNKORSKI DOMOK: the Manning Wife, ruler of the house. She commands its armies and
+   runs its estate, and the coast holds her to terms, because a house that hands itself to one woman has to be sure
+   she can carry it:
+     · she is five to ten years older than her husband — no less, no more;
+     · her seat is at least curvy (8 and up), and on a Domok it is usually big; her bust at least fuller (7 and up);
+     · the Mastery of Love must license the match, and the licence is dear;
+     · HIS obligation: no concubines while she lives — the licence forbids a second household;
+     · HERS: she fills every concubine's quota herself. Three a month — her own, and one for each of the two concubines
+       he may not keep — as one woman. “Come here, honey. I have to fill the quota.”
+   If the quota lapses, the Mastery of Love fines the house; when it is filled she is up before him in the morning and
+   the armies have their orders.
+   ===================================================================== */
+const DOMOK_FEE=2400, DOMOK_Q=3, DOMOK_FINE=300;
+const DOMOK_TITLE='RHUNKORSKI DOMOK', DOMOK_SUB='the Manning Wife · Ruler of the House';
+const DOMOK_HOUSES=['Uvrak-Talik','Nalkut-Ruun','Taqrunaq-Port','Kraiq-Harra','Leokanis','Sivren-Aq','Harra-Denik','Uvrak Plateau'];
+const DOMOK_BLURBS=[
+  'She ran her father’s muster for six winters while he sat on the council, and when he came back the men saluted her first. The Mastery of Love has had her name on its register since.',
+  'She held a smoke-house district through the bad thaw and handed it back richer than she found it. The coast says she counts better than the Ten and walks better than anyone.',
+  'Two feuds ended at her table, one with a marriage and one with a fine, and neither house has complained since. She is looking for a younger husband because, she says, she is tired of training old ones.',
+  'She commanded the relay boats the summer the ice came early and lost none of them. She has been offered three husbands her own age and turned all three down in public.',
+];
+const DOMOK_VOICES=['“I have run a house before yours. I will run yours better.”','“You will be well fed, well led, and well looked after. All three.”','“The licence says three a month. I read it twice. I liked it both times.”','“Younger is better. Younger keeps up.”'];
+const DOMOK_CALL=['Come here, honey. I have to fill the quota.','Honey. Come here. The quota does not fill itself.','Come here, honey — it is quota day, and I keep my licence.'];
+const DOMOK_CALL_OWED=['Come here, honey. We are a month behind on the quota.','Honey. Two months owed. The Mastery is counting. Come here.','Three months, honey. The Mastery writes it down. COME HERE.'];
+const DOMOK_ROUND_LINES=['Come here, honey. I have to fill the quota.','That one was mine. This one is for the first concubine you are not allowed.','And the second. The Mastery counts, honey — and so do I.'];
+const DOMOK_ROUND_NAMES=['HERS','1ST CONCUBINE’S','2ND CONCUBINE’S'];
+let DOMOK_LIST=null, DOMOK_FOR=undefined, DOMOK_PENDING=false;
+RH_SPK.domok=['RHUNKORSKI DOMOK','#ffb070'];
+function domokOn(){ try{ return !!(G && G.married && G.wife && G.wife.domok && !G.isFemale); }catch(e){ return false; } }
+function domokQuotaOn(){ return domokOn() && !!ADULT; }
+function domokEligible(){ try{ return !!(G && !G.isFemale && !G.married && typeof rkHere==='function' && rkHere() && !(typeof iceHere==='function' && iceHere())); }catch(e){ return false; } }
+function domokMonth(){ return Math.floor((G.day||0)/3); }
+function domokState(){ if(!G.domok) G.domok={since:G.day||0, mth:domokMonth(), filledMth:-1, owed:0, nights:0, fined:false}; return G.domok; }
+function domokDue(){ const D=domokState(); return D.filledMth!==domokMonth(); }
+function domokTier(pid, v){ const P=BODY_PARTS.find(p=>p.id===pid); return P? P.tiers[Math.max(0,Math.min(4,Math.floor((v-1)/2)))] : ''; }
+function makeDomok(){
+  const myAge=(G && G.age)||20, age=clamp(myAge+ri(5,10), 23, 70);
+  const b=makeBride('rkrai', true, ri(7,9), {male:false});
+  b.age=age; b.domok=true; b.house=pick(DOMOK_HOUSES); b.rank='noble'; b.tier='rich'; b.male=false;
+  b.body=b.body||{}; const r=Math.random();
+  b.body.booty = r<0.2? 8 : r<0.6? 9 : 10;                 // at least curvy; on a Domok, usually big
+  b.body.bust  = ri(7,9);                                   // at least fuller
+  b.body.waist = Math.max(b.body.waist||5, ri(5,7)); b.body.legs=Math.max(b.body.legs||5, ri(6,8));
+  b.build=pick(['ample','statuesque','curvy']); b.hairStyle='braid';
+  b.traits=['steady', pick(['fierce','shrewd','fearless','tempting'])]; b.quirks=[pick(['insatiable','shameless','ambitious','highmaint'])]; b.flaws=[];
+  b.dowrySoldiers=ri(500,900); b.dowryCoin=0; b.tradeCoin=(b.tradeCoin||0)+6; b.honor=(b.honor||0)+6; b.favor=(b.favor||0)+2;
+  b.stamina=STAMINA_MAX;                                    // she does all of them, as one woman
+  b.domokBlurb=pick(DOMOK_BLURBS); b.domokVoice=pick(DOMOK_VOICES);
+  b.perk='RHUNKORSKI DOMOK — she commands your armies and runs your house. The licence forbids concubines; she fills their quota herself.';
+  try{ b.looks=clamp(Math.round(BODY_PARTS.reduce((a,P)=>a+(b.body[P.id]===undefined?5:b.body[P.id]),0)/BODY_PARTS.length),1,10); }catch(e){}
+  try{ ensureLook(b); }catch(e){}
+  return b;
+}
+function domokWed(w){
+  if(!domokEligible()) return;
+  if((G.coin||0)<DOMOK_FEE){ toast('⚭ The Mastery of Love wants '+coinWord(DOMOK_FEE)+' for the licence. You have '+coinWord(G.coin||0)+'.',3600); return; }
+  G.coin-=DOMOK_FEE;
+  const had=(G.consorts||[]).length; G.consorts=[];
+  marry(w);
+  G.domok={since:G.day||0, mth:domokMonth(), filledMth:-1, owed:0, nights:0, fined:false};
+  G.wifeRel=Math.max(G.wifeRel||0, 60);
+  setTimeout(()=>toast('⚭ The Mastery of Love stamps the licence. '+String(w.name).split(' ')[0]+' is RHUNKORSKI DOMOK — the Manning Wife, ruler of the house. She commands your armies (+'+w.dowrySoldiers+' spears muster to her) and runs the estate.',6800), 3600);
+  setTimeout(()=>toast('📜 The terms, read aloud: you keep no concubines. She keeps the quota — three a month, as one woman.'+(had? ' Your '+had+' concubine'+(had>1?'s are':' is')+' released with a settlement.' : ''),6400), 10600);
+  try{ saveQuiet(); }catch(e){}
+}
+/* ---- the marriage page: a section of its own on the Rkai coast ---- */
+function domokSection(body){
+  if(DOMOK_FOR!==marryList){ DOMOK_FOR=marryList; const r=Math.random(); const n=r<0.15? 0 : r<0.85? 1 : 2; DOMOK_LIST=Array.from({length:n}, makeDomok); }
+  const sec=document.createElement('div'); sec.className='shopcard'; sec.id='domok-sec';
+  sec.style.cssText='border:2px solid #ffb070;background:linear-gradient(#2a1426,#140810);box-shadow:inset 0 0 0 1px rgba(255,176,112,.28),0 4px 16px rgba(0,0,0,.5);';
+  const li=(s)=>'<div class="small" style="margin:2px 0 2px 4px">'+s+'</div>';
+  sec.innerHTML='<div style="color:#ffb070;font-size:16px;letter-spacing:2px"><b>⚭ THE RHUNKORSKI DOMOK</b> <span class="small" style="color:#e8c34a;letter-spacing:0">· by licence of the Mastery of Love</span></div>'
+    +'<div class="small muted" style="margin:3px 0 5px;line-height:1.5">Rare on this coast, and the coast has a word for it: a wife older than her husband, who takes the house in hand. She is the Manning Wife, and the coast holds her to terms.</div>'
+    +li('⏳ She is <b>five to ten years older</b> than you — no less, no more.')
+    +li('🍑 Her seat is at least <b>curvy (8+)</b> — on a Domok it is usually big — and her bust at least <b>fuller (7+)</b>.')
+    +li('📜 The Mastery of Love must license it: <b style="color:#ffd27a">'+coinWord(DOMOK_FEE)+'</b>.')
+    +li('⚔ She <b>commands your armies</b> (her own muster, and +8% in every war) and <b>runs the estate</b> (+30% income).')
+    +li('<span style="color:#ff9a8a">✖ Your obligation:</span> <b>no concubines</b> while she lives — the licence forbids a second household.')
+    +li('<span style="color:#ffb070">✔ Hers:</span> she <b>fills every concubine’s quota herself</b> — three a month, hers and one for each of the two you may not keep, as one woman.');
+  if(!DOMOK_LIST.length){ const none=document.createElement('div'); none.className='small'; none.style.cssText='margin-top:6px;color:#e8c34a;font-style:italic';
+    none.textContent='The register has no Rhunkorski Domok unmarried on this stretch this season. The Mastery says to ask again when the go-between brings the next list.'; sec.appendChild(none); }
+  DOMOK_LIST.forEach(w=>{ const card=document.createElement('div'); card.style.cssText='margin-top:8px;padding:8px;border:1px solid #8a5a3a;border-radius:6px;background:rgba(0,0,0,.25)';
+    const row=document.createElement('div'); row.className='row gap'; row.style.alignItems='flex-start';
+    try{ row.appendChild(portraitPosePick(w,132)); }catch(e){}
+    const older=w.age-((G&&G.age)||20), bt=(w.body||{}).booty, bu=(w.body||{}).bust;
+    const info=document.createElement('div'); info.style.flex='1';
+    info.innerHTML='<div><b style="color:var(--gold)">'+w.name+'</b> <span style="font-size:11px;padding:1px 6px;border:1px solid #ffb070;border-radius:9px;color:#ffb070;letter-spacing:1px">'+DOMOK_TITLE+'</span></div>'
+      +'<div class="small" style="color:#ffb070;font-style:italic">'+DOMOK_SUB+' · of '+w.house+'</div>'
+      +'<div class="small" style="margin-top:3px"><b>'+w.age+'</b> — <b style="color:#ffd27a">'+older+' years older</b> than you · '+w.build+' of figure</div>'
+      +'<div class="small" style="margin-top:2px">Seat <b style="color:#ff9ad8">'+domokTier('booty',bt).toUpperCase()+' '+bt+'</b> · Bust <b style="color:#ff9ad8">'+domokTier('bust',bu).toUpperCase()+' '+bu+'</b> <span class="muted">— the licence wants 8 and 7</span></div>'
+      +'<div class="small muted" style="margin-top:3px;line-height:1.5">'+w.domokBlurb+'</div>'
+      +'<div class="small" style="font-style:italic;color:#e8dcc2;margin-top:2px">'+w.domokVoice+'</div>'
+      +'<div class="small" style="margin-top:3px">'+(typeof traitsHtml==='function'? traitsHtml(w) : '')+'</div>'
+      +'<div class="small" style="color:var(--gold);margin-top:2px">⚔ Her muster: <b>'+w.dowrySoldiers+' spears</b> · the estate under her hand · '+coinWord(DOMOK_FEE)+' to the Mastery</div>';
+    row.appendChild(info); card.appendChild(row);
+    const brow=document.createElement('div'); brow.className='row gap6'; brow.style.marginTop='6px';
+    const b=document.createElement('button'); b.className='btn sm gold'; b.textContent='⚭ BUY THE LICENCE & WED '+String(w.name).split(' ')[0].toUpperCase()+' — '+coinWord(DOMOK_FEE);
+    b.disabled=(G.coin||0)<DOMOK_FEE; b.title=b.disabled? 'The Mastery of Love wants '+coinWord(DOMOK_FEE)+' for the licence.' : ''; b.onclick=()=>domokWed(w); brow.appendChild(b);
+    if(G.hasBodyMap){ const mp=document.createElement('button'); mp.className='btn sm'; mp.textContent='🗺 BODY MAP'; mp.onclick=()=>openBodyMap(w,'marry'); brow.appendChild(mp); }
+    card.appendChild(brow); sec.appendChild(card); });
+  body.insertBefore(sec, body.firstChild);
+}
+{ const _om=openMarry; openMarry=function(forced){ const r=_om.apply(this, arguments); try{ if(domokEligible()){ const body=$('marry-body'); if(body) domokSection(body); } }catch(e){ console.error('domok', e); } return r; }; }
+/* ---- what she does for the house ---- */
+{ const _vi=villaIncome; villaIncome=function(){ const r=_vi(); if(domokOn()){ r.coin=Math.round(r.coin*1.30)+10; r.food=(r.food||0)+2; } return r; }; }
+{ const _co=campaignOdds; campaignOdds=function(cp){ const v=_co(cp); return domokOn()? Math.min(0.95, v+0.08) : v; }; }
+{ const _wo=worldWarOdds; worldWarOdds=function(cp){ const v=_wo(cp); try{ if(domokOn()){ if(typeof v==='number') return Math.min(0.95, v+0.08); if(v && typeof v.p==='number') v.p=Math.min(0.95, v.p+0.08); } }catch(e){} return v; }; }
+/* ---- his obligation: no concubines. (Without a Domok, a Rkai husband may keep two, as the coast allows.) ---- */
+{ const _cap=hhConsortCap; hhConsortCap=function(){ if(domokOn()) return 0; const c=_cap(); try{ if(!c && !G.isFemale && typeof rkHere==='function' && rkHere() && !(typeof iceHere==='function' && iceHere())) return 2; }catch(e){} return c; }; }
+/* ---- her obligation: the quota, month by month ---- */
+{ const _ad=advanceDay; advanceDay=function(n){ const r=_ad.apply(this, arguments);
+    try{ if(domokQuotaOn()){ const D=domokState(), m=domokMonth(); let guard=0;
+      while(D.mth<m && guard++<400){ if(D.filledMth!==D.mth) D.owed=Math.min(3,(D.owed||0)+1); D.mth++; }
+      if(D.owed>=3 && !D.fined){ D.fined=true; G.coin=Math.max(0,(G.coin||0)-DOMOK_FINE); G.wifeRel=clamp((G.wifeRel||0)-6,0,100);
+        setTimeout(()=>toast('⚖ The Mastery of Love fines the house '+coinWord(DOMOK_FINE)+' — the Domok’s licence says the quota is kept, and three months it has not been. She is not pleased with YOU. (−6 ♥)',6400), 600); } } }catch(e){}
+    return r; }; }
+function domokFilled(){ const D=domokState(); D.filledMth=domokMonth(); D.owed=0; D.fined=false; D.nights=(D.nights||0)+1;
+  G.wifeRel=clamp((G.wifeRel||0)+5,0,typeof bondCeiling==='function'? bondCeiling() : 100); G.wifePhys=clamp((G.wifePhys===undefined?45:G.wifePhys)+8,0,100); }
+/* every woohoo in a month the quota is due becomes the quota: she does them all, as one woman */
+{ const _sbs=startBedScene; startBedScene=function(mode, len, place){ try{ if(domokQuotaOn() && domokDue()) DOMOK_PENDING=true; }catch(e){} return _sbs.apply(this, arguments); }; }
+{ const _ub=updateBed; updateBed=function(dt){
+    try{ if(DOMOK_PENDING && BC && !BC.domokQuota){ DOMOK_PENDING=false; if(!BC.kanvekOnly && domokQuotaOn()) BC.domokQuota={Q:DOMOK_Q, said:{}, t0:performance.now()}; } }catch(e){}
+    return _ub(dt); }; }
+{ const _fb=finishBed; finishBed=function(){ let q=false; try{ q=!!(BC && BC.domokQuota); if(q) domokFilled(); }catch(e){}
+    const r=_fb.apply(this, arguments);
+    if(q){ const nm=(G.wife && String(G.wife.name).split(' ')[0])||'She';
+      setTimeout(()=>toast('⚭ QUOTA FILLED — hers, and both concubines’, as one woman. '+nm+' is up before you; the armies have their orders and the ledger is done. (+5 ♥, +8 🔥)',6200), 2600); }
+    return r; }; }
+function domokRound(s){ const T0=s.T0pos||750, d=s.dur||2400; if(s.t<T0) return -1; return clamp(Math.floor((s.t-T0)/Math.max(1,(d-T0))*DOMOK_Q), 0, DOMOK_Q-1); }
+function domokBedHud(s){
+  const Q=s.domokQuota; if(!Q || typeof tctx==='undefined') return;
+  const r=domokRound(s), g=tctx;
+  g.save(); g.setTransform(TS,0,0,TS,0,0);
+  const x=240, y=27, w=206, h=19;
+  g.shadowColor='rgba(0,0,0,.6)'; g.shadowBlur=10; const bg=g.createLinearGradient(0,y-h/2,0,y+h/2); bg.addColorStop(0,'rgba(48,20,36,.92)'); bg.addColorStop(1,'rgba(16,6,12,.94)'); g.fillStyle=bg;
+  g.beginPath(); g.moveTo(x-w/2+7,y-h/2); g.lineTo(x+w/2-7,y-h/2); g.lineTo(x+w/2,y); g.lineTo(x+w/2-7,y+h/2); g.lineTo(x-w/2+7,y+h/2); g.lineTo(x-w/2,y); g.closePath(); g.fill(); g.shadowColor='transparent';
+  g.strokeStyle='#ffb070'; g.lineWidth=0.8; g.stroke();
+  g.textAlign='center'; g.textBaseline='middle'; g.font='700 5.4px Georgia,serif'; g.fillStyle='#ffd8a8'; g.fillText('⚭ RHUNKORSKI DOMOK · FILLING THE QUOTA', x, y-4.2);
+  for(let i=0;i<Q.Q;i++){ const px=x-62+i*58, done=i<r || (r===Q.Q-1 && s.stage && s.stage.rest), on=i===r;
+    g.fillStyle=done? '#ffb070' : on? 'rgba(255,176,112,'+(0.55+0.35*Math.sin(performance.now()/180))+')' : 'rgba(255,255,255,.18)';
+    g.beginPath(); g.arc(px-8, y+4.6, 2.2, 0, 7); g.fill(); g.font=(on? '700 ' : '')+'3.9px Georgia,serif'; g.fillStyle=on? '#fff2dc' : 'rgba(255,230,200,.7)'; g.textAlign='left'; g.fillText(DOMOK_ROUND_NAMES[i], px-5, y+4.8); }
+  g.restore();
+  // her line at the start of each round, over her head
+  if(r>=0){ const k='r'+r; if(!Q.said[k]) Q.said[k]=s.t; const age=s.t-Q.said[k], L=230;
+    if(age<L){ const H=(typeof BED_HER_HEAD!=='undefined')? BED_HER_HEAD : null; let hx=330, hy=70;
+      try{ if(H && H.m){ const p=H.m.transformPoint(new DOMPoint(H.p[0], H.p[1])); hx=p.x*480/ctx.canvas.width; hy=p.y*270/ctx.canvas.height-12; } }catch(e){}
+      try{ RHB.rects=[]; ctx.save(); ctx.setTransform(1,0,0,1,0,0); rhBubbleHD(ctx, clamp(hx,60,420), clamp(hy,58,190), DOMOK_ROUND_LINES[r], 'domok', 'say', age/L, 34); ctx.restore(); }catch(e){} } }
+}
+{ const _db=drawBed; drawBed=function(){ _db(); try{ if(BC && BC.domokQuota) domokBedHud(BC); }catch(e){} }; }
+/* ---- in the villa: "Come here, honey." ---- */
+function domokStartNight(){ try{ spendLove('long'); }catch(e){} try{ saveQuiet(); }catch(e){} DOMOK_PENDING=true; if(typeof DM!=='undefined') DM=null; startBedScene('fun','long','bed'); }
+{ const _sa=sceneActions; sceneActions=function(){ const A=_sa();
+    try{ if(state==='domus' && typeof DM!=='undefined' && DM && DM.domokCall && A.some(a=>a.k==='t')) return [{k:'k', c:'K', t:'♥ GO TO HER', hot:true}, {k:'x', c:'X', t:'NOT NOW', warn:true}]; }catch(e){}
+    return A; }; }
+{ const _ud=updateDomus; updateDomus=function(dt){
+    try{ const D=DM;
+      if(D && D.domokCall){ D.domokCall.t+=dt;
+        if(consume('k')){ D.domokCall=null; domokStartNight(); return; }
+        if(consume('x')){ D.domokCall=null; D.domokAsked=true; G.wifeRel=clamp((G.wifeRel||0)-2,0,100); toast('“Tonight, then, honey. I do not miss a quota.” (−2 ♥)',3600); } }
+      else if(D && domokQuotaOn() && domokDue() && !D.domokAsked && (D.t||0)>300 && D.wifeX!==undefined && !D.scene && sceneActions().some(a=>a.k==='t')){
+        const owed=domokState().owed||0; D.domokCall={t:0, line: owed>0? DOMOK_CALL_OWED[Math.min(2,owed-1)] : pick(DOMOK_CALL)}; D.domokAsked=true; try{ sfx('giggle'); }catch(e){} } }catch(e){}
+    return _ud(dt); }; }
+{ const _dd=drawDomus; drawDomus=function(){ const r=_dd.apply(this, arguments);
+    try{ const D=DM; if(D && D.domokCall && D.wifeX!==undefined){ RHB.rects=[]; ctx.save(); ctx.setTransform(1,0,0,1,0,0); rhBubbleHD(ctx, clamp(D.wifeX,70,410), 128, D.domokCall.line, 'domok', 'say', Math.min(0.9, D.domokCall.t/700), 36); ctx.restore(); } }catch(e){}
+    return r; }; }
+/* ---- and on the villa page: her card ---- */
+function domokCard(b){
+  const w=G.wife, D=domokState(), due=domokDue(), inc=villaIncome(), nm=String(w.name).split(' ')[0];
+  const card=document.createElement('div'); card.className='shopcard'; card.id='domok-card';
+  card.style.cssText='border:2px solid #ffb070;background:linear-gradient(#2a1426,#140810);box-shadow:inset 0 0 0 1px rgba(255,176,112,.28);';
+  const pips=Array.from({length:DOMOK_Q},(_,i)=>'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;background:'+(due? 'rgba(255,255,255,.18)' : '#ffb070')+';border:1px solid #ffb070"></span>').join('');
+  card.innerHTML='<div style="color:#ffb070;font-size:15px;letter-spacing:2px"><b>⚭ '+DOMOK_TITLE+'</b> <span class="small" style="color:#e8c34a;letter-spacing:0">· '+nm+', '+DOMOK_SUB+'</span></div>'
+    +'<div class="small" style="margin-top:4px">⚔ <b>She commands your armies</b> — '+(G.soldiers||0)+' men muster to her, and every war goes <b>+8%</b> better under her orders.</div>'
+    +'<div class="small" style="margin-top:2px">🏛 <b>She runs the estate</b> — <b>+30%</b> income: '+coinWord(inc.coin)+' and '+(inc.food||0)+' rations a bout.</div>'
+    +'<div class="small" style="margin-top:6px"><b style="color:#ffb070">🔥 THE QUOTA</b> '+pips+' '+(due? '<span style="color:#ffd27a">due this month</span>' : '<span style="color:#9fe8a8">✔ filled this month</span>')
+      +((D.owed||0)>0? ' · <span style="color:#ff8a7a">'+D.owed+' month'+(D.owed>1?'s':'')+' owed</span>' : '')+' · <span class="muted">'+(D.nights||0)+' kept since the licence</span></div>'
+    +'<div class="small muted" style="margin-top:2px">Yours: no concubines. Hers: three a month — her own, and one for each concubine you may not keep — as one woman. Three months unkept and the Mastery fines the house '+coinWord(DOMOK_FINE)+'.</div>';
+  if(ADULT){ const row=document.createElement('div'); row.className='row gap6'; row.style.marginTop='6px';
+    const bt=document.createElement('button'); bt.className='btn sm gold'; bt.textContent=due? '🔥 “COME HERE, HONEY” — FILL THE QUOTA' : '🔥 “COME HERE, HONEY”'; bt.onclick=()=>domokStartNight(); row.appendChild(bt); card.appendChild(row); }
+  b.insertBefore(card, b.firstChild);
+}
+{ const _ov=openVilla; openVilla=function(){ const r=_ov.apply(this, arguments); try{ if(domokOn()){ const b=$('villa-body'); if(b && !document.getElementById('domok-card')) domokCard(b); } }catch(e){ console.error('domok card', e); } return r; }; }
+
+/* while she is calling you, the village's names step aside so her words are what you read */
+{ const _ht=drawHallTitles; drawHallTitles=function(pfy){ try{ if(typeof DM!=='undefined' && DM && DM.domokCall) return; }catch(e){} return _ht.apply(this, arguments); }; }
+/* =====================================================================
+   👗 HER WARDROBE — a Domok dresses for what she is doing
+   Five outfits, each its own colour and its own regalia, drawn in full over her figure wherever her portrait is shown:
+     🛡 THE COMMAND COAT  — a suit: oxblood coat, bronze scale pauldrons, standing collar, studded baldric, belt boss
+     👑 THE RULING GOWN   — plum, a gold diadem with amber, a gold pectoral, embroidered front, a girdle of gold chain
+     🗝 THE HOUSE DRESS   — ochre wrap, the keys of the house on a chain, a woven belt, a tablet-woven apron
+     🐺 THE MUSTER SUIT   — teal wool riding suit, a white-fox mantle, a laced leather bodice, the war horn
+     🌹 THE QUOTA ROBE    — rose silk, loosely tied, a gold-edged neckline and a bow: what she wears to call you
+   You choose what she wears from her card; she changes into the robe herself when the quota is due.
+   ===================================================================== */
+const DOMOK_WARDROBE=[
+  {id:'command', icon:'🛡', name:'THE COMMAND COAT', dress:'#6a1a1a', note:'for the muster-yard and the war-council'},
+  {id:'court',   icon:'👑', name:'THE RULING GOWN',  dress:'#4a1a5a', note:'for the council and the Mastery'},
+  {id:'house',   icon:'🗝', name:'THE HOUSE DRESS',  dress:'#a8743a', note:'for the ledger, the stores and the keys'},
+  {id:'muster',  icon:'🐺', name:'THE MUSTER SUIT',  dress:'#1e4a4a', note:'for riding out with the spears'},
+  {id:'quota',   icon:'🌹', name:'THE QUOTA ROBE',   dress:'#c84a6a', note:'for calling you to bed'},
+];
+const DOMOK_WARD_BY={}; DOMOK_WARDROBE.forEach(o=>DOMOK_WARD_BY[o.id]=o);
+function domokOutfit(w){ return DOMOK_WARD_BY[(w && w.domokOutfit)||'court']||DOMOK_WARD_BY.court; }
+const DOMOK_CUT={command:'cuirass', court:'gown', muster:'parka'};
+function domokDress(w, id){ if(!w) return; w.domokOutfit=id; const o=DOMOK_WARD_BY[id]; if(o) w.dress=o.dress; if(DOMOK_CUT[id]) w._cutForce=DOMOK_CUT[id]; else delete w._cutForce; }
+function domokRegalia(c, w, M, t){
+  const o=domokOutfit(w), sy=M.shY, cy=M.chestY, wy=M.waistY, hy=M.hipY, ny=M.headY, HH=M.headH, HW=(M.headW||5)*0.8;
+  const SW=Math.max((M.shW||7)*0.95, (M.chestW||7)*0.98+0.5), WW=M.waistW||5, HP=M.hipW||8, top=ny-HH;
+  const L=(x0,y0,x1,y1,st)=>{ const q=c.createLinearGradient(x0,y0,x1,y1); st.forEach(([a,b])=>q.addColorStop(a,b)); return q; };
+  const GOLD=(x0,y0,x1,y1)=>L(x0,y0,x1,y1,[[0,'#fff2b0'],[0.45,'#e0b040'],[1,'#8a6418']]), BRZ=(x0,y0,x1,y1)=>L(x0,y0,x1,y1,[[0,'#ffd8a0'],[0.45,'#c87a34'],[1,'#6a3410']]);
+  const ln=(pts,col,w)=>{ c.strokeStyle=col; c.lineWidth=w; c.lineJoin='round'; c.lineCap='round'; c.beginPath(); pts.forEach((p,i)=>i? c.lineTo(p[0],p[1]) : c.moveTo(p[0],p[1])); c.stroke(); };
+  const dot=(x,y,r,f)=>{ c.fillStyle=f; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); };
+  const belt=(col,h)=>{ c.fillStyle=col; c.beginPath(); c.moveTo(-WW-0.6,wy-h/2); c.quadraticCurveTo(0,wy-h/2+0.6,WW+0.6,wy-h/2); c.lineTo(WW+0.8,wy+h/2); c.quadraticCurveTo(0,wy+h/2+0.6,-WW-0.8,wy+h/2); c.closePath(); c.fill(); };
+  c.save();
+  if(o.id==='command'){
+    c.fillStyle=L(0,sy-2,0,sy+1,[[0,'#8a2a22'],[1,'#3a0a08']]); c.beginPath(); c.moveTo(-HW*0.55,sy-1.8); c.lineTo(HW*0.55,sy-1.8); c.lineTo(HW*0.95,sy+0.7); c.lineTo(-HW*0.95,sy+0.7); c.closePath(); c.fill(); ln([[-HW*0.55,sy-1.8],[HW*0.55,sy-1.8]],'#e8c04a',0.35);
+    ln([[-0.9,sy+0.7],[-1.4,wy],[-2.6,hy+7]],'#e8c04a',0.35); ln([[0.9,sy+0.7],[1.4,wy],[2.6,hy+7]],'#e8c04a',0.35);
+    c.fillStyle=L(-SW,sy,WW,hy,[[0,'#7a4a24'],[1,'#3a2010']]); c.beginPath(); c.moveTo(-SW*0.82,sy+0.2); c.lineTo(-SW*0.82+1.4,sy-0.4); c.lineTo(WW+1.4,hy-0.6); c.lineTo(WW+0.2,hy+0.6); c.closePath(); c.fill();
+    for(let i=1;i<6;i++){ const k=i/6; dot(-SW*0.82+0.7+(WW+0.8+SW*0.82)*k, sy-0.1+(hy-sy)*k, 0.32, '#f0c870'); }
+    belt(L(0,wy-0.9,0,wy+0.9,[[0,'#5a3418'],[1,'#2a1608']]),1.8); dot(0,wy+0.2,1.15,BRZ(-1,wy-1,1,wy+1)); ln([[-0.5,wy-0.2],[0.4,wy+0.6]],'rgba(255,240,200,.7)',0.2);
+    for(const sd of [-1,1]){ c.save(); c.translate(sd*(SW-0.4), sy+0.2); c.rotate(sd*0.35);
+      c.fillStyle=L(-3,-2,3,3,[[0,'#3a1a0a'],[1,'#1a0a04']]); c.beginPath(); c.ellipse(0,0.9,3.3,2.7,0,Math.PI,0); c.lineTo(3.3,1.6); c.quadraticCurveTo(0,3.4,-3.3,1.6); c.closePath(); c.fill();
+      for(let r=0;r<3;r++) for(let k=0;k<5;k++){ const x=-2.6+k*1.3+(r%2)*0.65, y=-1.2+r*1.2+Math.abs(x)*0.18; if(Math.abs(x)>3) continue; c.fillStyle=BRZ(x-0.8,y-0.8,x+0.8,y+0.9); c.beginPath(); c.moveTo(x-0.7,y); c.quadraticCurveTo(x-0.7,y+1.1,x,y+1.3); c.quadraticCurveTo(x+0.7,y+1.1,x+0.7,y); c.closePath(); c.fill(); ln([[x-0.6,y+0.1],[x-0.2,y+0.9]],'rgba(255,240,200,.45)',0.12); }
+      ln([[-3.3,0.9],[3.3,0.9]],'#e8c04a',0.0001); c.restore(); }
+    c.fillStyle=GOLD(-HW,sy-2,HW,sy); c.beginPath(); c.arc(0,sy-0.6,HW*0.62,0.15*Math.PI,0.85*Math.PI); c.lineWidth=0.55; c.strokeStyle=GOLD(-HW,sy-2,HW,sy); c.stroke(); dot(-HW*0.6,sy-0.3,0.42,'#e0b040'); dot(HW*0.6,sy-0.3,0.42,'#e0b040');
+  } else if(o.id==='court'){
+    const dy=top+1.4; c.fillStyle=GOLD(-HW,dy-3,HW,dy); c.beginPath(); c.moveTo(-HW*1.02,dy+0.6); c.lineTo(-HW*0.95,dy-1.2); c.lineTo(-HW*0.5,dy-0.6); c.lineTo(-HW*0.25,dy-2.4); c.lineTo(0,dy-1.0); c.lineTo(HW*0.25,dy-2.4); c.lineTo(HW*0.5,dy-0.6); c.lineTo(HW*0.95,dy-1.2); c.lineTo(HW*1.02,dy+0.6); c.closePath(); c.fill(); ln([[-HW*1.02,dy+0.6],[HW*1.02,dy+0.6]],'#8a6418',0.2);
+    dot(0,dy-0.2,0.75,L(-0.6,dy-0.9,0.6,dy+0.5,[[0,'#ffe0a0'],[1,'#c86a10']])); dot(-HW*0.62,dy-0.1,0.4,'#e86a3a'); dot(HW*0.62,dy-0.1,0.4,'#e86a3a');
+    c.fillStyle=GOLD(-SW,sy,SW,sy+3); c.beginPath(); c.moveTo(-HW*0.75,sy-0.6); c.quadraticCurveTo(0,sy+3.2,HW*0.75,sy-0.6); c.lineTo(HW*1.25,sy+0.4); c.quadraticCurveTo(0,sy+5.2,-HW*1.25,sy+0.4); c.closePath(); c.fill();
+    for(let i=0;i<9;i++){ const a=Math.PI*(0.18+i*0.08); dot(Math.cos(a)*HW*1.15*(i%2? 1 : 0.98)*(i<4.5? -1 : -1)*-1*Math.cos(0)+(-HW*1.0+i*HW*0.25), sy+1.2+Math.sin(a)*2.6, 0.38, i%2? '#e86a3a' : '#fff0b0'); }
+    ln([[0,sy+3.4],[0,hy+7]],'#e8c04a',0.55); for(let y=sy+5;y<hy+7;y+=2.2){ ln([[-0.8,y],[0,y+0.8],[0.8,y]],'#e8c04a',0.22); }
+    c.strokeStyle=GOLD(-WW,wy,WW,wy+2); c.lineWidth=0.5; c.beginPath(); c.moveTo(-WW-0.4,wy+0.4); c.quadraticCurveTo(0,wy+2.4,WW+0.4,wy+0.4); c.stroke(); for(let i=0;i<7;i++){ dot(-WW+i*WW/3,wy+0.6+Math.sin(i/6*Math.PI)*1.4,0.3,'#fff0b0'); }
+    ln([[0.6,wy+2.2],[0.9,wy+5.6]],'#e8c04a',0.3); dot(0.95,wy+6,0.6,'#e0b040');
+  } else if(o.id==='house'){
+    belt(L(0,wy-0.8,0,wy+0.8,[[0,'#c83a2a'],[1,'#7a1a10']]),1.6); for(let i=0;i<8;i++){ c.fillStyle=i%2? '#f4ecd8' : '#2a1408'; c.fillRect(-WW+i*WW/4,wy-0.3,WW/8,0.6); }
+    c.fillStyle=L(0,wy,0,hy+7,[[0,'#e8d8b8'],[1,'#b8a078']]); c.beginPath(); c.moveTo(-WW*0.7,wy+0.8); c.lineTo(WW*0.7,wy+0.8); c.lineTo(WW*0.95,hy+7); c.lineTo(-WW*0.95,hy+7); c.closePath(); c.fill();
+    for(let i=0;i<10;i++){ c.fillStyle=i%2? '#c83a2a' : '#2a4a6a'; c.fillRect(-WW*0.95+i*WW*0.19,hy+5.6,WW*0.19,1.2); }
+    ln([[WW*0.4,wy+0.8],[WW*0.6,wy+3.4],[WW*0.75,wy+5.4]],'#8a8a92',0.25); const ky=wy+5.8, kx=WW*0.75; c.strokeStyle='#b8b8c4'; c.lineWidth=0.35; c.beginPath(); c.arc(kx,ky,0.9,0,7); c.stroke();
+    for(let i=0;i<3;i++){ const a=0.4+i*0.5, x=kx+Math.cos(a)*0.9, y=ky+Math.sin(a)*0.9; ln([[x,y],[x+Math.cos(a)*2.6,y+Math.sin(a)*2.6]],i===1? '#d8a848' : '#a8a8b4',0.35); ln([[x+Math.cos(a)*2.3,y+Math.sin(a)*2.3],[x+Math.cos(a)*2.3+0.6,y+Math.sin(a)*2.3+0.4]],i===1? '#d8a848' : '#a8a8b4',0.3); }
+    c.fillStyle='#e8dcc0'; c.fillRect(-HW*0.9,top+1.6,HW*1.8,0.7); for(let i=0;i<6;i++) c.fillRect(-HW*0.85+i*HW*0.33,top+2.2,0.25,0.9);
+  } else if(o.id==='muster'){
+    c.fillStyle=L(0,sy-2,0,sy+4,[[0,'#ffffff'],[0.6,'#e8e4dc'],[1,'#b8b0a4']]); c.beginPath(); c.moveTo(-SW-1,sy+2.4); c.quadraticCurveTo(-SW,sy-1.6,-HW*0.6,sy-1.4); c.quadraticCurveTo(0,sy+1.6,HW*0.6,sy-1.4); c.quadraticCurveTo(SW,sy-1.6,SW+1,sy+2.4); c.quadraticCurveTo(0,sy+5.2,-SW-1,sy+2.4); c.closePath(); c.fill();
+    c.strokeStyle='rgba(150,140,130,.6)'; c.lineWidth=0.18; for(let i=0;i<22;i++){ const x=-SW-0.6+i*(SW*2+1.2)/22, y=sy+1.6+Math.sin(i/21*Math.PI)*2.8; c.beginPath(); c.moveTo(x,y-1.2); c.lineTo(x+0.3,y+0.6); c.stroke(); }
+    c.fillStyle=L(0,cy,0,wy+1,[[0,'#6a4424'],[1,'#3a2010']]); c.globalAlpha=0.55; c.beginPath(); c.moveTo(-WW-0.2,cy+1.6); c.lineTo(WW+0.2,cy+1.6); c.lineTo(WW+0.5,wy+1); c.lineTo(-WW-0.5,wy+1); c.closePath(); c.fill(); c.globalAlpha=1;
+    for(let i=0;i<4;i++){ const y=cy+2.4+i*((wy-cy-1.6)/4); ln([[-0.9,y],[0.9,y+0.8]],'#e8d8b0',0.22); ln([[0.9,y],[-0.9,y+0.8]],'#e8d8b0',0.22); }
+    belt(L(0,wy,0,wy+1.4,[[0,'#3a2010'],[1,'#1a0c04']]),1.4); dot(0,wy+0.1,0.7,'#c8c8d4');
+    c.save(); c.translate(-WW-1.6,wy+2.4); c.rotate(0.5); c.fillStyle=L(0,-1,4,1,[[0,'#f4ecd8'],[1,'#a8946c']]); c.beginPath(); c.moveTo(0,-0.6); c.quadraticCurveTo(3,-1.4,4.8,-0.2); c.lineTo(4.8,0.6); c.quadraticCurveTo(3,0,0,0.6); c.closePath(); c.fill(); c.fillStyle='#c8902a'; c.fillRect(-0.2,-0.7,0.6,1.4); c.restore();
+  } else if(o.id==='quota'){
+    ln([[-HW*0.55,sy-1.0],[-0.4,cy+3.4],[0,wy-0.4]],GOLD(-2,sy,2,wy),0.45); ln([[HW*0.55,sy-1.0],[0.4,cy+3.4],[0,wy-0.4]],GOLD(-2,sy,2,wy),0.45);
+    c.fillStyle='rgba(255,230,240,.18)'; c.beginPath(); c.ellipse(-WW*0.6,cy+2,1.4,4.2,0.25,0,7); c.fill(); c.beginPath(); c.ellipse(WW*0.7,wy+5,1.2,4.6,-0.2,0,7); c.fill();
+    belt(L(0,wy-0.6,0,wy+0.6,[[0,'#ff9ab8'],[1,'#b83a5a']]),1.2); c.fillStyle=L(0,wy-2,0,wy+2,[[0,'#ffb8cc'],[1,'#c84a6a']]);
+    for(const sd of [-1,1]){ c.beginPath(); c.moveTo(WW*0.4,wy); c.quadraticCurveTo(WW*0.4+sd*2.4,wy-2.4,WW*0.4+sd*2.8,wy+0.2); c.quadraticCurveTo(WW*0.4+sd*1.6,wy+1.2,WW*0.4,wy); c.fill(); }
+    ln([[WW*0.4,wy+0.2],[WW*0.2,wy+4.6]],'#d85a7a',0.5); ln([[WW*0.5,wy+0.2],[WW*0.9,wy+4.2]],'#d85a7a',0.5); dot(WW*0.4,wy+0.1,0.55,'#ff9ab8');
+    for(let i=0;i<3;i++){ dot(-HW*0.8+i*0.9,top+2.2+(i%2)*0.5,0.55,i%2? '#fff4e0' : '#ff8ab0'); }
+  }
+  c.restore();
+}
+{ const _fl=drawFolkLook; drawFolkLook=function(c, w, opt){ if(w && w.domok && !w.male && !(opt && opt.bare)){ try{ domokRegalia(c, w, chartLandmarks(w), (opt&&opt.t)||0); }catch(e){ (window.__DOMERR||(window.__DOMERR=[])).push(''+e); } return null; } return _fl.apply(this, arguments); }; }
+/* her portrait on the card: in a frame, in front of her own hall */
+function domokPortraitCanvas(w, css){
+  const cv=document.createElement('canvas'), W=Math.round(css*2.4), H=Math.round(css*1.3*2.4); cv.width=W; cv.height=H; cv.style.cssText='position:static;inset:auto;width:'+css+'px;height:'+Math.round(css*1.3)+'px;display:block;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.6);flex:0 0 auto';
+  const c=cv.getContext('2d'); const bg=c.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#3a2016'); bg.addColorStop(1,'#140806'); c.fillStyle=bg; c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(90,40,20,.5)'; for(let i=0;i<6;i++) c.fillRect(i*W/6, 0, 2, H);
+  c.save(); c.translate(W*0.5, H*0.06); c.fillStyle='#7a1a14'; c.beginPath(); c.moveTo(-W*0.18,0); c.lineTo(W*0.18,0); c.lineTo(W*0.18,H*0.42); c.lineTo(0,H*0.5); c.lineTo(-W*0.18,H*0.42); c.closePath(); c.fill();
+  c.strokeStyle='#e8b04a'; c.lineWidth=W*0.008; c.stroke(); c.fillStyle='#14080a'; for(const sd of [-1,1]){ c.beginPath(); c.ellipse(sd*W*0.06, H*0.2, W*0.045, H*0.07, 0, 0, 7); c.fill(); } c.restore();
+  const lg=c.createRadialGradient(W*0.35,H*0.3,W*0.05,W*0.5,H*0.5,W*0.9); lg.addColorStop(0,'rgba(255,200,130,.28)'); lg.addColorStop(1,'rgba(0,0,0,.35)'); c.fillStyle=lg; c.fillRect(0,0,W,H);
+  try{ drawPortraitFigure(c, W, H, w, {to:-15}); }catch(e){}
+  c.strokeStyle='#ffb070'; c.lineWidth=W*0.018; c.strokeRect(W*0.009,W*0.009,W-W*0.018,H-W*0.018); c.strokeStyle='rgba(255,230,190,.35)'; c.lineWidth=W*0.006; c.strokeRect(W*0.03,W*0.03,W-W*0.06,H-W*0.06);
+  return cv;
+}
+{ const _dc=domokCard; domokCard=function(b){ _dc(b);
+    try{ const card=document.getElementById('domok-card'), w=G.wife; if(!card || !w) return; if(!w.domokOutfit) domokDress(w,'court');
+      const wrap=document.createElement('div'); wrap.style.cssText='display:flex;gap:12px;align-items:flex-start;margin-top:8px';
+      const pc=domokPortraitCanvas(w,150); wrap.appendChild(pc);
+      const side=document.createElement('div'); side.style.cssText='flex:1;min-width:0';
+      const o=domokOutfit(w); side.innerHTML='<div style="color:#ffb070;letter-spacing:1px;font-size:13px"><b>👗 HER WARDROBE</b></div><div class="small" style="margin:2px 0 6px">Wearing <b style="color:#ffd27a">'+o.icon+' '+o.name+'</b> <span class="muted">— '+o.note+'</span></div>';
+      const grid=document.createElement('div'); grid.style.cssText='display:flex;flex-wrap:wrap;gap:4px';
+      DOMOK_WARDROBE.forEach(q=>{ if(q.id==='quota' && !ADULT) return; const bt=document.createElement('button'); bt.className='btn sm'+(q.id===o.id? ' gold' : ''); bt.textContent=q.icon+' '+q.name.replace('THE ',''); bt.title=q.note;
+        bt.onclick=()=>{ domokDress(w,q.id); try{ saveQuiet(); }catch(e){} const old=document.getElementById('domok-card'); if(old) old.remove(); domokCard($('villa-body')); toast(q.icon+' '+String(w.name).split(' ')[0]+' changes into '+q.name.toLowerCase()+'.',2400); }; grid.appendChild(bt); });
+      side.appendChild(grid); wrap.appendChild(side);
+      card.insertBefore(wrap, card.children[1]||null); }catch(e){ console.error('domok wardrobe', e); } }; }
+/* the candidates sit for the go-between in the ruling gown; she changes into the robe herself when she calls you */
+{ const _md=makeDomok; makeDomok=function(){ const w=_md(); domokDress(w,'court'); return w; }; }
+{ const _ud2=updateDomus; updateDomus=function(dt){ const D=(typeof DM!=='undefined')? DM : null, had=!!(D && D.domokCall); const r=_ud2(dt);
+    try{ const D2=(typeof DM!=='undefined')? DM : null, w=G.wife; if(w && w.domok && D2 && D2.domokCall && !had && ADULT){ if(w.domokOutfit!=='quota') w._domokWas=w.domokOutfit||'court'; domokDress(w,'quota'); } }catch(e){}
+    return r; }; }
+{ const _fb2=finishBed; finishBed=function(){ const w=G.wife; const r=_fb2.apply(this, arguments); try{ if(w && w.domok && w._domokWas){ domokDress(w, w._domokWas); delete w._domokWas; } }catch(e){} return r; }; }
+
+/* ⟦/V97DOMOK⟧ */
+window.__SS = { domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,

@@ -85,7 +85,10 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
       let moved=false; for(const t of [5,11,17,23,37,53,90,150]){ c.clearRect(0,0,480,270); S.drawTitleEmoji(k,220,120,t); if(snap().h!==a0.h){ moved=true; break; } }
       if(a0.n<6) out.blank.push(k); if(!moved) out.still.push(k); }catch(e){ out.errs.push(k+': '+e.message); } }
     /* and a fading name fades its picture with it — the old pictures reset the alpha half-way through */
-    out.fadeMax=0; for(const k of ['hearts','steam','notes','seals','quiet','destroyer','racks']){ c.clearRect(0,0,480,270); c.globalAlpha=1; S.drawTitleEmojiFaded(k,220,120,7,0.3); out.fadeMax=Math.max(out.fadeMax, snap().amax); }
+    /* (since V96 the hall medallions are painted on the crisp layer over the game canvas) */
+    const tc=document.getElementById('gtext'), tg=tc.getContext('2d'), ts=tc.width/480;
+    out.fadeMax=0; for(const k of ['hearts','steam','notes','seals','quiet','destroyer','racks']){ tg.setTransform(1,0,0,1,0,0); tg.clearRect(0,0,tc.width,tc.height); c.globalAlpha=1; S.drawTitleEmojiFaded(k,220,120,7,0.3);
+      const d=tg.getImageData(200*ts,100*ts,40*ts,40*ts).data; for(let i=3;i<d.length;i+=4) out.fadeMax=Math.max(out.fadeMax, d[i]); }
     c.globalAlpha=0.3; S.drawTitleEmoji('hearts',220,120,7); out.alphaAfter=c.globalAlpha; c.globalAlpha=1;
     const K=(cult,id,h)=>S.titleEmojiKind({cult,id},h);
     out.pick={ destroyer:K('rk','destroyer'), destroyer2:K('rk','destroyer2'), queen:K('rk','queen'), satRome:K('rome','satisfier'), satRk:K('rk','satisfier'),

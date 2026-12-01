@@ -61,7 +61,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const missing=need.filter(id=>!bar.includes(id));
   ok('every button the old bar had is on it again', !missing.length, missing.length? 'missing '+missing.join(',') : bar.length+' buttons');
   ok('no folded doors (MARKET, WAR & GLORY…)', !bar.some(id=>/^btn-hub-/.test(id)), bar.filter(id=>/hub/.test(id)).join(','));
-  ok('🚶 WALK THE VILLA sits right beside HOME', bar.indexOf('btn-walk')===bar.indexOf('btn-home')+1, bar.slice(bar.indexOf('btn-home'), bar.indexOf('btn-home')+3).join(' → '));
+  ok('🚶 WALK THE VILLA sits with HOME — beside it, or just past 🏡 VILLA & FARM', bar.indexOf('btn-walk')===bar.indexOf('btn-home')+1 || (bar.indexOf('btn-villapage')===bar.indexOf('btn-home')+1 && bar.indexOf('btn-walk')===bar.indexOf('btn-home')+2), bar.slice(bar.indexOf('btn-home'), bar.indexOf('btn-home')+3).join(' → '));
   await start('Kyoto','Wa','wa',{});
   const wa=await pg.evaluate(()=>({cur:window.__SS.G.current, fight:document.getElementById('btn-fightcur').textContent, wars:!!(document.getElementById('btn-wars')&&document.getElementById('btn-wars').offsetParent)}));
   ok('a stale province name is mended to a real one, and FIGHT HERE is labelled for it', wa.cur!=='Kyoto' && !/AMPHITHEATRE/.test(wa.fight) && wa.wars, JSON.stringify(wa));
