@@ -98,11 +98,13 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     o.third=!S.DM.letout;
     return o;
   });
-  ok('below a Long there is nothing to let out', /Long/.test(R.shortWhy) && R.shortTier==='short',
-     R.shortWhy.slice(0,52)+'…');
+  /* (V98) the live build lifted the size gate and the coast gate (93c468e, imported from the published game): any
+     husband may ask, whatever he measures, wherever the house stands. The tiers are still measured. */
+  ok('any husband may ask, whatever he measures — and a short one still reads as short', R.shortWhy==='' && R.shortTier==='short',
+     '“'+R.shortWhy+'” · '+R.shortTier);
   ok('a Long qualifies, and that is the bar',   R.longOk===true && R.longTier==='long' && R.need===6);
   ok('and the scale keeps going',               R.immense==='immense' && R.imposs==='impossible');
-  ok('it is a custom, not a fact of anatomy',   /Not a custom here/.test(R.offCoast));
+  ok('and not only on the coast',               R.offCoast==='', '“'+R.offCoast+'”');
   ok('twice a day and no more',                 R.left0===2 && R.left2===0 && R.third===true);
 
   R=await pg.evaluate(()=>{

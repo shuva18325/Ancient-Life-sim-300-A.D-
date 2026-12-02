@@ -108,7 +108,8 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     const cs=[...b.querySelectorAll('canvas.temoji')];
     const hash=(c)=>{ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let h=0; for(let i=0;i<d.length;i+=4) if(d[i+3]) h=(h*31+d[i]+d[i+1]*3+d[i+2]*7+i)%1000000007; return h; };
     const h0=cs.map(hash), t0=S.TITLE_EMOJI_T;
-    await new Promise(r=>setTimeout(r,700));
+    /* (V98) wait for the ticks, not for a fixed 0.7 s: on a loaded machine the frames come slower and only ~6 fitted */
+    { const T0=performance.now(); await new Promise(r=>setTimeout(r,700)); while(S.TITLE_EMOJI_T-t0<=10 && performance.now()-T0<3000) await new Promise(r=>setTimeout(r,100)); }
     const h1=cs.map(hash);
     const pos=cs.map(c=>getComputedStyle(c).position), box=cs.map(c=>{ const r=c.getBoundingClientRect(); return [Math.round(r.width),Math.round(r.height)]; });
     /* and when the board is closed, its pictures stop being painted */

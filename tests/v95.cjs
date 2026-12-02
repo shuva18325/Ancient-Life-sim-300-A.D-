@@ -88,7 +88,9 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     return {dress:new Set(L.map(w=>w.dress)).size, veil:new Set(L.map(w=>w.veilCol)).size, metals:new Set(L.map(w=>w.metal)).size, looks:new Set(L.map(w=>S.folkLookId(w))).size, groomChanged:g.dress!==gDress, groomFolk:S.folkLookId(g)}; });
   ok('fourteen Elymaean noblewomen come in at least five different gowns', br2.dress>=5, JSON.stringify(br2));
   ok('with their own veils, both metals and more than one headdress', br2.veil>=4 && br2.metals===2 && br2.looks>=2, JSON.stringify(br2));
-  ok('and a groom made by the same hand is given back a man’s clothes', br2.groomChanged && (br2.groomFolk==='parthian' || br2.groomFolk===null), JSON.stringify(br2));
+  /* (V98) a Persian-court groom can be Parthian, Edessan or Arab by birth, and each is given his own people's men's dress —
+     never the Palmyrene women's headdress the brides can wear. (It was failing whenever the roll made him an Arab.) */
+  ok('and a groom made by the same hand is given back a man’s clothes', br2.groomChanged && ['parthian','edessa','arab',null].includes(br2.groomFolk), JSON.stringify(br2));
 
   ok('no page errors', errs.length===0, errs.slice(0,3).join(' | '));
   console.log('\n'+pass+' passed, '+fail+' failed');

@@ -100,6 +100,8 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
       ['curioFired','clamFired','praiseFired','seatAskFired','rewardFired'].forEach(k=>D[k]=0);
       ['curioNext','clamNext','praiseNext','seatAskNext','rewardNext'].forEach(k=>D[k]=0);
       D.kidWalkSeen={}; D.clearUntil=999999;   // villaClear() is a >, not a >=
+      D.curioAt=D.t-1;                         // her curiosity is scheduled a few seconds into the visit: make it just due (not
+                                               // overdue — overdue by 900 ticks she is MEANT to push past a child, a gripe or a glance)
       G.rkRewardDay=-99; G.rkRewardFor={}; G.rkRewardForce=false;
       G.slapDay=G.day; G.slapCount=0; G.letoutDay=-99; G.letoutCount=0;
     };
