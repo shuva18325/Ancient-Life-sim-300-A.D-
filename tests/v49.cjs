@@ -20,7 +20,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const T=async(fn,arg)=>{ try{ return await pg.evaluate(fn,arg); }catch(e){ return {err:String(e).slice(0,300)}; } };
   await pg.evaluate(()=>{
     window.__cv=(w,h)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c; };
-    window.__crop=(x,y,w,h)=>{ const c=__cv(w,h); c.getContext('2d').drawImage(document.getElementById('game'),x,y,w,h,0,0,w,h); return c; };
+    window.__crop=(x,y,w,h)=>{ const c=__cv(w,h), G0=document.getElementById('game'), k=G0.width/480; c.getContext('2d').drawImage(G0,x*k,y*k,w*k,h*k,0,0,w,h); return c; };   // (the game canvas may carry a finer grain than its 480×270 world)
     window.__busy=(c,bg)=>{ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for(let i=0;i<d.length;i+=4){ if(Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2])>40) n++; } return n; };
     window.__diff=(a,b)=>{ const A=a.getContext('2d').getImageData(0,0,a.width,a.height).data, B=b.getContext('2d').getImageData(0,0,b.width,b.height).data;
       let n=0; for(let i=0;i<A.length;i+=4){ if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])>30) n++; } return n; };

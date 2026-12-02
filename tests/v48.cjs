@@ -156,7 +156,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   R=await T(()=>{ const S=window.__SS; S.newDemo('Marcus','Italia','Roman'); const G=S.G; G.scars=[]; G.loadout.helmet='none'; G.loadout.armor='lorica';
     const cv=document.getElementById('game'), gc=cv.getContext('2d');
     const shot=(hpK, scars)=>{ G.scars=scars||[]; S.startFight(S.REGION_BY_ID['Italia'], {}); const FT=S.FT; const p=FT.p; p.x=200; FT.foe.x=420; p.hp=p.maxHp*hpK; p._nb=null; p._nbLook=null;
-      gc.setTransform(1,0,0,1,0,0); gc.fillStyle='#000'; gc.fillRect(0,0,480,270); S.drawArena(); const c=__cv(80,110); c.getContext('2d').drawImage(cv,160,110,80,110,0,0,80,110); return c; };
+      gc.setTransform(1,0,0,1,0,0); gc.fillStyle='#000'; gc.fillRect(0,0,480,270); S.drawArena(); const c=__cv(80,110), k=cv.width/480; c.getContext('2d').drawImage(cv,160*k,110*k,80*k,110*k,0,0,80,110); return c; };
     const a=shot(0.54), b=shot(0.31);
     const sc=[{name:'forearm gash',zone:'arm',sev:2},{name:'thigh cut',zone:'leg',sev:2},{name:'cheek scar',zone:'face',sev:1}];
     const c=shot(1.0), d=shot(1.0, sc);

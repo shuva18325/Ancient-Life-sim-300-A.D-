@@ -227,7 +227,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
 
   R=await T(([SETUP])=>{ const S=window.__SS; const G=eval(SETUP)(true,{rel:85}); const D=S.DM; D.x=D.wifeX-40; D.wifeDir=-1; D.face=1;
     const c=document.getElementById('game'); const bx=Math.round(D.wifeX-14);
-    const grab=()=>{ const cc=__cv(28,30); cc.getContext('2d').drawImage(c,bx,172,28,30,0,0,28,30); return cc; };
+    const grab=()=>{ const cc=__cv(28,30), k=c.width/480; cc.getContext('2d').drawImage(c,bx*k,172*k,28*k,30*k,0,0,28,30); return cc; };
     S.drawDomus(); const a=grab();
     S.startPlayerLook(); D.plook.noticeAt=999; for(let i=0;i<150;i++){ D.t++; S.updatePlayerLook(1); }
     S.drawDomus(); const b=grab(); return {d:__diff(a,b)}; }, [SETUP]);
