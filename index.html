@@ -11649,7 +11649,7 @@ function drawPartPicker(c,cnv,w,view,W2,H2,GUT){
     /* every part you may click: a quiet ring, so the chart reads as a
        thing with controls on it rather than a picture */
     const _pressLive = !!(bmFlash && bmFlash.kind==='against'
-      && (Date.now()-bmFlash.t)/1000 < 1.70);
+      && (Date.now()-bmFlash.t)/1000 < BM_PRESS_DUR);
     H.forEach(h=>{
       const on=(h.id===bmPart);
       /* the ring on the part being pressed comes off for the duration —
@@ -11669,7 +11669,7 @@ function drawPartPicker(c,cnv,w,view,W2,H2,GUT){
       /* ---- WHAT THE BUTTON DID, DRAWN ON THE THING IT DID IT TO ---- */
       if(bmFlash && bmFlash.part===sel.id){
         const age=(Date.now()-bmFlash.t)/1000;
-        const a=clamp(1-age/(bmFlash.kind==='hand'? 0.95 : bmFlash.kind==='against'? 1.70 : 0.75),0,1);
+        const a=clamp(1-age/(bmFlash.kind==='hand'? 0.95 : bmFlash.kind==='against'? BM_PRESS_DUR : 0.75),0,1);
         if(a>0){
           const k=1-a;
           if(bmFlash.kind==='hand'){
@@ -11702,6 +11702,8 @@ function drawPartPicker(c,cnv,w,view,W2,H2,GUT){
                 c.fillRect(sel.x+Math.cos(th)*rr2-1, sel.y+Math.sin(th)*rr2*0.6-1, 2, 2); }
               c.globalAlpha=1;
             }
+          } else if(bmFlash.kind==='against' && (()=>{ try{ return bmPressLens(c, sel, w, bmFlash, W2, H2, GUT); }catch(e){ console.warn('press', e); return false; } })()){
+            /* ◆ (V98.1) the magnifier: her, close up, and it pressed against her (bmPressLens) */
           } else if(bmFlash.kind==='against'){
             /* =====================================================
                TWO CUSHIONS, LARGER THAN THE PART ITSELF, AND A ROD
@@ -12009,9 +12011,9 @@ function drawPartPicker(c,cnv,w,view,W2,H2,GUT){
       { c.font='bold 9px Georgia,serif'; c.textAlign='center';
         const lab=String(sel.name).toUpperCase()+' '+(v>=IMPOSSIBLE_V?'⛧':v);
         const againstLive = bmFlash && bmFlash.part===sel.id && bmFlash.kind==='against'
-                           && (Date.now()-bmFlash.t)/1000 < 1.7;
+                           && (Date.now()-bmFlash.t)/1000 < BM_PRESS_DUR;
         const lx2=clamp(sel.x, 30, (W2-GUT)-30);
-        const ly2=Math.max(12, sel.y - sel.r*(againstLive?2.9:1) - 4);
+        const ly2=Math.max(12, sel.y - sel.r - 4);                                    // (V98.1: the press is in its own glass beside the figure now)
         const lw2=c.measureText(lab).width+8;
         c.fillStyle='rgba(14,8,20,.78)'; c.fillRect(lx2-lw2/2, ly2-9, lw2, 12);
         c.strokeStyle=rgbA(col,0.5); c.lineWidth=1;
@@ -12359,7 +12361,7 @@ function bmFlashPlay(){
   const step=()=>{
     if(state!=='bodymap' || !bmFlash){ bmFlashRAF=0; return; }
     const age=(Date.now()-bmFlash.t)/1000;
-    if(age>(bmFlash.kind==='against'? 1.80 : 1.05)){ bmFlash=null; bmFlashRAF=0;
+    if(age>(bmFlash.kind==='against'? BM_PRESS_DUR+0.1 : 1.05)){ bmFlash=null; bmFlashRAF=0;
       try{ drawBodyMap($('bodymap-cv'), bodyMapSubject, bodyMapView, bodyMapT); }catch(e){}
       return; }
     try{ drawBodyMap($('bodymap-cv'), bodyMapSubject, bodyMapView, bodyMapT); }catch(e){}
@@ -12472,7 +12474,8 @@ function bmDoAction(w, pid, id, rebuild, redraw){
       bmFlash={part:pid, t:Date.now(), kind:'against', col:'#ff9ad8',
                side:(Math.random()<0.5?-1:1), len};
       try{ sfx('rub'); }catch(e){}
-      setTimeout(()=>{ try{ sfx('hmm'); }catch(e){} }, 420);
+      setTimeout(()=>{ try{ sfx('hmm'); }catch(e){} }, 760);
+      setTimeout(()=>{ try{ const be2=((w.body&&w.body.booty)||5); slapKick(pid==='booty'? 0.45+be2*0.05 : 0.30); startBodyMapAnim(); }catch(e){} }, 720);   // and the chart's own figure gives with it
       bmFlashPlay();
       /* ---- AND YOU LEARN SOMETHING, WHICH IS WHAT A MEASUREMENT IS FOR ---- */
       const R=bmFeel(w,pid,len);
@@ -86226,9 +86229,10 @@ function hbSpring(key, slot, target, T, k, c){
     while(st.acc>=1){ const a=-k*(st.x-target)-c*st.v; st.v+=a; st.x+=st.v; st.acc-=1; } st.T=T; }
   return clamp(st.x-target, -1.2, 1.2); }
 /* where his body is this frame, on the screen: her seat flattens against it */
-let HB_CONTACT=null;
+let HB_CONTACT=null, HB_PRESS_FORCE=null;                       // (V98.1) a scene may press on her directly: {oc, cd, press}
 function hbDevM(oc){ return (oc===ctx)? gfxDevM(oc) : oc.getTransform(); }
 function hbContactFor(oc, SC, rs){
+  if(HB_PRESS_FORCE) return HB_PRESS_FORCE.oc===oc? {cd:HB_PRESS_FORCE.cd, press:HB_PRESS_FORCE.press} : null;
   const C=HB_CONTACT; if(!C || oc!==ctx || !(typeof state!=='undefined' && state==='bed') || Math.abs((C.T||0)-(HB_FRAME||0))>2) return null;
   const M=hbDevM(oc), I=M.inverse(); let best=null;
   for(const P of C.pts){ const q=I.transformPoint(new DOMPoint(P[0],P[1])), d=Math.hypot(q.x-SC[0], q.y-SC[1]); if(!best || d<best.d) best={d, q:[q.x,q.y]}; }
@@ -86699,6 +86703,112 @@ function drawBody3D(c, w, cx, cyFloor, sc, yaw, opts){
 }
 
 /* ⟦/V98_3D⟧ */
+/* ⟦V98PRESS⟧ */
+/* =====================================================================
+   ◆ (V98.1) PUT IT AGAINST — ON HER, NOT ON A DIAGRAM. The press was a dark
+   lens with two flat cushion ovals and a rod. It is a magnifier now, held
+   beside the chart: inside it is HER, the real figure in profile, close up on
+   the part you chose — and his length comes in and presses against it. Her
+   seat flattens where it is pressed (the woohoo's own contact squash) and
+   rings after; the bust and the thigh dimple and give; she flushes, and her
+   face shows it in the corner of the glass.
+   ===================================================================== */
+const BM_PRESS_DUR=2.8;
+let BM_PRESS_CV=null, BM_PRESS_FACE=null;
+function bmPressLens(c, sel, w, F, W2, H2, GUT){
+  const age=(Date.now()-F.t)/1000, T=age/BM_PRESS_DUR; if(T>=1) return false;
+  const part=sel.id, len=F.len||5, be=(w.body&&w.body.booty)||5;
+  const ease=(x)=>x<=0? 0 : x>=1? 1 : 1-Math.pow(1-x,2.6), sm=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+  /* the beats: the glass opens and it comes in · it lands and presses · it holds and moves · it lets go and the glass closes */
+  const open=sm(0,0.10,T)*(1-sm(0.90,1.0,T)), come=ease(clamp((T-0.06)/0.16,0,1)), land=sm(0.20,0.30,T), leave=sm(0.80,0.92,T);
+  const rub=Math.sin((age-0.84)*5.2)*sm(0.30,0.40,T)*(1-leave);
+  const pressRaw=land*(1-leave)*(0.86+0.14*rub), over=Math.exp(-Math.max(0,age-0.84)*6)*Math.sin(Math.max(0,age-0.84)*22)*land;
+  const press=clamp(pressRaw,0,1);
+  /* where the glass sits: beside the figure, on the side the flash chose, never over the readout */
+  const FWd=W2-GUT, R=Math.min(58, (H2-40)*0.30), side=F.side||1;
+  const lx=clamp(FWd*0.5 + side*(FWd*0.5-R-8), R+6, FWd-R-6), ly=clamp(sel.y, R+8, H2-34-R-6);
+  const rr=R*(0.55+0.45*open);
+  if(open<=0.01) return true;
+  /* her, in profile — where her parts are, first */
+  const look=w, PZ=femWalkPose(look,{mode:'idle', t:0},0,0);
+  let D=null; try{ D=drawFemFig(c, c, Object.assign({look, floor:0, dry:true}, PZ)); }catch(e){ D=null; }
+  if(!D || !D.hip) return false;
+  const bu=(w.body&&w.body.bust)||5, rb=1.4+bu*0.46, SC=D.seat||[D.hip[0]-4, D.hip[1]], rs=D.rs||6;
+  let tgt, Pc, dirIn, win;                                         // what the glass looks at, where they touch, which way it pushes
+  if(part==='booty'){ Pc=[SC[0]-rs*1.0, SC[1]+rs*0.08]; tgt=[Pc[0]+rs*0.30, Pc[1]-rs*0.05]; dirIn=[1,-0.06]; win=clamp(rs*2.6,15,26); }
+  else if(part==='bust'){ const ch=D.chest||[D.hip[0]+3, D.hip[1]-17]; Pc=[ch[0]+rb*1.45, ch[1]+rb*0.85]; tgt=[Pc[0]-rb*0.35, Pc[1]-rb*0.1]; dirIn=[-1,-0.10]; win=clamp(rb*3.8,14,26); }
+  else if(part==='waist'){ const y=D.hip[1]-8.5; Pc=[D.hip[0]+3.3, y]; tgt=[Pc[0]-1.2, y]; dirIn=[-1,0.04]; win=16; }
+  else { const k=D.knee||[D.hip[0], D.hip[1]+14], y=D.hip[1]+(k[1]-D.hip[1])*0.40; Pc=[D.hip[0]+(k[0]-D.hip[0])*0.40+3.0, y]; tgt=[Pc[0]-1.2, y]; dirIn=[-1,0.02]; win=17; }
+  /* the buffer: the glass, at the canvas's real grain */
+  const K=3, BS=Math.ceil(R*2*K);                                        // drawn three times finer than the chart, so the glass is sharp
+  if(!BM_PRESS_CV || BM_PRESS_CV.width!==BS){ BM_PRESS_CV=document.createElement('canvas'); BM_PRESS_CV.width=BM_PRESS_CV.height=BS; }
+  const g=BM_PRESS_CV.getContext('2d'), Z=(R*2)/win, S=Z*K;
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,BS,BS);
+  /* the room behind her: lamp-warm, so the skin reads */
+  { const bg=g.createRadialGradient(BS*0.40,BS*0.36,BS*0.05,BS*0.5,BS*0.5,BS*0.75); bg.addColorStop(0,'#5a3a3e'); bg.addColorStop(0.6,'#2e1c26'); bg.addColorStop(1,'#140b12'); g.fillStyle=bg; g.fillRect(0,0,BS,BS); }
+  g.setTransform(S,0,0,S, BS/2 - tgt[0]*S, BS/2 - tgt[1]*S);
+  const dIn=hbN(dirIn), heat=clamp(press*1.1+over*0.3,0,1);
+  /* the seat takes the press: flattened where it is pushed, a beat of give after */
+  if(part==='booty') HB_PRESS_FORCE={oc:g, cd:hbN([-dIn[0],-dIn[1]]), press:clamp(press*0.22,0,0.24)};
+  const expr = T<0.24? 'flat' : (press>0.6? (len>=8? 'smitten' : 'flush') : 'flush');
+  let RR=null; try{ RR=drawFemFig(g, g, Object.assign({look, floor:0, t:age*60, expr:FACE_EX[expr]? expr : 'flat', blush:0.15+heat*0.75, rock:(part==='booty'||part==='bust')? over*1.6+rub*0.25 : 0, sweat:heat*0.45}, PZ)); }catch(e){}
+  if(part==='bust' && RR && RR.bust) Pc=[RR.bust[0]+rb*0.92, RR.bust[1]+rb*0.12];          // the bust is where the figure actually put it
+  HB_PRESS_FORCE=null;
+  /* where he touches: a dent and its shadow on her */
+  const dent=(part==='booty'? rs*0.22 : 0.85)*press, tip=[Pc[0]+dIn[0]*dent, Pc[1]+dIn[1]*dent];
+  if(part!=='booty' && press>0.02){ const P2=hbPal(w.skin||'#e6bd94'), rg=g.createRadialGradient(tip[0],tip[1],0,tip[0],tip[1],2.6);
+    rg.addColorStop(0,rgbA(P2.deep,0.45*press)); rg.addColorStop(0.55,rgbA(P2.sh,0.22*press)); rg.addColorStop(1,rgbA(P2.sh,0)); g.fillStyle=rg; g.beginPath(); g.arc(tip[0],tip[1],2.6,0,7); g.fill();
+    g.strokeStyle=rgbA(P2.hi,0.35*press); g.lineWidth=0.18; g.beginPath(); g.arc(tip[0]-dIn[0]*0.4, tip[1], 1.9, Math.atan2(-dIn[1],-dIn[0])-1.1, Math.atan2(-dIn[1],-dIn[0])+1.1); g.stroke(); }
+  /* his length — the new one — sliding in from the edge of the glass */
+  { const me=(typeof playerLook==='function')? playerLook() : {}, sk=hexOf(me.skin||'#c89a6c');
+    const dia=0.95+len*0.12, Lw=win*0.62, from=[tip[0]-dIn[0]*Lw*(1+1.4*(1-come)) , tip[1]-dIn[1]*Lw*(1+1.4*(1-come))];
+    const at=[tip[0]-dIn[0]*(1-come)*Lw*1.4, tip[1]-dIn[1]*(1-come)*Lw*1.4];
+    if(come>0.01){ g.save(); g.globalAlpha=0.30; g.fillStyle='#120608';                     // its shadow on her, first
+      g.beginPath(); g.ellipse(at[0]-dIn[0]*Lw*0.35+0.4, at[1]-dIn[1]*Lw*0.35+dia*0.9, Lw*0.42, dia*0.42, Math.atan2(dIn[1],dIn[0]), 0, 7); g.fill(); g.restore();
+      try{ shaftPaint(g, from, at, dia, sk, mixHex(sk,'#fff2e6',0.3), mixHex(sk,'#1a0a06',0.55), {tip:true, flush:0.35+heat*0.6}); }catch(e){} } }
+  /* and what it does to her: a few warm sparks off the contact, rising */
+  if(press>0.15){ for(let i=0;i<7;i++){ const ph=((age*0.9+i*0.143)%1), sx=tip[0]-dIn[0]*1.2+Math.sin(i*2.1+age*3)*2.2, sy=tip[1]-ph*7.5;
+      g.globalAlpha=(1-ph)*0.8*press; g.fillStyle= i%2? '#ffd2e4' : '#ff8ab8'; g.beginPath(); g.arc(sx, sy, 0.22+0.18*(1-ph), 0, 7); g.fill(); } g.globalAlpha=1; }
+  g.setTransform(1,0,0,1,0,0);
+  /* her face, in the corner of the glass */
+  const showFace = T>0.22 && T<0.92;
+  /* ---- onto the chart: the callout, the glass, the rim ---- */
+  c.save(); c.globalAlpha=clamp(open*1.2,0,1);
+  { const hx=sel.x, hy=sel.y, ang=Math.atan2(ly-hy, lx-hx), ex=lx-Math.cos(ang)*rr, ey=ly-Math.sin(ang)*rr;     // a line from the part to the glass
+    c.strokeStyle='rgba(232,195,74,.70)'; c.lineWidth=1.1; c.setLineDash([3,2]); c.beginPath(); c.moveTo(hx,hy); c.lineTo(ex,ey); c.stroke(); c.setLineDash([]);
+    c.strokeStyle='rgba(255,200,230,.85)'; c.lineWidth=1.4; c.beginPath(); c.arc(hx,hy,sel.r*0.55*(1+press*0.25),0,7); c.stroke(); }
+  c.fillStyle='rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(lx+2, ly+rr*0.98, rr*0.80, rr*0.16, 0,0,7); c.fill();        // the glass's shadow
+  c.save(); c.beginPath(); c.arc(lx,ly,rr,0,7); c.clip();
+  c.imageSmoothingEnabled=true; c.drawImage(BM_PRESS_CV, lx-rr, ly-rr, rr*2, rr*2);
+  /* the glass itself: a sheen across the top and a darkening at the rim */
+  { const vg=c.createRadialGradient(lx,ly,rr*0.55,lx,ly,rr); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.45)'); c.fillStyle=vg; c.fillRect(lx-rr,ly-rr,rr*2,rr*2);
+    const sg=c.createLinearGradient(lx-rr,ly-rr,lx+rr*0.2,ly+rr*0.2); sg.addColorStop(0,'rgba(255,255,255,.16)'); sg.addColorStop(0.45,'rgba(255,255,255,.04)'); sg.addColorStop(0.46,'rgba(255,255,255,0)'); c.fillStyle=sg; c.fillRect(lx-rr,ly-rr,rr*2,rr*2); }
+  c.restore();
+  c.strokeStyle='#2a1a10'; c.lineWidth=4.2; c.beginPath(); c.arc(lx,ly,rr+1.6,0,7); c.stroke();                           // the rim: dark, then gold
+  c.strokeStyle='#e8c34a'; c.lineWidth=2.0; c.beginPath(); c.arc(lx,ly,rr+1.6,0,7); c.stroke();
+  c.strokeStyle='rgba(255,240,190,.55)'; c.lineWidth=0.8; c.beginPath(); c.arc(lx,ly,rr+0.4,Math.PI*1.05,Math.PI*1.65); c.stroke();
+  /* her face, in a small glass of its own at the top of the big one */
+  if(showFace && typeof D.head!=='undefined'){
+    const fr=R*0.30, fx=lx+side*-rr*0.70, fy=ly-rr*0.72, FB=Math.ceil(fr*2*K);
+    if(!BM_PRESS_FACE || BM_PRESS_FACE.width!==FB){ BM_PRESS_FACE=document.createElement('canvas'); BM_PRESS_FACE.width=BM_PRESS_FACE.height=FB; }
+    const f=BM_PRESS_FACE.getContext('2d'), Zf=(fr*2)/11.5*K; f.setTransform(1,0,0,1,0,0); f.fillStyle='#3a2430'; f.fillRect(0,0,FB,FB);
+    f.setTransform(Zf,0,0,Zf, FB/2-(D.head[0]+0.6)*Zf, FB/2-(D.head[1]+0.4)*Zf);
+    try{ drawFemFig(f, f, Object.assign({look, floor:0, t:age*60, expr:FACE_EX[expr]? expr : 'flat', blush:0.15+heat*0.75, sweat:heat*0.45}, PZ)); }catch(e){}
+    f.setTransform(1,0,0,1,0,0);
+    c.save(); c.beginPath(); c.arc(fx,fy,fr,0,7); c.clip(); c.drawImage(BM_PRESS_FACE, fx-fr, fy-fr, fr*2, fr*2); c.restore();
+    c.strokeStyle='#2a1a10'; c.lineWidth=3; c.beginPath(); c.arc(fx,fy,fr+1,0,7); c.stroke();
+    c.strokeStyle='#e8c34a'; c.lineWidth=1.4; c.beginPath(); c.arc(fx,fy,fr+1,0,7); c.stroke(); }
+  /* and the reading, under the glass */
+  { const vHere=(w.body&&w.body[part]!==undefined)? w.body[part] : 5, reach=Math.round(clamp((vHere+(len-5)*0.55)*10,0,130))/10;
+    c.font='bold 8px Georgia,serif'; c.textAlign='center';
+    const t1='LENGTH '+len+'  ·  REACHING '+reach.toFixed(1)+' OF '+vHere, tw=c.measureText(t1).width+10, ty=Math.min(H2-38, ly+rr+14), tx=clamp(lx, tw/2+3, FWd-tw/2-3);
+    c.fillStyle='rgba(14,8,20,.80)'; c.fillRect(tx-tw/2, ty-9, tw, 12); c.strokeStyle='rgba(232,195,74,.6)'; c.lineWidth=1; c.strokeRect(tx-tw/2+0.5, ty-8.5, tw-1, 11);
+    c.fillStyle='#ffd6ea'; c.fillText(t1, tx, ty); }
+  c.restore();
+  return true;
+}
+
+/* ⟦/V98PRESS⟧ */
 window.__SS = { b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
