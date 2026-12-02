@@ -32277,37 +32277,41 @@ const HALL_LIGHT={
   bounce:'#8a5a34', bounceA:0.15,       // warm light coming back UP off the tiles
 };
 let _LITB=null;
-function litBufs(){
-  if(_LITB) return _LITB;
-  const mk=(w,h)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+function litBufs(DS){
+  DS=DS||1;
+  if(_LITB && _LITB.DS===DS) return _LITB;
+  const mk=(w,h)=>{ const cv=document.createElement('canvas'); cv.width=w*DS; cv.height=h*DS;
     const g=cv.getContext('2d'); g.imageSmoothingEnabled=false; return {c:cv,g}; };
   const W2=96, H2=120;
-  _LITB={ fig:mk(W2,H2), edge:mk(W2,H2), W:W2, H:H2, AX:44, AY:112 };
+  _LITB={ fig:mk(W2,H2), edge:mk(W2,H2), W:W2, H:H2, AX:44, AY:112, DS };     // 🖥 (V98) DS device pixels to a world pixel
   return _LITB;
 }
 /* the sliver of silhouette that sticks out past a copy of itself shifted by
    (ox,oy) — an inner edge, tinted, without ever growing the outline */
 function _litEdge(B, ox, oy, col){
-  const g=B.edge.g;
+  const g=B.edge.g, D=B.DS||1;
+  g.setTransform(1,0,0,1,0,0);
   g.globalCompositeOperation='source-over'; g.globalAlpha=1;
-  g.clearRect(0,0,B.W,B.H);
+  g.clearRect(0,0,B.W*D,B.H*D);
   g.drawImage(B.fig.c, 0, 0);
   g.globalCompositeOperation='destination-out';
-  g.drawImage(B.fig.c, ox, oy);
+  g.drawImage(B.fig.c, ox*D, oy*D);
   g.globalCompositeOperation='source-in';
-  g.fillStyle=col; g.fillRect(0,0,B.W,B.H);
+  g.fillStyle=col; g.fillRect(0,0,B.W*D,B.H*D);
   g.globalCompositeOperation='source-over';
+  g.setTransform(D,0,0,D,0,0);
 }
 let LIT_ON=true;                         // one switch, so a harness can measure the difference
 function litFigure(c, x, y, paint, opt){
   opt=opt||{};
   if(!LIT_ON || opt.plain){ paint(c,x,y); return; }
   let B;
-  try{ B=litBufs(); }catch(e){ paint(c,x,y); return; }
-  const AX=B.AX, AY=B.AY, dx=Math.round(x)-AX, dy=Math.round(y)-AY;
+  try{ B=litBufs(pairAutoSS(c)); }catch(e){ paint(c,x,y); return; }
+  const D=B.DS||1, AX=B.AX, AY=B.AY, dx=(D>1? x : Math.round(x))-AX, dy=(D>1? y : Math.round(y))-AY;   // 🖥 (V98) finer than 1:1, no snapping to the pixel
+  const sm0=c.imageSmoothingEnabled; if(D>1) c.imageSmoothingEnabled=true;
   try{
-    B.fig.g.globalCompositeOperation='source-over'; B.fig.g.globalAlpha=1;
-    B.fig.g.clearRect(0,0,B.W,B.H);
+    B.fig.g.setTransform(1,0,0,1,0,0); B.fig.g.globalCompositeOperation='source-over'; B.fig.g.globalAlpha=1;
+    B.fig.g.clearRect(0,0,B.W*D,B.H*D); B.fig.g.setTransform(D,0,0,D,0,0);
     paint(B.fig.g, AX, AY);
   }catch(e){ paint(c,x,y); return; }
   const L=HALL_LIGHT, str=(opt.strength===undefined?1:opt.strength);
@@ -32339,7 +32343,7 @@ function litFigure(c, x, y, paint, opt){
     c.transform(1, 0, sk, -sq, 0, 0);
     for(let i=0;i<3;i++){
       c.globalAlpha=L.castA*str*(1-lift*0.055)*[0.70,0.26,0.16][i];
-      c.drawImage(B.edge.c, -AX+[0,-1,1][i], -AY+[0,1,-1][i]);
+      c.drawImage(B.edge.c, -AX+[0,-1,1][i], -AY+[0,1,-1][i], B.W, B.H);
     }
     c.restore(); c.globalAlpha=1;
     // and the contact patch — no light gets under her feet
@@ -32348,7 +32352,7 @@ function litFigure(c, x, y, paint, opt){
     c.globalAlpha=1;
   }
   // ---- 2. HER, as she was painted ----
-  c.drawImage(B.fig.c, dx, dy);
+  c.drawImage(B.fig.c, dx, dy, B.W, B.H);
   /* ---- 3 & 4. THE OCCLUSION AND THE RIM.
      These were the wrong way round in the first cut, and at 5x it was
      unmistakable: _litEdge erases with a copy shifted by (ox,oy), so the
@@ -32359,13 +32363,13 @@ function litFigure(c, x, y, paint, opt){
      AWAY from the light to keep the lit edge, and toward it to keep the
      shaded one. ---- */
   _litEdge(B, L.kx, L.ky, L.ao);                       // erase toward the light → far edge survives
-  c.globalAlpha=L.aoA*str; c.drawImage(B.edge.c, dx, dy);
+  c.globalAlpha=L.aoA*str; c.drawImage(B.edge.c, dx, dy, B.W, B.H);
   _litEdge(B, -L.kx, -L.ky, L.rim);                    // erase away from it → lit edge survives
-  c.globalAlpha=L.rimA*str; c.drawImage(B.edge.c, dx, dy);
+  c.globalAlpha=L.rimA*str; c.drawImage(B.edge.c, dx, dy, B.W, B.H);
   // ---- 5. AND THE BOUNCE — warm light coming back up off the floor ----
   _litEdge(B, 0, -2, L.bounce);
-  c.globalAlpha=L.bounceA*str; c.drawImage(B.edge.c, dx, dy);
-  c.globalAlpha=1;
+  c.globalAlpha=L.bounceA*str; c.drawImage(B.edge.c, dx, dy, B.W, B.H);
+  c.globalAlpha=1; c.imageSmoothingEnabled=sm0;
 }
 /* the wife, the husband and the children, all lit by the same lamp */
 function litWife(c,x,y,w,ph,mode,preg,opt){ opt=opt||{};
@@ -32946,13 +32950,13 @@ function drawBendFig(c, x, y, w, k, Q){
   }
   oc.restore();
   // ---- 9. SNAP TO PIXELS: a crisp silhouette, like every other sprite in the room ----
-  { const im=oc.getImageData(0,0,128*SS,104*SS), d=im.data;
+  if(SS<=1){ const im=oc.getImageData(0,0,128*SS,104*SS), d=im.data;                  // (🖥 V98: drawn finer than 1:1, it keeps its soft edge)
     for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0;
     oc.putImageData(im,0,0); }
   // the shadow she casts, on the floor and not in the buffer, so it stays soft
   c.save(); c.globalAlpha=0.26; c.fillStyle='#120b08';
   c.beginPath(); c.ellipse(x+(H[0]+Sh[0])*0.3, y-1, 12+kk*8, 3.0, 0,0,7); c.fill(); c.restore();
-  if(SS>1) c.drawImage(BEND_CV, x-OX, y-OY, 128, 104); else c.drawImage(BEND_CV, Math.round(x-OX), Math.round(y-OY));
+  if(SS>1){ const sm=c.imageSmoothingEnabled; c.imageSmoothingEnabled=true; c.drawImage(BEND_CV, 0, 0, 128*SS, 104*SS, x-OX, y-OY, 128, 104); c.imageSmoothingEnabled=sm; } else c.drawImage(BEND_CV, Math.round(x-OX), Math.round(y-OY));
   BEND_OPT=null;                                                    // a scene's flag is good for one draw
   /* and where the parts of her are, for whoever is drawn with her. 🍑 THE JOIN IS ON HER OUTLINE: the
      notch where the underside of the seat meets the back of the thigh. It used to sit a little below the
@@ -33346,7 +33350,7 @@ function drawFemFig(bk, fr, F){
     /* 🍑 (V98) the seat follows the stroke a beat late, and flattens where he presses into it */
     const lagS=hbSpring(w, 'seat', RK2, F.t||0, 0.085, 0.15), uS=nrm(sd), vS=[tB[0], tB[1]], kS=rs*0.16*clamp(be/8,0.4,1.3);
     const CT=hbContactFor(oc, SC, rs);
-    const SEAT_I=LC? null : {SC, rs, sd, up:tB, bent, J:[(vS[0]*lagS*0.9+uS[0]*lagS*0.35)*kS, (vS[1]*lagS*0.9+uS[1]*lagS*0.35)*kS], sq:clamp(lagS*0.05,-0.05,0.06), cd:CT&&CT.cd, press:CT? CT.press : 0};
+    const SEAT_I=LC? null : {SC, rs, sd, up:tB, bent, J:[(vS[0]*lagS*0.9+uS[0]*lagS*0.35)*kS, (vS[1]*lagS*0.9+uS[1]*lagS*0.35)*kS], sq:clamp(lagS*0.05,-0.05,0.06), cd:CT&&CT.cd, press:CT? CT.press : 0, lift:0.12};
     const trunk=hbTrunk(oc, at, bwAt, fwAt, tB, HP, {seat:SEAT_I, sweat:F.sweat||0, hipFade:2.2, thigh:LNm&&LNm.path}); hbTrunkDetailF(oc, at, bwAt, fwAt, HP, bellyB>1.2); hbSweat(oc, trunk, at, bwAt, fwAt, HP, F.sweat, F.t, false);
     if(bellyB>1.2){ const bc=at(0.25,-fwAt(0.25)*0.62), br=2.2+bellyB*0.9;                          // the curve of it, lit
       oc.save(); oc.clip(trunk); const gg=oc.createRadialGradient(bc[0]-tB[0]*1.2+nF[0]*0.8, bc[1]-tB[1]*1.2+nF[1]*0.8, 0.2, bc[0], bc[1], br);
@@ -34805,7 +34809,7 @@ function drawStandsWifeNB(x, y, frame){
 let PAIR_CV=null, PAIR_DRAWS=0, PAIR_LAST=null, PAIR_SS=1, PAIR_SH=null;
 /* ✦ how much the canvas it is going onto is zoomed — a bedchamber camera at 1.7, a Rhuna close-up at 2 — so the pair is
    painted at that resolution instead of a 1x sprite stretched into blocks (capped at 3) */
-function pairAutoSS(c){ try{ const m=c.getTransform(), z=Math.max(Math.hypot(m.a,m.b), Math.hypot(m.c,m.d)); return z>1.15? Math.min(3, Math.ceil(z-0.05)) : 1; }catch(e){ return 1; } }       // PAIR_SS: draw the pair supersampled (a close camera sets it for one draw)       // the last two are for the tests: how often, and who
+function pairAutoSS(c){ try{ const m=c.getTransform(), z=Math.max(Math.hypot(m.a,m.b), Math.hypot(m.c,m.d))*((c===ctx)? GFX_S : 1); return z>1.15? Math.min(8, Math.ceil(z-0.05)) : 1; }catch(e){ return 1; } }   // (🖥 V98: and the canvas's own grain)       // PAIR_SS: draw the pair supersampled (a close camera sets it for one draw)       // the last two are for the tests: how often, and who
 function drawPair(c, o){ return povPair(c,o,drawPair0); }
 function drawPair0(c, o){
   PAIR_DRAWS++;
@@ -34893,7 +34897,7 @@ function drawPair0(c, o){
     // his shadow on the floor, soft
     const g=X(pb); g.save(); g.globalAlpha=0.24; g.fillStyle='#120b08'; g.beginPath(); g.ellipse(MR.hip[0]-1, FYb-1, 11, 2.8, 0,0,7); g.fill(); g.restore();
     // SNAP TO PIXELS, both of his layers
-    for(const k of [pk,pf]){ const im=X(k).getImageData(0,0,BW*SS,BH*SS), d=im.data;
+    if(SS<=1) for(const k of [pk,pf]){ const im=X(k).getImageData(0,0,BW*SS,BH*SS), d=im.data;
       for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0; X(k).putImageData(im,0,0); }
   }
   // ---- composite in depth: him, her over him, his near arm over her ----
@@ -34934,10 +34938,10 @@ function villaRevealLine(v, fem, N){
 let MAN_CV=null;
 let MAN_DRAWS=0;                                        // for the tests: the standalone new-figure man
 function drawManProfile(c, x, fy, look, M, dir){
-  M=M||{}; const KS=M.k||1;                                   // ✦ a scale, for rooms drawn bigger than the hall
-  const BW=Math.ceil(140*KS), BH=Math.ceil(110*KS), FXb=70, FYb=106;
-  if(!MAN_CV || MAN_CV[0].width!==BW || MAN_CV[0].height!==BH) MAN_CV=[0,1].map(()=>{ const k=document.createElement('canvas'); k.width=BW; k.height=BH; k.getContext('2d',{willReadFrequently:true}); return k; });
-  const [bk,fr]=MAN_CV; [bk,fr].forEach(k=>{ const g=k.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,BW,BH); g.setTransform(KS,0,0,KS,0,0); });
+  M=M||{}; const KS=M.k||1, DS=pairAutoSS(c);                 // ✦ a scale, for rooms drawn bigger than the hall; 🖥 (V98) and the destination's grain
+  const BW=Math.ceil(140*KS), BH=Math.ceil(110*KS), FXb=70, FYb=106, PW=Math.ceil(BW*DS), PH=Math.ceil(BH*DS);
+  if(!MAN_CV || MAN_CV[0].width!==PW || MAN_CV[0].height!==PH) MAN_CV=[0,1].map(()=>{ const k=document.createElement('canvas'); k.width=PW; k.height=PH; k.getContext('2d',{willReadFrequently:true}); return k; });
+  const [bk,fr]=MAN_CV; [bk,fr].forEach(k=>{ const g=k.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,PW,PH); g.setTransform(KS*DS,0,0,KS*DS,0,0); });
   const lg=((look&&look.body)||{}).legs; const L0=(lg===undefined? 6 : lg);
   const hip=[FXb+(M.hipDx||0), FYb-2.2-(15.6+L0*0.22+16.2+L0*0.22)*0.975+(M.crouch||0)+(M.hipDy||0)];
   const rel=(v)=> v? [hip[0]+v[0], hip[1]+v[1]] : null;
@@ -34949,11 +34953,12 @@ function drawManProfile(c, x, fy, look, M, dir){
     ankles: M.ankles? {near:onFloor(M.ankles.near), far:onFloor(M.ankles.far)} : undefined, kneeBend:M.kneeBend, kneeBendFar:M.kneeBendFar,
     headK:M.headK, child:M.child, girl:M.girl, bare:M.bare});
   MAN_DRAWS++;
-  for(const k of [bk,fr]){ const g=k.getContext('2d'); g.setTransform(1,0,0,1,0,0); const im=g.getImageData(0,0,BW,BH), d=im.data;
+  if(DS<=1) for(const k of [bk,fr]){ const g=k.getContext('2d'); g.setTransform(1,0,0,1,0,0); const im=g.getImageData(0,0,BW,BH), d=im.data;
     for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0; g.putImageData(im,0,0); }
   c.save(); if(dir<0){ c.translate(x,0); c.scale(-1,1); c.translate(-x,0); }
   if(!M.noShadow){ c.save(); c.globalAlpha=0.24; c.fillStyle='#120b08'; c.beginPath(); c.ellipse(x, fy-1, 11*KS, 2.8*KS, 0,0,7); c.fill(); c.restore(); }   // his shadow
-  c.drawImage(bk, Math.round(x-FXb*KS), Math.round(fy-FYb*KS)); c.drawImage(fr, Math.round(x-FXb*KS), Math.round(fy-FYb*KS));
+  if(DS>1){ c.imageSmoothingEnabled=true; for(const k of [bk,fr]) c.drawImage(k, 0, 0, PW, PH, x-FXb*KS, fy-FYb*KS, BW, BH); }
+  else { c.drawImage(bk, Math.round(x-FXb*KS), Math.round(fy-FYb*KS)); c.drawImage(fr, Math.round(x-FXb*KS), Math.round(fy-FYb*KS)); }
   c.restore();
   const W2=(p)=>p? [x+(p[0]-FXb)*dir*KS, fy+(p[1]-FYb)*KS] : null;
   return {head:W2(R.head), hand:W2(R.hand), hip:W2(R.hip), root:W2(R.root)};
@@ -35032,11 +35037,11 @@ function femWalkPose(look, M, X0, FL){
 /* her figure, drawn alone: into its own buffer, snapped to the pixel like his, and put in the room */
 let FEM_CV=null, FEM_DRAWS=0;
 function drawFemProfile(c, x, fy, look, M, dir){
-  M=M||{}; const KS=M.k||1;
-  const BW=Math.ceil(124*KS), BH=Math.ceil(112*KS), FXb=62, FYb=108;
-  if(!FEM_CV || FEM_CV.width!==BW || FEM_CV.height!==BH){ FEM_CV=document.createElement('canvas'); FEM_CV.width=BW; FEM_CV.height=BH; FEM_CV.getContext('2d',{willReadFrequently:true}); }
+  M=M||{}; const KS=M.k||1, DS=pairAutoSS(c);                  // 🖥 (V98) the destination's grain: drawn that fine, never blown up
+  const BW=Math.ceil(124*KS), BH=Math.ceil(112*KS), FXb=62, FYb=108, PW=Math.ceil(BW*DS), PH=Math.ceil(BH*DS);
+  if(!FEM_CV || FEM_CV.width!==PW || FEM_CV.height!==PH){ FEM_CV=document.createElement('canvas'); FEM_CV.width=PW; FEM_CV.height=PH; FEM_CV.getContext('2d',{willReadFrequently:true}); }
   const g=FEM_CV.getContext('2d');
-  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,BW,BH); g.setTransform(KS,0,0,KS,0,0);
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,PW,PH); g.setTransform(KS*DS,0,0,KS*DS,0,0);
   const P=M.pose? M.pose(FXb,FYb) : femWalkPose(look, M, FXb, FYb);
   let R=null;
   try{ const F=Object.assign({look:look||{}, floor:FYb, t:M.t||0, expr:M.expr||'flat', blush:M.blush||0}, P);
@@ -35044,11 +35049,12 @@ function drawFemProfile(c, x, fy, look, M, dir){
     R=drawFemFig(g, g, F); }catch(e){ R=null; }
   FEM_DRAWS++;
   g.setTransform(1,0,0,1,0,0);
-  const im=g.getImageData(0,0,BW,BH), d=im.data; for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0; g.putImageData(im,0,0);
+  if(DS<=1){ const im=g.getImageData(0,0,BW,BH), d=im.data; for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0; g.putImageData(im,0,0); }
   const sx=(dir<0? -1 : 1)*(M.sx===undefined? 1 : M.sx);
   if(!M.noShadow){ c.save(); c.globalAlpha=0.24; c.fillStyle='#120b08'; c.beginPath(); c.ellipse(x, fy-1, 10*KS, 2.6*KS, 0,0,7); c.fill(); c.restore(); }
   c.save(); c.translate(x,0); c.scale(sx,1); c.translate(-x,0);
-  c.drawImage(FEM_CV, Math.round(x-FXb*KS), Math.round(fy-FYb*KS));
+  if(DS>1){ c.imageSmoothingEnabled=true; c.drawImage(FEM_CV, 0, 0, PW, PH, x-FXb*KS, fy-FYb*KS, BW, BH); }
+  else c.drawImage(FEM_CV, Math.round(x-FXb*KS), Math.round(fy-FYb*KS));
   c.restore();
   const W2=(q)=>q? [x+(q[0]-FXb)*KS*sx, fy+(q[1]-FYb)*KS] : null;
   return R? {head:W2(R.head), hand:W2(R.hand), handFar:W2(R.handFar), hip:W2(R.hip), seat:W2(R.seat), mouth:W2(R.mouth),
@@ -85848,12 +85854,8 @@ function hbArm(oc, Sh, E, Wr, P, o, male, big){
 /* ---- HER SEAT ---- a full curve: it rises out of the small of her back, is heaviest low down, and folds under into the thigh.
    SC/rs/sd are the old seat's centre, radius and outward direction, so everything that aims at it still lands on it. */
 function hbSeatPath(SC, rs, sd, up, bent, J){
-  const u=hbN(sd); let v=hbN(up); const dv=u[0]*v[0]+u[1]*v[1]; v=hbN([v[0]-u[0]*dv, v[1]-u[1]*dv]);
-  const j=J||[0,0], R=rs*(1+0.05*(j[0]||0)), sq=1-(J&&J.sq||0);                      // (a jiggle and a squash, when there is one)
-  const L=(a,b)=>[SC[0]+u[0]*a*R*sq+v[0]*b*R+j[0]*0.0, SC[1]+u[1]*a*R*sq+v[1]*b*R];
-  const fold=1-bent;                                                                     // standing: it hangs over the thigh; folded: it is stretched round
-  return hbSmooth([ L(-0.55,1.25), L(0.20,1.02), L(0.78,0.62), L(1.02,0.05+0.06*fold), L(0.95,-0.48), L(0.66,-0.90-0.06*fold), L(0.18,-1.04-0.04*fold),
-                    L(-0.30,-0.94+0.10*fold), L(-0.70,-0.40), L(-0.80,0.40) ]); }
+  const seat={SC, rs, sd, up, bent, J, lift:0.12}, S=hbSeatLocal(seat);
+  return hbSmooth(hbGluteArc(seat).concat([S.L(-0.80,-0.40), S.L(-0.86,0.50)])); }
 function hbSeat(oc, SC, rs, sd, up, bent, P, o){
   o=o||{}; const p=hbSeatPath(SC, rs, sd, up, bent, o.J);
   const u=hbN(sd), c=[SC[0]+u[0]*rs*0.10, SC[1]+u[1]*rs*0.10];
@@ -85897,19 +85899,31 @@ function hbBreast(oc, c0, rb, hd, upT, hang, up, P, o){
    of the outline: the back runs down, swells out round the seat and folds under into the thigh — one silhouette, one skin. */
 function hbSeatLocal(seat){ const u=hbN(seat.sd); let v=hbN(seat.up); const dv=u[0]*v[0]+u[1]*v[1]; v=hbN([v[0]-u[0]*dv, v[1]-u[1]*dv]);
   const R=seat.rs, sq=(1-(seat.sq||0))*(seat.flat||1), j=seat.J||[0,0], cd=seat.cd, pr=seat.press||0;
+  const lift=seat.lift||0;
   return { u, v, R, L:(a,b)=>{ const w=clamp((a+0.6)/1.6,0,1);                         // the root on her back hardly moves; the bulge does
+    b=(b<0? b*0.90 : b)+lift;                                                             // carried high: the lower half firm, the whole a little lifted
     let p=[seat.SC[0]+u[0]*a*R*sq+v[0]*b*R+j[0]*w, seat.SC[1]+u[1]*a*R*sq+v[1]*b*R+j[1]*w];
     if(cd && pr>0){ const dx=p[0]-seat.SC[0], dy=p[1]-seat.SC[1], d=dx*cd[0]+dy*cd[1], lim=R*(1-pr);   // pressed flat against him
       if(d>lim){ const over=d-lim, side=[-cd[1],cd[0]], sg=Math.sign(dx*side[0]+dy*side[1])||1;
         p=[p[0]-cd[0]*over+side[0]*over*0.35*sg, p[1]-cd[1]*over+side[1]*over*0.35*sg]; } }
     return p; } }; }
+function hbGluteArc(seat){ const S=hbSeatLocal(seat), f=1-seat.bent, L=S.L;
+    /* the classical seat (the Kallipygos, the Pompeian walls): it rises out of the hollow of the back in a full upper shelf,
+       is roundest about its middle, and its underside tucks in almost flat to a short crease above the thigh — high and round,
+       never hanging. Folded forward (f→0) it is stretched round over the thigh and the crease goes. */
+    const k=(st,bn)=>[st[0]*f+bn[0]*(1-f), st[1]*f+bn[1]*(1-f)];
+    return [ [-0.46,1.24],[-0.46,1.24] , [0.04,1.12],[0.06,1.10] , [0.54,0.90],[0.56,0.86] , [0.88,0.54],[0.90,0.48] , [1.03,0.14],[1.03,0.06] ,
+        [0.97,-0.28],[0.99,-0.40] , [0.76,-0.64],[0.80,-0.80] , [0.42,-0.84],[0.42,-1.00] , [0.06,-0.90],[0.02,-1.04] , [-0.30,-0.84],[-0.32,-0.94] ]
+      .reduce((acc,q,ii,arr)=>{ if(ii%2===0) acc.push(L(...k(q,arr[ii+1]))); return acc; },[]); }
 function hbTrunkOutline(at, bwAt, fwAt, tB, seat){
   const T=[1.0,0.92,0.84,0.76,0.68,0.60,0.52,0.44,0.36,0.28,0.20,0.13,0.06,0.0];
   let back=T.map(t=>at(t,bwAt(t))), G=null;
-  if(seat){ const S=hbSeatLocal(seat), f=1-seat.bent, L=S.L;
-    G=[L(-0.42,1.30), L(0.18,1.06), L(0.74,0.68), L(1.0,0.10+0.05*f), L(0.96,-0.44), L(0.70,-0.86-0.05*f), L(0.24,-1.04-0.04*f), L(-0.26,-0.98+0.08*f)];
+  if(seat){ G=hbGluteArc(seat);
+    /* the back runs straight into the shelf: the seat's curve starts on the back's own line, so the hollow of the back
+       and the rise of the seat are one S, never a notch */
+    G=G.slice(1);
     const H0=at(0,0), Lb=Math.hypot(at(1,0)[0]-H0[0], at(1,0)[1]-H0[1])||24, z0=((G[0][0]-H0[0])*tB[0]+(G[0][1]-H0[1])*tB[1])/Lb;
-    back=T.filter(t=>t>z0+0.05).map(t=>at(t,bwAt(t))); }
+    back=T.filter(t=>t>z0+0.07).map(t=>at(t,bwAt(t))); }
   const front=T.map(t=>at(t,-fwAt(t)));
   const neck=[at(1.04,-fwAt(1)*0.5), at(1.06,0), at(1.04,bwAt(1)*0.55)];
   let ring;
@@ -85942,14 +85956,14 @@ function hbTrunk(oc, at, bwAt, fwAt, tB, P, o){
   gv.addColorStop(0,rgbA(P.lit,0.16)); gv.addColorStop(0.5,rgbA(P.lit,0)); gv.addColorStop(1,rgbA(P.sh,0.18));
   oc.fillStyle=gv; oc.fillRect(c[0]-50,c[1]-50,100,100);
   if(o.seat){ const S=hbSeatLocal(o.seat), R=S.R, L=S.L, f=1-o.seat.bent;                                          // the seat's own roundness, laid on the same skin
-    const h=L(0.42,0.40), gh=oc.createRadialGradient(h[0],h[1],R*0.04,h[0],h[1],R*0.95);
+    const h=L(0.42,0.56), gh=oc.createRadialGradient(h[0],h[1],R*0.04,h[0],h[1],R*0.90);                          // the lamp on the upper shelf
     gh.addColorStop(0,rgbA(P.hi,0.62)); gh.addColorStop(0.35,rgbA(P.lit,0.30)); gh.addColorStop(1,rgbA(P.lit,0)); oc.fillStyle=gh; oc.fillRect(h[0]-R*2,h[1]-R*2,R*4,R*4);
-    const d=L(0.30,-1.0), gd=oc.createRadialGradient(d[0],d[1],0,d[0],d[1],R*0.95);
+    const d=L(0.36,-0.92), gd=oc.createRadialGradient(d[0],d[1],0,d[0],d[1],R*0.80);                              // the shade tucked under it
     gd.addColorStop(0,rgbA(P.deep,0.50*(0.55+0.45*f))); gd.addColorStop(0.55,rgbA(P.sh,0.18)); gd.addColorStop(1,rgbA(P.sh,0)); oc.fillStyle=gd; oc.fillRect(d[0]-R*2,d[1]-R*2,R*4,R*4);
     const r=L(0.98,-0.05), gr=oc.createRadialGradient(r[0],r[1],0,r[0],r[1],R*0.55); gr.addColorStop(0,rgbA(P.rim,0.30)); gr.addColorStop(1,rgbA(P.rim,0)); oc.fillStyle=gr; oc.fillRect(r[0]-R,r[1]-R,R*2,R*2);
-    const sw=clamp(o.sweat||0,0,1), gl=L(0.30,0.62), gs=oc.createRadialGradient(gl[0],gl[1],0,gl[0],gl[1],R*0.30);   // the sheen
+    const sw=clamp(o.sweat||0,0,1), gl=L(0.34,0.72), gs=oc.createRadialGradient(gl[0],gl[1],0,gl[0],gl[1],R*0.30);   // the sheen
     gs.addColorStop(0,rgbA('#fffaf2',0.30+sw*0.4)); gs.addColorStop(1,rgbA('#fffaf2',0)); oc.fillStyle=gs; oc.fillRect(gl[0]-R,gl[1]-R,R*2,R*2);
-    if(f>0.5) hbLine(oc, [L(0.66,-0.86), L(0.22,-1.0), L(-0.26,-0.94)], rgbA(P.deep,0.55*(f-0.5)*2), 0.30, true);    // the crease where it sits on the thigh
+    if(f>0.5) hbLine(oc, [L(0.62,-0.76), L(0.22,-0.88), L(-0.24,-0.84)], rgbA(P.deep,0.55*(f-0.5)*2), 0.30, true);    // the crease where it sits on the thigh
   }
   oc.restore();
   hbLine(oc, O.sil, rgbA(P.line,0.52), 0.30, true);
