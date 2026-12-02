@@ -205,7 +205,9 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     for(let t=262;t<330;t++){ const f=at(t), g=Math.hypot(f.root[0]-f.join[0], f.root[1]-f.join[1]); if(g>maxGap){ maxGap=g; back=f; } if(g<minGap){ minGap=g; deep=f; } }
     const inSeat=Math.hypot(back.join[0]-back.seat[0], back.join[1]-back.seat[1])/back.rs;
     return {inSeat, maxGap, minGap, belowSeat: back.join[1] > back.seat[1]}; });
-  ok('🍑 in the bend he goes in where she opens — the notch under her seat, on her outline, not the middle of it', !R.err && R.inSeat>0.85 && R.belowSeat, R.err||JSON.stringify(R));
+  /* (V98) the seat is the classical one now — it tucks in underneath, so at the entry row her outline sits ~0.8 of the old
+     circle's radius from its centre; the join is still found ON the outline (it is scanned off her pixels), never inside */
+  ok('🍑 in the bend he goes in where she opens — the notch under her seat, on her outline, not the middle of it', !R.err && R.inSeat>0.72 && R.belowSeat, R.err||JSON.stringify(R));
   ok('…and the stroke shows: a length of him out between them at the back of it, all of him in at the bottom', !R.err && R.maxGap>3.5 && R.minGap<1.6, R.err||JSON.stringify(R));
   R=await T(()=>{ const S=window.__SS, out={};
     const run=(mode)=>{ __HOUSE(false,[]); S.openDomus(); const D=S.DM; D.x=D.wifeX-30; D.face=1; S.startVillaLove(D.wifeX,false,true); const sc=D.scene;

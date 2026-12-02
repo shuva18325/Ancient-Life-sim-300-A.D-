@@ -10227,12 +10227,13 @@ function drawRealFig(c, w, view, ph, opt){
   if(CF){ smile=CF.smile; browF=CF.brow; lidsF=CF.eyes? 0 : CF.lid; openF=CF.open;   // eyes with something in them stay OPEN lop=(CFid==='smug'||CFid==='coin')? 1 : 0;
     blushF=(CF.eyes==='heart'||CF.eyes==='booty'||CFid==='shock')? 0.85 : CFid==='hurt'? 0.4 : 0.2; }
   // ---- ONE LIGHT across the whole body ----
+  const HPr=hbPal(skin);                                                                  // 🧬 (V98) the new body's own shades
   const G = side? (()=>{ const g=c.createLinearGradient(9,0,-10,0);
-                     g.addColorStop(0,sLit); g.addColorStop(0.40,skin); g.addColorStop(1,sSh); return g; })()
+                     g.addColorStop(0,HPr.lit); g.addColorStop(0.38,skin); g.addColorStop(0.78,mixHex(skin,HPr.sh,0.55)); g.addColorStop(1,HPr.sh); return g; })()
                 : (()=>{ const g=c.createLinearGradient(-SW-3,0,SW+3,0);
-                     g.addColorStop(0,sLit); g.addColorStop(0.40,skin); g.addColorStop(1,sSh); return g; })();
+                     g.addColorStop(0,HPr.lit); g.addColorStop(0.38,skin); g.addColorStop(0.78,mixHex(skin,HPr.sh,0.55)); g.addColorStop(1,HPr.sh); return g; })();
   const fillPts=(pts, fs, closed)=>{ c.beginPath(); smoothPath(c,pts,closed!==false); c.fillStyle=fs; c.fill(); };
-  const edge=(pts, a2)=>{ c.beginPath(); smoothPath(c,pts,true); c.strokeStyle='rgba(40,18,8,'+(a2||0.34)+')'; c.lineWidth=lw; c.stroke(); };
+  const edge=(pts, a2)=>{ c.beginPath(); smoothPath(c,pts,true); c.strokeStyle=rgbA(HPr.line,(a2||0.34)*1.35); c.lineWidth=lw; c.stroke(); };
   /* a limb gets the body's light AND its own roundness: lit down the near
      edge, shadowed down the far one, clipped to itself */
   const limb=(pts, dark)=>{
@@ -10240,16 +10241,17 @@ function drawRealFig(c, w, view, ph, opt){
     fillPts(O, G);
     c.save(); c.beginPath(); smoothPath(c,O,true); c.clip();
     let xmin=1e9,xmax=-1e9,ymin=1e9,ymax=-1e9; O.forEach(p=>{ xmin=Math.min(xmin,p[0]); xmax=Math.max(xmax,p[0]); ymin=Math.min(ymin,p[1]); ymax=Math.max(ymax,p[1]); });
-    const g=c.createLinearGradient(xmin,0,xmax,0);
-    g.addColorStop(0,rgbA(sLit,0.30)); g.addColorStop(0.42,'rgba(0,0,0,0)'); g.addColorStop(1,rgbA(sDeep,0.30));
+    const g=c.createLinearGradient(xmin,0,xmax,0);                                       // round: the lit edge, the turn, the shade, the rim
+    g.addColorStop(0,rgbA(HPr.hi,0.42)); g.addColorStop(0.14,rgbA(HPr.lit,0.34)); g.addColorStop(0.44,'rgba(0,0,0,0)'); g.addColorStop(0.60,rgbA(HPr.ss,0.14));
+    g.addColorStop(0.80,rgbA(HPr.sh,0.42)); g.addColorStop(0.94,rgbA(HPr.deep,0.42)); g.addColorStop(1,rgbA(HPr.rim,0.24));
     c.fillStyle=g; c.fillRect(xmin-1,ymin-1,xmax-xmin+2,ymax-ymin+2);
     if(dark){ c.fillStyle='rgba(20,8,4,'+dark+')'; c.fillRect(xmin-1,ymin-1,xmax-xmin+2,ymax-ymin+2); }
     c.restore(); edge(O, 0.30);
     return O;
   };
-  const ball=(x,y,rx,ry,col,rot)=>{ const cc=hexOf(col);
-    const g=c.createRadialGradient(x-rx*0.38,y-ry*0.42,Math.min(rx,ry)*0.08, x,y,Math.max(rx,ry)*1.10);
-    g.addColorStop(0,mixHex(cc,'#fff4ea',0.34)); g.addColorStop(0.55,cc); g.addColorStop(1,mixHex(cc,'#1a0a06',0.34));
+  const ball=(x,y,rx,ry,col,rot)=>{ const cc=hexOf(col), BP=hbPal(cc);
+    const g=c.createRadialGradient(x-rx*0.38,y-ry*0.42,Math.min(rx,ry)*0.06, x,y,Math.max(rx,ry)*1.10);
+    g.addColorStop(0,BP.hi); g.addColorStop(0.22,mixHex(cc,BP.lit,0.6)); g.addColorStop(0.52,cc); g.addColorStop(0.72,mixHex(cc,BP.ss,0.18)); g.addColorStop(0.90,mixHex(cc,BP.sh,0.75)); g.addColorStop(1,BP.deep);
     c.fillStyle=g; c.beginPath(); c.ellipse(x,y,Math.max(0.2,rx),Math.max(0.2,ry),rot||0,0,7); c.fill(); };
   const crease=(x0,y0,qx,qy,x1,y1,al,wd)=>{ c.strokeStyle=rgbA(sDeep,al===undefined?0.40:al); c.lineWidth=wd||lw;
     c.beginPath(); c.moveTo(x0,y0); c.quadraticCurveTo(qx,qy,x1,y1); c.stroke(); };
@@ -10327,8 +10329,8 @@ function drawRealFig(c, w, view, ph, opt){
       limb([[xt,yt,rt],[xm,ym,rm],[xk,yk,rk],[xc,yc,rc],[xa,ya,ra]], back? 0.05 : 0);
       // the knee, and the calf's turn
       soft(xk-s*0.2, yk-0.3, rk*0.9, sLit, 0.22);
-      crease(xk-rk*0.6, yk+0.9, xk, yk+1.5, xk+rk*0.6, yk+0.9, 0.22);
-      if(back){ crease(xk-rk*0.7, yk-0.2, xk, yk+0.5, xk+rk*0.7, yk-0.2, 0.30); soft(xc-s*0.3, yc-0.8, rc*1.1, sLit, 0.18); }
+      crease(xk-rk*0.5, yk+1.0, xk, yk+1.35, xk+rk*0.5, yk+1.0, 0.11);
+      if(back){ crease(xk-rk*0.6, yk-0.1, xk, yk+0.35, xk+rk*0.6, yk-0.1, 0.15); soft(xc-s*0.3, yc-0.8, rc*1.1, sLit, 0.18); }
       // the foot
       const fy=-1.4*k;
       c.beginPath();
@@ -10348,6 +10350,8 @@ function drawRealFig(c, w, view, ph, opt){
       [SW*0.98, sy+1.3], [SW*0.78, sy-0.9], [NW*1.45, sy-1.7], [NW, ny+0.9]];
     const T=R.slice().concat(R.slice().reverse().map(p=>[-p[0],p[1]]),
                              [[-HW*0.42,hy+4.6],[0,hy+3.3],[HW*0.42,hy+4.6]]);
+    /* 🧬 (V98) ONE BODY, NO SEAMS: the trunk is laid on a layer of its own and its lower edge dissolves into the thighs under it */
+    const trunkBody=()=>{
     fillPts(T, G);
     c.save(); c.beginPath(); smoothPath(c,T,true); c.clip();
     // it is a CYLINDER, not a plank: lit down one flank, turning away down the other
@@ -10380,21 +10384,38 @@ function drawRealFig(c, w, view, ph, opt){
       }
     } else {
       // THE BACK: a groove down the spine, the blades, the small of it
-      { const g=c.createLinearGradient(-1.2,0,1.2,0); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(0.5,rgbA(sDeep,0.36)); g.addColorStop(1,'rgba(0,0,0,0)');
-        c.fillStyle=g; c.fillRect(-1.2, sy-0.5, 2.4, hy-4.5-sy); }
+      { const top=sy+0.6, bot=hy-4.2; for(let i=0;i<=14;i++){ const t=i/14, yy=top+(bot-top)*t;              // 🧬 (V98) a soft groove that comes and goes
+          soft(0.05*Math.sin(t*3), yy, 1.15-0.25*t, HPr.deep, 0.05+0.13*Math.sin(Math.PI*t)); } }
       [-1,1].forEach(q=>{ crease(q*CW*0.22, cy-0.8, q*CW*0.68, cy-1.2, q*CW*0.62, cy+3.4, 0.30, lw*1.1);
                           soft(q*CW*0.46, cy+0.6, CW*0.42, sLit, 0.18); });
       if(!male){ soft(-1.7, hy-4.7, 0.6, sDeep, 0.55); soft(1.7, hy-4.7, 0.6, sDeep, 0.55); }
     }
     c.restore();
-    edge(T, 0.32);
+    c.strokeStyle=rgbA(HPr.line,0.44); c.lineWidth=lw;                                // its outline down its sides only — never across the thighs
+    c.beginPath(); smoothPath(c,R,false); c.stroke(); c.beginPath(); smoothPath(c,R.map(p=>[-p[0],p[1]]),false); c.stroke();
+    };
+    { const c0=c, box=[-SW-4, ny-2, SW+4, hy+8];
+      hbWithLayer(c0, box, (lc)=>{ c=lc; try{ trunkBody(); } finally{ c=c0; } },
+        (lc)=>hbFadeMask(lc, [-HW*1.3, hy+4.4], [HW*1.3, hy+4.4], [0,-1], 3.2, box)); }
     if(PK>0.05 && !back) bellyFront();
     // ---- THE SEAT, from behind: two masses, a cleft, and the folds under them ----
     if(back){
       const Gr = male? HW*0.50 : HW*0.52+be*0.04, gy2=hy-0.8+jG*0.5+SJ*0.35;
-      [-1,1].forEach(q=>{ ball(q*Gr*0.84, gy2 - q*jG*0.25, Gr, Gr*(male?0.92:1.0)+be*0.05, skin); });
-      crease(0, hy-4.6, 0.2, gy2, 0, gy2+Gr*0.95, 0.55, lw*1.3);
-      [-1,1].forEach(q=>crease(q*0.4, gy2+Gr*0.92, q*Gr*0.9, gy2+Gr*1.12, q*Gr*1.7, gy2+Gr*0.72, 0.45, lw*1.2));
+      { const c0=c, box=[-Gr*2.3, gy2-Gr*1.4, Gr*2.3, gy2+Gr*1.3];
+      hbWithLayer(c0, box, (lc)=>{ c=lc; try{
+      [-1,1].forEach(q=>{ const cx2=q*Gr*0.84, cy2=gy2 - q*jG*0.25, RY=Gr*(male?0.92:1.0)+be*0.05;        // 🧬 (V98) the classical seat, from behind
+        const pts=[[0.30*q,-1.06],[0.80*q,-0.86],[1.06*q,-0.32],[1.04*q,0.30],[0.80*q,0.78],[0.40*q,0.98],[0.02*q,0.92],[-0.16*q,0.52],[-0.14*q,-0.30],[0.02*q,-0.86]].map(p=>[cx2+p[0]*Gr, cy2+p[1]*RY]);
+        /* no fill of its own (the body's outline is its outline): only its light and its shade, laid on the same skin */
+        c.save(); c.beginPath(); smoothPath(c,pts,true); c.clip();
+        soft(cx2+q*Gr*0.22, cy2-RY*0.30, Gr*0.85, HPr.hi, 0.34);                                                   // the lamp on its upper shelf
+        soft(cx2+q*Gr*0.05, cy2+RY*0.80, Gr*0.95, HPr.deep, 0.30);                                                 // the shade tucked under it
+        soft(cx2+q*Gr*0.95, cy2+RY*0.05, Gr*0.55, HPr.sh, 0.22);                                                   // turning away at the hip
+        c.restore();
+        c.beginPath(); smoothPath(c,[pts[3],pts[4],pts[5],pts[6]],false); c.strokeStyle=rgbA(HPr.line,0.30); c.lineWidth=lw; c.stroke(); });
+      } finally{ c=c0; } }, (lc)=>hbFadeMask(lc, [-Gr*3, gy2-Gr*1.02], [Gr*3, gy2-Gr*1.02], [0,1], Gr*0.85, box)); }    // (they grow out of the back)
+      crease(0, hy-4.6, 0.2, gy2, 0, gy2+Gr*0.92, 0.55, lw*1.3);                                                  // the cleft
+      [-1,1].forEach(q=>crease(q*0.3, gy2+Gr*0.90, q*Gr*0.75, gy2+Gr*1.04, q*Gr*1.45, gy2+Gr*0.80, 0.42, lw*1.2)); // the folds under them
+      if(!male) [-1,1].forEach(q=>soft(q*Gr*0.55, gy2-Gr*1.18, Gr*0.16, HPr.deep, 0.45));                           // and the two dimples above
       if(LEN && aro<0.5) drawLength(c,{x:0,y:hy+2.4,L:lenDims().L,D:lenDims().D,grow:lenDims().grow,aro,view:'back',skin,hair,lw});
     }
     // ---- THE GROIN ----
@@ -10441,29 +10462,44 @@ function drawRealFig(c, w, view, ph, opt){
       /* 📸 A PORTRAIT'S POSE: where the elbow and the hand go, side by side */
       const PA=(!back && opt.pose)? portraitArm(opt.pose, s, {SW, WW, HW, sy, cy, wy, hy, ny, HH, male, t:opt.t||0}) : null;
       if(PA){ ex=PA.ex; eyy=PA.ey; hx=PA.hx; hyy=PA.hy; }
+      else hx+=s*(male? 1.0 : 0.8);                    // 🧬 (V98) the carrying angle: the forearm turns out a little from the elbow
       const r0=(male?2.10:1.60)+lg*0.04, r1=(male?1.55:1.22), r2=(male?1.22:0.98), r3=(male?0.92:0.74);
-      limb([[s*(SW-0.8), sy+0.8, r0],[s*(SW*0.98+0.25), sy+4.6, r0*0.90],[ex, eyy, r1],[(ex+hx)/2+s*0.2, (eyy+hyy)/2, r2],[hx, hyy+sw*0.3, r3]], back? 0.06 : 0);
-      soft(s*(SW-0.4), sy+1.6, r0*1.1, sLit, 0.26);                                 // the round of the shoulder
+      { /* 🧬 (V98) an arm, not a tube: the cap of the deltoid, the biceps' swell, the narrow over the elbow,
+           the forearm full just below it and tapering to the wrist — the outline curves all the way down */
+        const U0=[s*(SW*0.98+0.25), sy+4.6], L=(a,b,t)=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t], E0=[ex,eyy], W0=[hx, hyy+sw*0.3];
+        const bi=L(U0,E0,0.45), ab=L(U0,E0,0.86), fa=L(E0,W0,0.26), fm=L(E0,W0,0.60);
+        const AP=[[s*(SW-1.0), sy+1.5, r0*0.92],[s*(SW*0.99+0.50), sy+3.3, r0*1.0],[U0[0]+s*0.10, U0[1]+0.8, r0*0.86],[bi[0]+s*0.30, bi[1], r0*(male? 0.88 : 0.80)],
+                  [ab[0], ab[1], r1*1.02],[ex, eyy, r1],[fa[0]+s*0.22, fa[1], r2*(male? 1.22 : 1.14)],[fm[0]+s*0.08, fm[1], r2*0.98],[hx, hyy+sw*0.3, r3]];
+        const xs=AP.map(p=>p[0]), ys=AP.map(p=>p[1]), box=[Math.min(...xs)-r0-2, Math.min(...ys)-r0-2, Math.max(...xs)+r0+2, Math.max(...ys)+4], c0=c;
+        /* 🧬 (V98) the arm grows out of the shoulder: its root dissolves into the round of it, no socket */
+        hbWithLayer(c0, box, (lc)=>{ c=lc; try{ limb(AP, back? 0.06 : 0); soft(s*(SW-0.4), sy+1.9, r0*1.1, sLit, 0.22); } finally{ c=c0; } },
+          (lc)=>hbFadeMask(lc, [s*(SW-4), sy+0.2], [s*(SW+4), sy+0.2], [0,1], 2.6, box),
+          [ (lc)=>{ lc.fillStyle='#000'; lc.fillRect(box[0]-5,box[1]-5,box[2]-box[0]+10,box[3]-box[1]+10);      // and only where the body is under it
+              lc.globalCompositeOperation='destination-out'; lc.fill(hbSmooth(T)); lc.globalCompositeOperation='destination-in'; } ]); }
       crease(ex-r1*0.7, eyy+0.2, ex, eyy+0.7, ex+r1*0.7, eyy+0.2, 0.20);
       if(SLEEVE && !back) sleeveOn(SLEEVE, s, [s*(SW-0.8), sy+0.8], [s*(SW*0.98+0.25), sy+4.6], [ex, eyy], [hx, hyy+sw*0.3], r0, r1, r2);
       // the hand: a palm, a thumb, fingers suggested
       const hX=hx+s*0.05, hY=hyy+sw*0.3+1.9;
-      c.beginPath(); smoothPath(c,[[hX-r3*1.15,hY-1.5],[hX+r3*1.15,hY-1.5],[hX+r3*1.25,hY+0.6],[hX+r3*0.6,hY+1.9],[hX-r3*0.6,hY+1.9],[hX-r3*1.25,hY+0.6]],true);
-      c.fillStyle=G; c.fill(); c.strokeStyle='rgba(40,18,8,.30)'; c.lineWidth=lw; c.stroke();
-      c.strokeStyle=rgbA(sDeep,0.28); c.lineWidth=lw*0.8;
-      for(let t=-1;t<=1;t++){ c.beginPath(); c.moveTo(hX+t*r3*0.55,hY+0.4); c.lineTo(hX+t*r3*0.55,hY+1.7); c.stroke(); }
+      c.beginPath(); smoothPath(c,[[hX-r3*1.05,hY-1.6],[hX+r3*1.05,hY-1.6],[hX+r3*1.22,hY+0.2],[hX+r3*1.0,hY+2.2],[hX+r3*0.40,hY+2.95],[hX-r3*0.40,hY+2.95],[hX-r3*1.0,hY+2.2],[hX-r3*1.22,hY+0.2]],true);   // 🧬 (V98) a hand, with its fingers
+      c.fillStyle=G; c.fill(); c.strokeStyle=rgbA(HPr.line,0.42); c.lineWidth=lw; c.stroke();
+      c.strokeStyle=rgbA(HPr.sh,0.40); c.lineWidth=lw*0.75;
+      for(let t=-1;t<=1;t++){ c.beginPath(); c.moveTo(hX+t*r3*0.52,hY+0.7); c.lineTo(hX+t*r3*0.58,hY+2.75); c.stroke(); }
+      c.fillStyle=rgbA(HPr.hi,0.45); for(let t=-1.5;t<=1.5;t+=1){ c.beginPath(); c.arc(hX+t*r3*0.52, hY+2.55, r3*0.13, 0, 7); c.fill(); }
       if(!back){ ball(hX-s*r3*1.05, hY-0.5, r3*0.45, r3*0.85, skin, s*0.4); }
     };
     armFB(-1); armFB(1);
     // ---- THE BUST ----
     if(!back && !male){
-      const r=(0.95+bu*0.60)*(1+PK*0.10), by2=cy+2.8+r*0.10+jB*0.6+SJ*0.3+AM.sag*r*0.35;
+      const r=(0.95+bu*0.60)*(1+clamp((PK-0.28)/0.72,0,1)*0.10), by2=cy+2.8+r*0.10+jB*0.6+SJ*0.3+AM.sag*r*0.35;   // (it fills from the fourth month, not the first)
       const bx=(q)=>q*(r*0.78+0.55);
       if(bu>=4){ const g=c.createLinearGradient(-r*0.5,0,r*0.5,0);                  // the cleavage, in shadow
         g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(0.5,rgbA(sDeep,0.30)); g.addColorStop(1,'rgba(0,0,0,0)');
         c.fillStyle=g; c.fillRect(-r*0.5, by2-r*0.8, r, r*1.3); }
       [1,-1].forEach(q=>{ const x=bx(q), y=by2 - q*jB*0.18;
-        ball(x, y, r*1.0, r*0.94, q>0? mixHex(skin,'#1a0a06',0.06) : skin);
+        { const col=q>0? mixHex(skin,'#1a0a06',0.06) : skin, R2=r, sg=0.10+AM.sag*0.25;                 // 🧬 (V98) a teardrop that hangs: the upper slope flatter, fullest low
+          const pts=[[0,-1.02],[0.60*q,-0.80],[0.98*q,-0.12],[0.95*q,0.46+sg],[0.58*q,0.94+sg],[0,1.04+sg],[-0.56*q,0.92+sg],[-0.88*q,0.42],[-0.86*q,-0.26],[-0.52*q,-0.82]].map(p=>[x+p[0]*R2, y+p[1]*R2*0.96]);
+          c.save(); c.beginPath(); smoothPath(c,pts,true); c.clip(); ball(x+q*R2*0.04, y+R2*0.12, R2*1.12, R2*1.12, col); c.restore();
+          c.beginPath(); smoothPath(c,pts,true); c.strokeStyle=rgbA(HPr.line,0.42); c.lineWidth=lw; c.stroke(); }
         crease(x-r*0.85, y+r*0.55, x, y+r*1.12, x+r*0.85, y+r*0.55, 0.40, lw*1.2);   // the fold under it
         if(!clothed){ const ax=x+q*r*0.10, ay=y+r*0.20;
           c.fillStyle=mixHex(skin,'#8a4a44',0.40); c.beginPath(); c.ellipse(ax,ay,r*0.22+0.2,(r*0.22+0.2)*0.92,0,0,7); c.fill();
@@ -10759,6 +10795,16 @@ function drawRealFig(c, w, view, ph, opt){
     if(back) hairBack();
   } else {
     // =============================== PROFILE ===============================
+    /* 🧬 (V98) THE SAME BODY AS IN EVERY SCENE: undressed, the profile is the scene's own figure, standing on the
+       chart's floor and walking when the chart walks — so the woman on the chart is the woman in the bedchamber */
+    if(!opt.dressed && !clothed && !opt.oldSide){
+      try{ const B=w.body||{}, L0=(B.legs===undefined? 6 : B.legs);
+        if(male){ const IN=lengthInches(w, aro);
+          drawMateFig(c, c, {look:w, hip:[0, -2.2-(15.6+L0*0.22+16.2+L0*0.22)*0.975], floor:0, lean:0.02, bare:true, showLen:LEN, noLen:!LEN, aro, lenIn:IN.now, diaIn:IN.dia, pxi:1.0,
+            face:HF, walk:walking? 1 : 0, walkPh:P0, t:FXt}); }
+        else { const P=femWalkPose(w, {mode:walking? 'walk' : 'idle', ph:walking? P0*0.62 : 0, t:FXt}, 0, 0);
+          drawFemFig(c, c, Object.assign({look:w, floor:0, t:FXt, expr:CFid||'flat', blush:blushF||0, preg:(PK>0? 1+PK*8 : 0)}, P)); }   // 🤰 and if she is carrying, it shows in profile
+        return; }catch(e){ console.warn('profile', e); } }
     // facing +x. Far limbs first, darker; the trunk; then the near limbs.
     const chestF = male? 3.3+bu*0.20 : 3.0+bu*0.05;
     const backX  = -(male? 3.6 : 3.2);
@@ -15103,16 +15149,18 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V97 · ⚭ the RHUNKORSKI DOMOK — on the Rkai coast a husband may wed an older woman (5–10 years his senior; booty FAT or bigger, bust BIG or more) by licence of the Mastery of Love for 2,400 taliks: the Manning Wife, ruler of the house. She commands the armies (her own muster, +8% in war) and runs the estate (+30%); he keeps no concubines; she fills the quota herself — three a month, “come here, honey”, a fine when three months lapse · 👗 her wardrobe: the Command Coat, the Ruling Gown, the House Dress, the Muster Suit and the Quota Robe, each its own garment and regalia, in an HD portrait on her card · 🏛 fading medallions fade as one piece; title words no longer run together';
+const BUILD_STAMP='V98 · 🧬 ONE NEW BODY, EVERYWHERE — the game canvas draws at up to 4× its old grain (sharp in every scene, with an automatic cap for slow machines); her and him rebuilt from the bone out: shaped, shaded limbs with real hands and feet, a teardrop bust, the classical high round seat (Kallipygos and the Pompeian walls, not a droopy egg), a new face and hair on the shared expression table, skin ramps per culture, and every size setting scaling smoothly. The woohoos are on it — every position, the culture ones and the kanvek included — with a seat and bust that follow the stroke a beat late, flatten where he presses, blush and sweat as it heats; his length redrawn (shape, head, rim, veins); the villa, the walking figures, the bend, the drench and the body map (front, back, side, at 2× and on the same body by default) all use it, so a wife looks like the same woman everywhere.';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
-    bluntBody:false,      // the chart draws the real game model instead of the diagram
+    bluntBody:true,       // the chart draws the real game model instead of the diagram (🧬 V98: the default)
     blunt:false,          // and the marriage cards say what they mean
     rkUnlocked:false,     // THE RKRAI SHORE — a secret fourth world, typed into being in Settings
     classicBodies:false}; // ⚔ the body template: OFF draws the woohoo's figures everywhere; ON is the old block rig
   try{ return Object.assign(d, JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')); }catch(e){ return d; } })();
 function saveSettings(){ try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(SETTINGS)); }catch(e){} }
+/* 🧬 (V98) the new body is the chart's default: an old save that had the diagram gets the real figure once (the button still switches back) */
+if(!SETTINGS.v98real){ SETTINGS.v98real=true; SETTINGS.bluntBody=true; saveSettings(); }
 /* 📏 THE SIZE SWITCH. IMPOSSIBLE (cheats only) is a step past IMMENSE — 22–26in on a 70in frame — since
    V46; V41 had it comic, 26–34. Either taste can play: Settings flips the top rung of the ladder. */
 /* the faces that make sense for a night, in the order the door offers them */
@@ -32622,6 +32670,7 @@ function drawBendFig(c, x, y, w, k, Q){
   const GARM = RKS? skin : RKD? hexOf(Q.hide) : hexOf(Q.dress);
   const GHi  = RKS? sLit : mixHex(GARM,'#ffffff',0.30), GSh=RKS? sSh : mixHex(GARM,'#120a06',0.40);
   const LEAF='#4a7a34', LEAFHI='#7cb050', LEAFSH='#243f1a';
+  const HP=hbPal(skin), GP=RKS? HP : hbPal(GARM), HBT=(typeof performance!=='undefined'? performance.now()/16 : 0);   // 🧬 (V98) the new body's skin, and her cloth lit the same way
   const bu=Q.bu, be=Q.be, wa=Q.wa, lg=Q.lg, hq=Q.hq;
   // ---- the pose, off one number ----
   const kk = RKD? Math.pow(clamp(k,0,1),0.72) : sstep(0,1,clamp(k,0,1));
@@ -32674,64 +32723,85 @@ function drawBendFig(c, x, y, w, k, Q){
     return [[Hx[0],Hx[1],3.4+be*0.20],[mid[0],mid[1],2.9+be*0.10],[Kx[0],Kx[1],2.0],[calf[0],calf[1],2.3],[Ax[0],Ax[1],1.2]]; };
   const foot=(dx,col)=>{ const f=ell(A[0]+dx+2.0, -1.0, 2.9, 1.15, 0); oc.fillStyle=col; oc.fill(f);
     oc.fillStyle='#6a4426'; oc.fillRect(A[0]+dx-0.6,-0.6,5.2,0.7); oc.fillStyle='#8a6a3a'; oc.fillRect(A[0]+dx+0.8,-2.2,0.7,1.8); };
-  { const p=capsule(legPts(1.8)); lit(p, sSh, rgbA(skin,0.5), rgbA(sDeep,0.5)); foot(1.8, sSh); }
+  { const Lg={hip:add(H,[1.8,0]), K:add(K,[1.8,0]), ank:add(A,[1.8,0])}; hbLegF(oc, Lg, 3.3+be*0.18, be, lg, HP, {far:true}); hbFoot(oc, Lg, true, 0, HP, {far:true}); }
   const armFrom=(S0,dark)=>{ let aA=Math.PI-0.10-0.26*kk, aF=aA-0.18*kk;
     if(PZ){ const ta=dark? PZ.arm2 : PZ.arm; if(ta){ aA=aA+(ta[0]-aA)*PU; aF=aF+(ta[1]-aF)*PU; } }
     const E=add(S0,V(aA,10.5)), Wr=add(E,V(aF,9.2)), Hd=add(Wr,V(aF,2.2));
-    const p=capsule([[S0[0],S0[1],1.7],[E[0],E[1],1.25],[Wr[0],Wr[1],0.95]]);
-    lit(p, dark? sSh : skin, dark? rgbA(skin,0.4) : rgbA(sLit,0.7), rgbA(sDeep,0.45));
-    const h=ell(Hd[0],Hd[1],1.35,1.7,aF); oc.fillStyle= dark? sSh : skin; oc.fill(h); };
+    hbArm(oc, S0, E, Wr, HP, {far:dark, curl:0.30, reach:Hd}, false); };
   armFrom(add(Sh,[1.4,-0.6]), true);
   // ---- 2. the near leg ----
-  { const p=capsule(legPts(0)); lit(p, skin, rgbA(sLit,0.75), rgbA(sDeep,0.45)); foot(0, skin);
-    line([[K[0]-0.8,K[1]+0.6],[K[0]+0.8,K[1]+0.9]], rgbA(sDeep,0.45), 0.6); }            // the back of the knee
+  const LGN={hip:H, K:K, ank:A}, LNm=hbLegF(oc, LGN, 3.4+be*0.20, be, lg, HP, {}); hbFoot(oc, LGN, true, 0, HP, {});
   // ---- 3. the seat: two masses behind the hip, where the thighs and trunk meet ----
   const rs=(3.0+be*0.55)*(1+SJ*0.03)*(1-SQZ*0.07);
   const thighDir=(()=>{ const d=[K[0]-H[0],K[1]-H[1]], m=Math.hypot(d[0],d[1])||1; return [d[0]/m,d[1]/m]; })();
   let sd=[-(tB[0]+thighDir[0])+nB[0]*0.35, -(tB[1]+thighDir[1])+nB[1]*0.35];
   { const m=Math.hypot(sd[0],sd[1])||1; sd=[sd[0]/m, sd[1]/m]; }
   const SC=add(H,[sd[0]*rs*0.55+TRK*0.4, sd[1]*rs*0.55+SJ*0.35]), sRot=Math.atan2(sd[1],sd[0]);
-  const seatFar =ell(SC[0]+tB[0]*1.4, SC[1]+tB[1]*1.4, rs*0.92, rs*0.86, sRot);
-  const seatNear=ell(SC[0], SC[1], rs, rs*0.94, sRot);
-  lit(seatFar, sSh, rgbA(skin,0.5), rgbA(sDeep,0.5));
-  lit(seatNear, skin, rgbA(sLit,0.85), rgbA(sDeep,0.45), 1.3);
+  /* 🍑 (V98) THE SEAT IS THE NEW BODY'S: high and round, out of the hollow of her back and tucked into the thigh,
+     stretched round as she folds — not two balls. SC/rs/sd are unchanged, so the join and the slap still land on it. */
+  const arch = RKD? 1.0 : 0.6;                                 // the small of the back dips further on the coast
+  const bw=[3.9+be*0.25, 2.6-arch*0.6+1.6*kk, 2.4+(10-wa)*0.10+1.4*kk, 3.0+bu*0.06+0.4*kk, 2.8];   // back offsets at the stations
+  const fw=[3.2+be*0.12, 2.5+(10-wa)*0.16+1.6*kk, 2.3+(10-wa)*0.12+1.4*kk, 2.9+bu*0.10+0.4*kk, 2.4]; // belly offsets
+  const ts=[0.02,0.30,0.50,0.76,1.0];
+  const bwAt=(t)=>{ if(t<=ts[0]) return bw[0]; for(let i=1;i<ts.length;i++) if(t<=ts[i]) return bw[i-1]+(bw[i]-bw[i-1])*(t-ts[i-1])/(ts[i]-ts[i-1]); return bw[4]; };
+  const zOf=(q)=>((q[0]-H[0])*tB[0]+(q[1]-H[1])*tB[1])/Lb;
+  /* the seat's outline: down her own back line from the waist, then out round the shelf, the curve and the fold —
+     one S, as on the body everywhere else (its root no longer stands up off her back as a point) */
+  const seatRing=(seat, back)=>{ const S=hbSeatLocal(seat), G=hbGluteArc(seat).slice(1), z0=zOf(G[0]);
+    const B=back? [0.44,0.38,0.32,0.26,0.20,0.14].filter(t=>t>z0+0.07).map(t=>at(t,bwAt(t))) : [];
+    return B.concat(G, [S.L(-0.80,-0.40), S.L(-0.86,0.50)]); };
+  const SEATB={SC, rs, sd, up:tB, bent:kk, lift:0.12}, SEATF={SC:[SC[0]-sd[0]*rs*0.14+tB[0]*0.35, SC[1]-sd[1]*rs*0.14+tB[1]*0.35], rs:rs*0.95, sd, up:tB, bent:kk, lift:0.12};
+  const seatFar=hbSmooth(seatRing(SEATF,false)), seatNear=hbSmooth(seatRing(SEATB,true));
+  const seatPaint=(lc)=>{ const u=hbN(sd), SL=hbSeatLocal(SEATB).L, v=hbN([SL(0,1)[0]-SL(0,0)[0], SL(0,1)[1]-SL(0,0)[1]]);
+    hbShadeRound(lc, seatNear, [SC[0]+u[0]*rs*0.10, SC[1]+u[1]*rs*0.10], rs*1.08, HP, {});
+    lc.save(); lc.clip(seatNear);
+    const fl=[SC[0]-v[0]*rs*1.02+u[0]*rs*0.25, SC[1]-v[1]*rs*1.02+u[1]*rs*0.25], g=lc.createRadialGradient(fl[0],fl[1],0,fl[0],fl[1],rs*0.75);
+    g.addColorStop(0,rgbA(HP.deep,0.55*(1-kk*0.6))); g.addColorStop(1,rgbA(HP.deep,0)); lc.fillStyle=g; lc.fillRect(fl[0]-rs*2,fl[1]-rs*2,rs*4,rs*4);
+    const gl=[SC[0]+u[0]*rs*0.35+v[0]*rs*0.38, SC[1]+u[1]*rs*0.35+v[1]*rs*0.38], g2=lc.createRadialGradient(gl[0],gl[1],0,gl[0],gl[1],rs*0.42);
+    g2.addColorStop(0,rgbA('#fffaf2',0.38)); g2.addColorStop(1,rgbA('#fffaf2',0)); lc.fillStyle=g2; lc.fillRect(gl[0]-rs,gl[1]-rs,rs*2,rs*2);
+    lc.restore();
+    hbLine(lc, hbGluteArc(SEATB).slice(2), rgbA(HP.line,0.5), 0.30, true);
+    if(kk<0.5) hbLine(lc, [SL(0.50,-0.86), SL(0.05,-0.94), SL(-0.40,-0.84)], rgbA(HP.deep,0.6*(1-kk*2)), 0.32, true); };
+  const seatOver=()=>{ const u=hbN(sd), box=hbBox(seatRing(SEATB,true), 3), A0=[SC[0]-u[0]*rs*0.62, SC[1]-u[1]*rs*0.62], v=hbRot(u);
+    hbWithLayer(oc, box, (lc)=>seatPaint(lc), (lc)=>hbFadeMask(lc, hbAdd(A0,v,rs*2), hbAdd(A0,v,-rs*2), u, rs*0.55, box)); };
+  if(opt.bare || opt.lifted) hbShadeRound(oc, seatFar, SEATF.SC, rs*0.95*1.08, HP, {far:true});   // (under a long gown the far one never shows)
+  seatPaint(oc);
   /* VOLUME. A flat fill with a rim reads as a disc; what makes it read as a
      curve is the gloss where the surface faces the lamp (up and back), and
      the crease underneath where the seat folds onto the thigh. Both are
      drawn over whatever covers it — cloth pulled taut, or her. */
   const seatShape=(hiCol, loCol)=>{
-    const gx=SC[0]-rs*0.30+sd[0]*rs*0.18, gy=SC[1]-rs*0.42+sd[1]*rs*0.18;
+    const u=hbN(sd); let v=hbN(tB); const dv=u[0]*v[0]+u[1]*v[1]; v=hbN([v[0]-u[0]*dv, v[1]-u[1]*dv]);
+    const L=(a2,b2)=>[SC[0]+u[0]*a2*rs+v[0]*b2*rs, SC[1]+u[1]*a2*rs+v[1]*b2*rs];
     oc.save(); oc.clip(seatNear);
-    const g=oc.createRadialGradient(gx,gy,0.2,gx,gy,rs*0.75);
-    g.addColorStop(0,rgbA(hiCol,0.95)); g.addColorStop(0.5,rgbA(hiCol,0.35)); g.addColorStop(1,rgbA(hiCol,0));
+    const gl=L(0.30,0.42), g=oc.createRadialGradient(gl[0],gl[1],0.2,gl[0],gl[1],rs*0.80);
+    g.addColorStop(0,rgbA(hiCol,0.85)); g.addColorStop(0.5,rgbA(hiCol,0.30)); g.addColorStop(1,rgbA(hiCol,0));
     oc.fillStyle=g; oc.fillRect(SC[0]-rs*2,SC[1]-rs*2,rs*4,rs*4);
-    const u=[SC[0]+thighDir[0]*rs*0.95, SC[1]+thighDir[1]*rs*0.95];              // the underside
-    const g2=oc.createRadialGradient(u[0],u[1],0.2,u[0],u[1],rs*0.9);
-    g2.addColorStop(0,rgbA(loCol,0.75)); g2.addColorStop(1,rgbA(loCol,0));
+    const fl=L(0.25,-1.0), g2=oc.createRadialGradient(fl[0],fl[1],0.2,fl[0],fl[1],rs*0.9);
+    g2.addColorStop(0,rgbA(loCol,0.70)); g2.addColorStop(1,rgbA(loCol,0));
     oc.fillStyle=g2; oc.fillRect(SC[0]-rs*2,SC[1]-rs*2,rs*4,rs*4);
     oc.restore();
-    // the crease: a short arc where it meets the back of the thigh
-    const a0=Math.atan2(thighDir[1],thighDir[0]);
-    oc.strokeStyle=rgbA(loCol,0.85); oc.lineWidth=0.7; oc.beginPath();
-    oc.ellipse(SC[0],SC[1], rs*0.98, rs*0.92, sRot, a0-sRot-0.55, a0-sRot+0.45); oc.stroke(); };
-  seatShape(sLit, sDeep);
+    hbLine(oc, [L(0.62,-0.92), L(0.10,-1.03), L(-0.30,-0.92)], rgbA(loCol,0.75*(1-kk*0.5)), 0.55, true); };
   // ---- 4. the trunk: hip to shoulder, arched ----
-  const arch = RKD? 1.0 : 0.6;                                 // the small of the back dips further on the coast
-  const bw=[3.9+be*0.25, 2.6-arch*0.6+1.6*kk, 2.4+(10-wa)*0.10+1.4*kk, 3.0+bu*0.06+0.4*kk, 2.8];   // back offsets at the stations
-  const fw=[3.2+be*0.12, 2.5+(10-wa)*0.16+1.6*kk, 2.3+(10-wa)*0.12+1.4*kk, 2.9+bu*0.10+0.4*kk, 2.4]; // belly offsets
-  const ts=[0.02,0.30,0.50,0.76,1.0];
   const back=ts.map((t,i)=>at(t, bw[i])), front=ts.map((t,i)=>at(t,-fw[i]));
   const trunk=smooth(back.concat(front.slice().reverse()));
   // ---- 5. what she is wearing over the trunk and the seat ----
   const bareAll = !!opt.bare, lifted=!!opt.lifted && !bareAll;
-  lit(trunk, GARM, rgbA(GHi,0.9), rgbA(GSh,0.8));
+  const halfAt=(t0,above)=>{ const m=at(t0,0), n=above? tB : [-tB[0],-tB[1]], q=hbRot(tB), P=new Path2D();
+    P.moveTo(m[0]+q[0]*90, m[1]+q[1]*90); P.lineTo(m[0]-q[0]*90, m[1]-q[1]*90); P.lineTo(m[0]-q[0]*90+n[0]*90, m[1]-q[1]*90+n[1]*90); P.lineTo(m[0]+q[0]*90+n[0]*90, m[1]+q[1]*90+n[1]*90); P.closePath(); return P; };
+  if(opt.bare || (opt.lifted && !opt.bare)){
+    oc.save(); oc.clip(halfAt(0.36,true)); hbShade(oc, trunk, at(0.5,0), tB, 4.6, GP); hbEdge(oc, trunk, GP, 0.30, 0.5); oc.restore();
+    const box=hbBox([at(-0.1,bw[0]+3), at(-0.1,-fw[0]-3), at(0.42,bw[1]+3), at(0.42,-fw[1]-3)], 3);
+    hbWithLayer(oc, box, (lc)=>{ lc.save(); lc.clip(halfAt(0.36,false)); hbShade(lc, trunk, at(0.18,0), tB, 4.6, HP); { const ex=new Path2D(); ex.rect(-200,-200,400,400); ex.addPath(seatNear); lc.clip(ex,'evenodd'); } hbEdge(lc, trunk, HP, 0.30, 0.45); lc.restore(); },
+      (lc)=>hbFadeMask(lc, at(0.0,-fw[0]-2), at(0.0,bw[0]+2), tB, 2.6, box)); }
+  else { hbShade(oc, trunk, at(0.5,0), tB, 4.6, GP); hbEdge(oc, trunk, GP, 0.30, 0.5); }
   if(opt.top){                                                 // the upper is OFF: from the waist up, her
     const upper=smooth([at(0.36,bw[1]+0.3), at(0.5,bw[2]+0.1), at(0.76,bw[3]+0.1), at(1.0,bw[4]+0.1),
                         at(1.0,-fw[4]-0.1), at(0.76,-fw[3]-0.1), at(0.5,-fw[2]-0.1), at(0.36,-fw[1]-0.3)]);
-    lit(upper, skin, rgbA(sLit,0.8), rgbA(sDeep,0.4)); }
+    hbShade(oc, upper, at(0.7,0), tB, 4.2, HP); }
   else if(RKD && !RKS){                                        // the scoop: the front of the chest is skin
     const sc=smooth([at(0.70,-fw[3]*0.35), at(0.82,-fw[3]*1.05), at(0.99,-fw[4]*1.02), at(0.99,-0.2), at(0.86,0.4)]);
-    lit(sc, skin, rgbA(sLit,0.7), rgbA(sDeep,0.35)); }
+    hbShade(oc, sc, at(0.85,-fw[3]*0.6), tB, 2.6, HP); }
   // the skirt: over the seat and down the back of her thighs, riding up as she folds
   const Lsk = RKD? ((RKC&&RKC.len)||14)*0.55 + 7 : Lt+Ls-1;      // how far it falls, standing, from the hip
   const ride = RKD? (RKC&&RKC.back!==undefined? 0.50+RKC.back*0.45 : 0.62) : 0.46;
@@ -32740,10 +32810,7 @@ function drawBendFig(c, x, y, w, k, Q){
     /* PUSHED UP OVER HER BACK. It gathers at the small of it in a roll, with
        the folds bunched into it, and everything under it is her. */
     const low=smooth([at(0.02,bw[0]), at(0.20,bw[1]*0.9+bw[0]*0.1), at(0.36,bw[1]+0.2), at(0.36,-fw[1]-0.2), at(0.20,-fw[1]), at(0.02,-fw[0])]);
-    lit(low, skin, rgbA(sLit,0.8), rgbA(sDeep,0.4));
-    lit(seatNear, skin, rgbA(sLit,0.85), rgbA(sDeep,0.45), 1.3); seatShape(sLit, sDeep);
-    oc.strokeStyle=rgbA(sDeep,0.55); oc.lineWidth=0.6; oc.beginPath();
-    oc.moveTo(SC[0]-sd[0]*rs*0.9, SC[1]-sd[1]*rs*0.9); oc.lineTo(SC[0]+sd[0]*rs*0.6+tB[0]*0.5, SC[1]+sd[1]*rs*0.6+tB[1]*0.5); oc.stroke();
+    seatOver();
     const r1=at(0.30,bw[1]+2.4), r2=at(0.52,bw[2]+2.0), r3=at(0.52,-fw[2]-0.8), r4=at(0.30,-fw[1]-1.0);
     const roll=smooth([r1, at(0.41,bw[1]+3.2), r2, r3, at(0.41,-fw[1]-1.2), r4]);
     if(RKS) lit(roll, LEAF, rgbA(LEAFHI,0.8), rgbA(LEAFSH,0.8));
@@ -32758,8 +32825,8 @@ function drawBendFig(c, x, y, w, k, Q){
       const dx=b0[0]-a0[0], dy=b0[1]-a0[1], m=Math.hypot(dx,dy)||1;
       const nx=-dy/m, ny=dx/m;                 // the normal toward the BACK of the leg
       return [px0+nx*(r0+0.7)*side, py0+ny*(r0+0.7)*side]; };
-    const seatPts=[]; for(let i=0;i<=8;i++){ const an=sRot-1.9+i*(3.4/8);
-      seatPts.push([SC[0]+Math.cos(an)*(rs+0.6), SC[1]+Math.sin(an)*(rs*0.94+0.6)]); }
+    const GS=hbGluteArc(SEATB).slice(1), zW=Math.max(0.30, zOf(GS[0])+0.05);
+    const seatPts=GS.map(q=>{ const d=hbN([q[0]-SC[0],q[1]-SC[1]]); return [q[0]+d[0]*0.6, q[1]+d[1]*0.6]; }).reverse();   // 👗 (V98) cut to her seat
     /* THE COAST'S CUT IS SHORT. Bent over, it rides up and its hem runs
        ACROSS her seat: the top of it is under cloth, the lower curve of it
        and the backs of her thighs are her. It used to be drawn like the
@@ -32776,8 +32843,8 @@ function drawBendFig(c, x, y, w, k, Q){
       // the chord's two ends: the outer one (away from her body) first, after the arc
       const outer = (e1[0]-H[0])*sd[0]+(e1[1]-H[1])*sd[1] > (e2[0]-H[0])*sd[0]+(e2[1]-H[1])*sd[1] ? e1 : e2, inner = outer===e1? e2 : e1;
       chordA=outer; chordB=inner; hemFrontC=Math.min(hemFront, 2.2+(1-rv)*4);
-      sk=[ at(0.30, bw[1]+0.5) ].concat(arc, [outer, inner, legAt(Math.max(hemFrontC,1),-1), at(0.08,-fw[0]-0.4), at(0.30,-fw[1]-0.4)]);
-    } else sk=[ at(0.30, bw[1]+0.5) ].concat(seatPts.reverse(),
+      sk=[ at(zW, bwAt(zW)+0.5) ].concat(arc, [outer, inner, legAt(Math.max(hemFrontC,1),-1), at(0.08,-fw[0]-0.4), at(0.30,-fw[1]-0.4)]);
+    } else sk=[ at(zW, bwAt(zW)+0.5) ].concat(seatPts.reverse(),
       hemBack>1? [legAt(hemBack*0.5,1)] : [],
       [legAt(Math.max(hemBack,0.5),1), legAt(Math.max(hemFront,1),-1),
        legAt(Math.max(hemFront,1)*0.5,-1), at(0.08,-fw[0]-0.4), at(0.30,-fw[1]-0.4)]);
@@ -32806,17 +32873,15 @@ function drawBendFig(c, x, y, w, k, Q){
         line([q, add(q,[thighDir[0]*1.7, thighDir[1]*1.7])], rgbA(i%2? GSh : GARM,0.95), 0.6); }                 // the fringe
       // the lower curve of her, now it is out: the gloss on it and the crease under it
       oc.save(); const bare=P2(); bare.rect(-200,-200,400,400); bare.addPath(skirt); oc.clip(bare,'evenodd');
-      seatShape(sLit, sDeep); oc.restore(); }
+      oc.restore(); }
     else {
-      lit(skirt, GARM, rgbA(GHi,0.95), rgbA(GSh,0.85), 1.2);
+      hbShade(oc, skirt, add(H,[thighDir[0]*3,thighDir[1]*3]), thighDir, rs*1.15, GP); hbEdge(oc, skirt, GP, 0.30, 0.5);
       seatShape(mixHex(GHi,'#ffffff',0.25), GSh);                   // taut over it, so it takes the light
       /* the cloth pulled taut over the seat, and where it lets go under it the
          folds hang toward the hem — short, and only below the curve */
       { const under=[SC[0]-sd[0]*0+thighDir[0]*rs*0.85, SC[1]+thighDir[1]*rs*0.85];
         for(let i=0;i<3;i++){ const d=Math.max(2,hemBack)*(0.45+i*0.2);
           line([[under[0]+(i-1)*1.2, under[1]], legAt(d, 0.55+i*0.2)], rgbA(GSh,0.55), 0.55); } }
-      // and the cloth follows the line between them, a little
-      line([add(SC,[-sd[0]*rs*0.2+tB[0]*0.6, -sd[1]*rs*0.2+tB[1]*0.6]), add(SC,[sd[0]*rs*0.75+tB[0]*0.6, sd[1]*rs*0.75+tB[1]*0.6])], rgbA(GSh,0.45), 0.5);
       // the hem — a lip, and on a noble gown the gold
       line([legAt(Math.max(hemBack,0.5),1), legAt(Math.max(hemFront,1),-1)], Q.noble&&!RKD? '#e8c34a' : rgbA(GSh,0.95), 1.0); }
   }
@@ -32829,11 +32894,9 @@ function drawBendFig(c, x, y, w, k, Q){
        is, and below the waist it is her: the hips, the small of the back,
        down into the seat. */
     const low=smooth([at(0.02,bw[0]), at(0.20,bw[1]*0.9+bw[0]*0.1), at(0.36,bw[1]+0.2), at(0.36,-fw[1]-0.2), at(0.20,-fw[1]), at(0.02,-fw[0])]);
-    lit(low, skin, rgbA(sLit,0.8), rgbA(sDeep,0.4));
     line([at(0.36,bw[1]+0.3), at(0.36,-fw[1]-0.3)], rgbA(GSh,0.9), 0.8);          // where the bodice stops
-    lit(seatNear, skin, rgbA(sLit,0.85), rgbA(sDeep,0.45), 1.3); seatShape(sLit, sDeep);   // and the seat, over it
-    oc.strokeStyle=rgbA(sDeep,0.55); oc.lineWidth=0.6; oc.beginPath();              // the cleft between them
-    oc.moveTo(SC[0]-sd[0]*rs*0.9, SC[1]-sd[1]*rs*0.9); oc.lineTo(SC[0]+sd[0]*rs*0.6+tB[0]*0.5, SC[1]+sd[1]*rs*0.6+tB[1]*0.5); oc.stroke(); }
+    seatOver();                                                                   // and the seat, over it, one skin
+  }
   /* ❦ AND IF SHE IS CARRYING, it hangs under her when she folds over — under
      the dress while she has it on, and her when she does not */
   { const PMb=femPregMonth(w);
@@ -32851,7 +32914,7 @@ function drawBendFig(c, x, y, w, k, Q){
     const rot=Math.atan2(hd[1],hd[0]);
     const one=(off,dark)=>{
       const c0=[Bp[0]+hd[0]*rb*0.78+tB[0]*off+BX*0.4+RK2*1.3, Bp[1]+hd[1]*rb*0.78+tB[1]*off-RK2*0.5];
-      const p=ell(c0[0],c0[1], rb*(1.02+0.22*kk), rb*0.90, rot);                       // longer as it hangs
+      const BBp=hbBreastPath(c0, rb, hd, tB, Math.max(0,hd[1]), 0), p=BBp.p;             // 🧬 (V98) the new body's teardrop, longer as it hangs
       const bareP = (RKS||opt.top)? 1 : !RKD? 0 : (RKC&&RKC.neck==='lace')? 0.72 : 0.60;   // how much of it is skin
       if(RKD && bareP>0 && bareP<1){
         /* THE COAST CUP. A small cup holds the hanging tip; above it she is
@@ -32859,7 +32922,7 @@ function drawBendFig(c, x, y, w, k, Q){
            edge is lace, scalloped, and the cloth gathers into it. The far
            one is the same, in shade. */
         const sk0=dark? sSh : skin, skHi=dark? rgbA(skin,0.5) : rgbA(sLit,0.9), skLo=rgbA(sDeep,dark? 0.6 : 0.42);
-        lit(p, sk0, skHi, skLo);
+        hbShadeRound(oc, p, c0, rb*1.05, HP, {far:dark});
         if(!dark){ const gx=c0[0]-hd[0]*rb*0.35-Math.sin(rot)*rb*0.30, gy=c0[1]-hd[1]*rb*0.35+Math.cos(rot)*rb*0.30;
           oc.save(); oc.clip(p); const g=oc.createRadialGradient(gx,gy,0.1,gx,gy,rb*0.8);
           g.addColorStop(0,rgbA(mixHex(sLit,'#ffffff',0.25),0.85)); g.addColorStop(1,rgbA(sLit,0));
@@ -32882,7 +32945,8 @@ function drawBendFig(c, x, y, w, k, Q){
             const qm=[cx2+Math.sin(rot)*fm*rb-hd[0]*0.8, cy2-Math.cos(rot)*fm*rb-hd[1]*0.8];
             oc.save(); oc.clip(p); oc.strokeStyle=laceC; oc.lineWidth=0.55; oc.beginPath(); oc.moveTo(q0[0],q0[1]); oc.quadraticCurveTo(qm[0],qm[1],q1[0],q1[1]); oc.stroke(); oc.restore(); } }
         return; }
-      lit(p, dark? GSh : (bareP>=1? skin : GARM), dark? rgbA(GARM,0.6) : rgbA(bareP>=1? sLit : GHi,0.9), rgbA(dark? sDeep : GSh,0.7));
+      if(bareP>=1) hbBreast(oc, c0, rb, hd, tB, Math.max(0,hd[1]), 0, HP, {far:dark, cover:!!RKS});
+      else { hbShadeRound(oc, p, c0, rb*1.05, GP, {far:dark}); hbEdge(oc, p, GP, 0.28, dark? 0.3 : 0.5); }
       if(bareP>0 && bareP<1 && !dark){
         /* the scoop: the half nearest her chest is skin, the cloth cups the rest,
            with a hem where it starts — the standing sprite's new bust, hanging */
@@ -32895,20 +32959,13 @@ function drawBendFig(c, x, y, w, k, Q){
       if(RKS && !dark){ const lf=ell(c0[0]+hd[0]*rb*0.3,c0[1]+hd[1]*rb*0.3, rb*0.85, rb*0.62, rot);
         lit(lf, LEAF, rgbA(LEAFHI,0.8), rgbA(LEAFSH,0.8)); line([[c0[0],c0[1]],[c0[0]+hd[0]*rb*1.1,c0[1]+hd[1]*rb*1.1]], LEAFSH, 0.5); } };
     one(1.8, true); one(0, false);
-    line([add(Bp,[hd[0]*0.6,hd[1]*0.6]), add(Bp,[hd[0]*rb*1.6+tB[0]*0.9, hd[1]*rb*1.6+tB[1]*0.9])], rgbA(sDeep,0.35), 0.5);
   }
   // ---- 7. the neck and the head — mostly upright, looking at what she is after ----
   const Nk=add(Sh,V(aN,2.8)), HC=add(Nk,V(aN*0.55,4.6));
-  { const p=capsule([[Sh[0],Sh[1],1.6],[Nk[0],Nk[1],1.4]]); lit(p, skin, rgbA(sLit,0.6), rgbA(sDeep,0.4)); }
+  hbNeck(oc, Sh, Nk, tB, 1.5, 1.35, HP);
+  const aH=aN*0.55, csH=Math.cos(aH), snH=Math.sin(aH), RpH=(dx,dy)=>[HC[0]+dx*csH-dy*snH, HC[1]+dx*snH+dy*csH];
   const cut=Q.cut||'loose', long=(cut==='loose'||cut==='braid'||cut==='bangs'||cut==='tower'||cut==='veil');
-  // gravity: the length of her hair hangs straight DOWN off the back of her head
-  { const fall=(long? 6+hq*0.9 : 2+hq*0.3)*(0.35+0.65*kk) + (long? 2 : 0);
-    const r0=[HC[0]-2.2, HC[1]-2.4], wdt=long? 4.2 : 3.0, sw=RK2*1.8-HU*2.2;       // it swings with the beat
-    const p=smooth([[r0[0]-wdt*0.55, r0[1]], [r0[0]+wdt*0.6, r0[1]-0.6], [r0[0]+wdt*0.4+sw*0.5, r0[1]+fall*0.7],
-                    [r0[0]+0.4+sw, r0[1]+fall], [r0[0]-wdt*0.4+sw*0.8, r0[1]+fall*0.8]]);
-    lit(p, hair, rgbA(hHi,0.8), rgbA(hSh,0.8));
-    for(let i=0;i<3;i++) line([[r0[0]-1.2+i*1.3, r0[1]+1],[r0[0]-1.0+i*1.25, r0[1]+fall*0.85]], rgbA(hHi,0.55), 0.45);
-    if(cut==='braid') for(let i=1;i<5;i++) line([[r0[0]-1.2, r0[1]+fall*i/5],[r0[0]+1.4, r0[1]+fall*i/5+0.8]], rgbA(hSh,0.9), 0.6); }
+  hbHairF(oc, RpH, aH, hair, cut, hq, [0,1], csH, snH, HBT, RK2-HU, true);              // 🧬 (V98) what falls hangs straight down
   // the near arm, reaching down — drawn over the bust and the hair
   armFrom(add(Sh,[-0.6,0.4]), false);
   // ---- 8. HER HEAD, IN PROFILE — the same way his is drawn, not a box ----
@@ -32916,38 +32973,10 @@ function drawBendFig(c, x, y, w, k, Q){
      vector body: a square of skin with a slab of side-hair over the front
      of it. Now it is a lit profile — brow, nose, lips, chin — tilted with
      her neck, under a lit cap of her own cut, with her expression. */
-  { const aH=aN*0.55, cs=Math.cos(aH), sn=Math.sin(aH);
-    const Rp=(dx,dy)=>[HC[0]+dx*cs-dy*sn, HC[1]+dx*sn+dy*cs];
-    const face=smooth([[-4.0,-1.2],[-2.6,-4.5],[1.3,-4.7],[3.5,-2.3],[3.9,-0.4],[4.6,0.7],[3.9,1.3],[4.0,2.2],[3.6,2.6],[3.8,3.2],
-                       [2.8,4.5],[1.6,4.7],[-0.6,4.4],[-3.2,2.6]].map(q=>Rp(q[0],q[1])));
-    lit(face, skin, rgbA(sLit,0.85), rgbA(sDeep,0.42));
-    const EX = FACE_EX[opt.expr||Q.expr||'flat'] || FACE_EX.flat;                          // 😋 the shared table
-    // the ear, if the cut leaves it out
-    if(!long) lit(ell(...Rp(-0.9,0.4), 1.0, 1.5, aH), mixHex(skin,sSh,0.4), rgbA(sLit,0.5), rgbA(sDeep,0.5));
-    // the eye: white, iris, a lash line, the lid by the expression
-    const E0=Rp(2.3,-0.6);
-    if(EX.shut){ line([Rp(1.5,-0.5),Rp(2.4,-1.1),Rp(3.2,-0.5)], mixHex(hair,'#000000',0.3), 0.6); }
-    else { oc.fillStyle='#f4eee6'; oc.fill(ell(E0[0],E0[1],0.95,0.62,aH));
-      oc.fillStyle='#2a1a10'; oc.fill(ell(...Rp(2.75,-0.55),0.5,0.58,aH));
-      if(EX.lid>0.15){ oc.fillStyle=mixHex(skin,sSh,0.35); oc.fill(ell(...Rp(2.3,-1.05+EX.lid*0.25),1.1,0.35+EX.lid*0.35,aH)); }
-      line([Rp(1.2,-1.1),Rp(2.4,-1.35),Rp(3.5,-1.0),Rp(3.9,-1.3)], '#1a0e08', 0.55); }          // lashes, flicked
-    line([Rp(1.0,-2.3+(EX.brow<0? 0 : -EX.brow*0.4)),Rp(3.4,-2.1-EX.brow*0.35+(EX.brow<0? -EX.brow*0.55 : 0))], mixHex(hair,'#000000',0.2), 0.55);   // the brow
-    // the mouth: lips, parted, bitten, smiling, down
-    { const m0=Rp(3.55,2.35), mc=Rp(2.6,2.4-EX.smile*0.55), lipC=mixHex(skin,'#b83a4a',0.55);
-      if(EX.open>0.25){ oc.fillStyle='#4a1a1e'; oc.fill(ell(...Rp(3.2,2.4),0.55,0.35+EX.open*0.35,aH)); }
-      line([m0, mc], lipC, 0.75);
-      oc.fillStyle=lipC; oc.fill(ell(...Rp(3.55,2.0),0.45,0.32,aH)); oc.fill(ell(...Rp(3.45,2.85),0.5,0.34,aH));   // upper and lower lip
-      if(EX.bite){ oc.fillStyle='#f4efe4'; oc.fillRect(Rp(3.1,2.5)[0], Rp(3.1,2.5)[1]-0.2, 0.9, 0.45); } }
-    if(opt.blush>0){ oc.fillStyle='rgba(236,88,116,'+(0.50*clamp(opt.blush,0,1)).toFixed(2)+')'; oc.fill(ell(...Rp(1.5,1.2),1.5,0.9,aH)); }
-    faceFxProfile(oc, Rp, EX, (typeof performance!=='undefined'? performance.now()/16 : 0), true);
-    // HER CUT: a lit cap over the crown and the back of the head, the fringe if she wears one, the knot if she pins it
-    const hc=smooth([[-4.5,1.9],[-4.4,-2.8],[-1.6,-5.5],[1.6,-5.4],[3.7,-3.2],[2.4,-3.1],[0.4,-2.6],[-1.4,-1.0],[-1.8,1.4],[-2.6,3.6]].map(q=>Rp(q[0],q[1])));
-    lit(hc, hair, rgbA(hHi,0.85), rgbA(hSh,0.8));
-    line([Rp(-3.0,-3.8),Rp(-0.4,-5.0),Rp(1.8,-4.6)], rgbA(hHi,0.7), 0.5);                   // the shine along the crown
-    if(cut==='bangs') lit(smooth([[0.8,-4.6],[3.6,-3.4],[3.9,-1.8],[2.2,-2.2],[0.6,-2.6]].map(q=>Rp(q[0],q[1]))), hair, rgbA(hHi,0.8), rgbA(hSh,0.7));
-    if(cut==='tower'||cut==='bun') lit(ell(...Rp(-3.6,-4.6),2.3,2.0,aH), hair, rgbA(hHi,0.85), rgbA(hSh,0.8));
-    if(cut==='veil'){ const vc=hexOf(Q.dress||'#c8b8a0'); lit(smooth([[-4.9,3.2],[-4.8,-3.2],[-1.8,-6.0],[1.8,-5.8],[3.2,-4.0],[0.4,-3.6],[-2.2,-1.0],[-2.8,4.4]].map(q=>Rp(q[0],q[1]))), vc, rgbA(mixHex(vc,'#ffffff',0.3),0.8), rgbA(mixHex(vc,'#000000',0.4),0.7)); }
-  }
+  { const EX = FACE_EX[opt.expr||Q.expr||'flat'] || FACE_EX.flat;                          // 😋 the shared table
+    hbHeadF(oc, RpH, aH, HP, EX, hair, cut, hq, opt.blush||0, HBT, long);                    // 🧬 (V98) her head is the one she has everywhere
+    faceFxProfile(oc, RpH, EX, HBT, true);
+    hbHairF(oc, RpH, aH, hair, cut, hq, [0,1], csH, snH, HBT, RK2-HU, false); }
   oc.restore();
   // ---- 9. SNAP TO PIXELS: a crisp silhouette, like every other sprite in the room ----
   if(SS<=1){ const im=oc.getImageData(0,0,128*SS,104*SS), d=im.data;                  // (🖥 V98: drawn finer than 1:1, it keeps its soft edge)
@@ -33156,14 +33185,19 @@ function drawMateFig(bk, fr, M){
       const dir=[Math.cos(ang), Math.sin(ang)], droop=(1-lp.lift)*1.2;
       const mid=add(R,[dir[0]*shown*0.5, dir[1]*shown*0.5+droop*0.4]), tip=add(R,[dir[0]*shown, dir[1]*shown+droop]);
       { const pc=[R[0]-0.8, R[1]+2.0+(1-lp.lift)*0.4], pr=2.1+M.lenIn*0.05, pp=ell(pc[0], pc[1], pr, 2.0+M.lenIn*0.05, 0);   // the pair, round and shaded (🧬 V98)
-        hbShadeRound(oc, pp, pc, pr*1.05, hbPal(mixHex(hexOf(L.skin||'#caa06a'),'#5a2a1a',0.18)), {}); hbEdge(oc, pp, hbPal(L.skin||'#caa06a'), 0.22, 0.5);
-        oc.save(); oc.clip(pp); hbLine(oc, [[pc[0]+0.1,pc[1]-pr*0.8],[pc[0]-0.2,pc[1]],[pc[0]+0.1,pc[1]+pr*0.8]], rgbA(sDeep,0.35), 0.22, true); oc.restore(); }
+        oc.save();                                                                                       // it hangs partly behind his near thigh
+        if(typeof LNm!=='undefined' && LNm && LNm.path){ const cl=new Path2D(); cl.rect(pc[0]-40,pc[1]-40,80,80); cl.addPath(LNm.path); oc.clip(cl,'evenodd'); }
+        hbShadeRound(oc, pp, pc, pr*1.05, hbPal(mixHex(hexOf(L.skin||'#caa06a'),'#5a2a1a',0.22)), {}); hbEdge(oc, pp, hbPal(L.skin||'#caa06a'), 0.18, 0.35);
+        oc.save(); oc.clip(pp); hbLine(oc, [[pc[0]+0.1,pc[1]-pr*0.8],[pc[0]-0.2,pc[1]],[pc[0]+0.1,pc[1]+pr*0.8]], rgbA(sDeep,0.30), 0.20, true); oc.restore();
+        oc.restore(); }
       if(shown>1.5){
         const full=shown>=lenPx-0.1, sh2=full? shown : Math.min(lenPx, shown+dia*0.9);       // clipped: it runs on under her outline, so she closes over it
         const tipB=full? add(R,[dir[0]*shown, dir[1]*shown+droop]) : add(R,[dir[0]*sh2, dir[1]*sh2]);
         shaftPaint(oc, R, tipB, dia, skin, sLit, sDeep, {tip:full, flush:lp.flush, rim:full}); }
-      { const hp=ell(R[0]-0.6, R[1]-1.5, 2.0, 1.3, aT); oc.fillStyle=rgbA(hair,0.85); oc.fill(hp);                                 // and what is at the root
-        for(let k=0;k<6;k++){ const a0=[R[0]-2.2+k*0.65, R[1]-1.0], a1=[R[0]-2.0+k*0.7, R[1]-2.4+Math.abs(k-2.5)*0.25]; hbLine(oc, [a0,a1], rgbA(k%2? hHi : hSh,0.55), 0.18, true); } }
+      { const hc=[R[0]-0.7, R[1]-1.3], g=oc.createRadialGradient(hc[0],hc[1],0,hc[0],hc[1],2.3);                                 // and a soft tuft at the root
+        g.addColorStop(0,rgbA(mixHex(hair,skin,0.25),0.75)); g.addColorStop(0.6,rgbA(mixHex(hair,skin,0.45),0.35)); g.addColorStop(1,rgbA(hair,0));
+        oc.fillStyle=g; oc.beginPath(); oc.ellipse(hc[0],hc[1],2.3,1.6,aT,0,7); oc.fill();
+        for(let k=0;k<7;k++){ const a0=[R[0]-2.1+k*0.55, R[1]-0.7], a1=[a0[0]+0.25*Math.sin(k*1.7), R[1]-1.9+Math.abs(k-3)*0.2]; hbLine(oc, [a0,a1], rgbA(k%2? hHi : hSh,0.35), 0.12, true); } }
       M._tip=add(R,[dir[0]*lenPx, dir[1]*lenPx]); M._lenSeg={R:R.slice(), dir, shown, dia, lenPx}; }
     M._root=R;
     // ---- WHAT HE IS WEARING, and how it comes off ----
@@ -33414,6 +33448,8 @@ function drawFemFig(bk, fr, F){
       const seatExtB=(y)=>{ const dy=y-SC[1]; return Math.abs(dy)<sRy? SC[0]-Math.sqrt(Math.max(0,1-(dy/sRy)**2))*sRx : Infinity; };
       const zs=((SC[0]-H[0])*tB[0]+(SC[1]-H[1])*tB[1])/Lb, sDepth=((SC[0]-H[0])*nB[0]+(SC[1]-H[1])*nB[1])+sRx;
       const seatB=(z)=> Math.max(0, sDepth-bwAt(zs))*Math.exp(-Math.pow((z-zs)/(rs*0.95/Lb),2));
+      const SPf=SEAT_I? hbSeatProfile(SEAT_I, H, tB, nB, Lb, bwAt) : null;                    // 👗 (V98) cut to the seat she actually has
+      const seatExtB2=SPf? SPf.seatExtB : seatExtB, seatB2=SPf? SPf.seatB : seatB;
       let bustB=()=>0, bustZ=0.72;
       if(BG){ const c0=BG.c0n; bustZ=((c0[0]-H[0])*tB[0]+(c0[1]-H[1])*tB[1])/Lb;
         const ext=((c0[0]-H[0])*nF[0]+(c0[1]-H[1])*nF[1])+BG.rb*1.02, dep=Math.max(0, ext-fwAt(bustZ));
@@ -33423,9 +33459,9 @@ function drawFemFig(bk, fr, F){
       const zY=(z)=>H[1]+(-z)*(fl-2.2-H[1]);
       const outline=(zA,zB,flareK)=>{ const back=[], front=[], N=Math.max(4, Math.ceil((zB-zA)/0.045));
         for(let i=0;i<=N;i++){ const z=zB-(zB-zA)*i/N;
-          if(z>=0){ back.push(at(z, bwAt(z)+seatB(z)+0.8)); front.push(at(z, -(fwAt(z)+bustB(z)+0.8))); }
+          if(z>=0){ back.push(at(z, bwAt(z)+seatB2(z)+0.8)); front.push(at(z, -(fwAt(z)+bustB(z)+0.8))); }
           else { const y=zY(z), xs=[legX(LN,y), legX(LF,y)].filter(v=>v!==null), fl2=(-z)*flareK;
-            const xb=Math.min(seatExtB(y)-0.8, H[0]-bwAt(0.02)*0.9, ...xs.map(v=>v-2.8))-fl2;
+            const xb=Math.min(seatExtB2(y)-0.8, H[0]-bwAt(0.02)*0.9, ...xs.map(v=>v-2.8))-fl2;
             const xf=Math.max(H[0]+fwAt(0.02)*0.9, ...xs.map(v=>v+2.8))+fl2;
             back.push([xb,y]); front.push([xf,y]); } }
         const bb=back[back.length-1], fb=front[front.length-1];
@@ -42393,10 +42429,10 @@ function lakWifeDraw(x, FY, dir, T, fn){
    drags at the hip, a running film of water, and what is left on her as glossy splats with trickles running off them. */
 let _LAKHEM=null;
 function lakWet(c, x, FY, dir, lvl, T){
-  const fade=0.06+0.94*clamp((G.lakLeft||0)/6000,0,1), bk=-dir, top=FY-80, tf=c.getTransform(), sc=tf.a||1;
+  const fade=0.06+0.94*clamp((G.lakLeft||0)/6000,0,1), bk=-dir, top=FY-80, tf=(typeof gfxDevM==='function')? gfxDevM(c) : c.getTransform(), sc=Math.hypot(tf.a,tf.b)||1, RAW=(typeof GFX_O!=='undefined' && c===ctx);   // V98: soak her at the canvas's true grain, not the old world pixels
   const X0=Math.floor(x-28), Y0=top-2, RW=56, RH=86;
   const dx=Math.round(tf.e+X0*sc), dy=Math.round(tf.f+Y0*sc), dw=Math.max(1,Math.round(RW*sc)), dh=Math.max(1,Math.round(RH*sc));
-  let im=null; try{ im=c.getImageData(dx,dy,dw,dh); }catch(e){ return; }
+  let im=null; try{ im=RAW? GFX_O.gid.call(c,dx,dy,dw,dh) : c.getImageData(dx,dy,dw,dh); }catch(e){ return; }
   const d=im.data, W0=(G&&G.wife)||{}, rgb=(h)=>{ const n=parseInt(String(hexOf(h)).slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; };
   const SK=rgb(W0.skin||'#d8a87a'), DR=rgb(W0.dress||'#8a2a3a'), HR=rgb(W0.hair||'#2a1a10');
   const cd=(r,g,b,C)=>{ const s=r+g+b+1, S=C[0]+C[1]+C[2]+1; return Math.abs(r/s-C[0]/S)*900+Math.abs(g/s-C[1]/S)*900+Math.abs(b/s-C[2]/S)*900+Math.abs(s-S)*0.18; };
@@ -42417,7 +42453,7 @@ function lakWet(c, x, FY, dir, lvl, T){
         if(py>hemY && rowT>0.45){ hemY=py; } if(rowT>0.45 && py>=hemY-1){ hemL=Math.min(hemL,px2); hemR=Math.max(hemR,px2); } }
       else {                                                                                                        // WET SKIN: a sheen, brightest on the lit edge
         const sh=(back<1.4? 0.30 : back<3? 0.12 : 0.04)*K; d[i]=r+(255-r)*sh; d[i+1]=g+(250-g)*sh; d[i+2]=b+(246-b)*sh; } } }
-  try{ c.putImageData(im,dx,dy); }catch(e){}
+  try{ if(RAW) GFX_O.pid.call(c,im,dx,dy); else c.putImageData(im,dx,dy); }catch(e){}
   _LAKHEM=(hemY>=0)? {y:(dy+hemY-tf.f)/sc, x0:(dx+hemL-tf.e)/sc, x1:(dx+hemR-tf.e)/sc} : null;
   // vector work, in game units, only on her
   const G2x=(px2)=>(dx+px2-tf.e)/sc, G2y=(py)=>(dy+py-tf.f)/sc, rowAt=(wy)=>clamp(Math.round((wy*sc+tf.f)-dy),0,dh-1);
@@ -42431,7 +42467,7 @@ function lakWet(c, x, FY, dir, lvl, T){
     c.globalAlpha=0.38*fade; c.strokeStyle='#1a1028'; c.lineWidth=0.7; c.beginPath(); c.moveTo(e-bk*0.8,wy); c.quadraticCurveTo(e-bk*len*0.5,wy+cv,e-bk*len,wy+cv*0.4); c.stroke();
     c.globalAlpha=0.32*fade; c.strokeStyle='#eaf4ff'; c.lineWidth=0.5; c.beginPath(); c.moveTo(e-bk*1.2,wy+0.9); c.quadraticCurveTo(e-bk*len*0.5,wy+cv+0.9,e-bk*(len-1),wy+cv*0.4+0.9); c.stroke(); });
   // a film of water running down her
-  for(let k=0;k<4;k++){ const yy=top+6+((((T||0)*0.35)+k*22)%72), e0=backEdge(yy), e1=frontEdge(yy); if(e0===null||e1===null) continue; c.globalAlpha=0.10*fade; c.fillStyle='#e4f2ff'; c.fillRect(Math.min(e0,e1),yy,Math.abs(e1-e0)+1,1.6); }
+  for(let k=0;k<4;k++){ const yy=top+6+((((T||0)*0.35)+k*22)%72), e0=backEdge(yy), e1=frontEdge(yy); if(e0===null||e1===null) continue; const g=c.createLinearGradient(0,yy-1.6,0,yy+2.4); g.addColorStop(0,'rgba(228,242,255,0)'); g.addColorStop(0.45,'rgba(236,246,255,1)'); g.addColorStop(1,'rgba(228,242,255,0)'); c.globalAlpha=0.09*fade; c.fillStyle=g; c.fillRect(Math.min(e0,e1)-1,yy-1.6,Math.abs(e1-e0)+2,4); }
   for(let i=0;i<10;i++){ const yy=top+8+_lh(i,2)*62, e0=backEdge(yy), e1=frontEdge(yy); if(e0===null||e1===null) continue; const xx=e0+(e1-e0)*(0.15+_lh(i+31,2)*0.7), hh=2+_lh(i+61,2)*6;
     c.globalAlpha=(0.22+0.14*Math.sin((T||0)*0.05+i))*fade; c.strokeStyle='#eaf4ff'; c.lineWidth=0.45; c.beginPath(); c.moveTo(xx,yy); c.lineTo(xx+0.3,yy+hh); c.stroke(); }
   // what is left on her: glossy splats where it landed, each with its trickle
@@ -53657,6 +53693,15 @@ function drawBridePortrait(cnv,b,bare,preg){
   const c=cnv.getContext('2d'); c.imageSmoothingEnabled=false;
   const CW=cnv.width,CH=cnv.height;
   if(bare) c.clearRect(0,0,CW,CH);
+  /* 🧬 (V98) THE BARE PLATE IS THE NEW BODY — in profile, feet where the old plate had them and the same height, so a
+     commission's crop (her face, her bust, her booty) still lands on it; and she is the same woman as in the villa */
+  if(bare && !b.male && typeof drawFemFig==='function'){
+    c.save();
+    try{ c.imageSmoothingEnabled=true; c.translate(CW/2,CH-3); const s=Math.min(CW,CH)/74; c.scale(s,s);
+      const P=femWalkPose(b,{mode:'idle',t:0},-1.5,0), ex=(b._expr&&FACE_EX[b._expr])? b._expr : 'flat';
+      drawFemFig(c, c, Object.assign({look:b, floor:0, t:0, expr:ex, blush:(ex==='flush'? 0.6 : 0), preg:preg||0}, P));
+      c.restore(); return; }
+    catch(e){ c.restore(); c.clearRect(0,0,CW,CH); } }
   else {
   // backdrop: noble = purple-draped marble alcove; peasant = plaster wall + window
   const bg=c.createLinearGradient(0,0,0,CH);
@@ -85604,6 +85649,34 @@ function gfxDevM(c){ return (c===ctx)? GFX_O.get.call(c) : c.getTransform(); }
 function gfxDevIdentity(c){ if(c===ctx) GFX_O.set.call(c,1,0,0,1,0,0); else c.setTransform(1,0,0,1,0,0); }
 function gfxForce(S){ GFX_FORCE=S||0; }
 function gfxInfo(){ return {S:GFX_S, cap:GFX_CAP, ema:+GFX_EMA.toFixed(1), on:GFX_ON}; }
+/* =====================================================================
+   🖥 THE SAME GRAIN FOR A CANVAS ON A PAGE (the body map first). The canvas keeps answering its logical size —
+   width, height, transforms, read-backs — while its backing carries k device pixels to each of them.
+   ===================================================================== */
+function hdCanvas(cnv){
+  if(cnv.__hd) return cnv.__hd;
+  const PW=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'width'), PH=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,'height');
+  const st={k:1, lw:PW.get.call(cnv), lh:PH.get.call(cnv)};
+  Object.defineProperty(cnv,'width',{configurable:true, get(){ return st.lw; }, set(v){ st.lw=+v; PW.set.call(cnv, Math.round(st.lw*st.k)); }});
+  Object.defineProperty(cnv,'height',{configurable:true, get(){ return st.lh; }, set(v){ st.lh=+v; PH.set.call(cnv, Math.round(st.lh*st.k)); }});
+  const C=cnv.getContext('2d'), mat=(a)=>(a instanceof DOMMatrixReadOnly)? a : new DOMMatrix([a.a??a.m11??1, a.b??a.m12??0, a.c??a.m21??0, a.d??a.m22??1, a.e??a.m41??0, a.f??a.m42??0]);
+  C.setTransform=function(a,b,c2,d,e,f){ const S=st.k; if(a===undefined||a===null) return GFX_O.set.call(this,S,0,0,S,0,0);
+    if(typeof a==='object'){ const m=mat(a); return GFX_O.set.call(this,S*m.a,S*m.b,S*m.c,S*m.d,S*m.e,S*m.f); } return GFX_O.set.call(this,S*a,S*b,S*c2,S*d,S*e,S*f); };
+  C.resetTransform=function(){ return GFX_O.set.call(this, st.k,0,0,st.k,0,0); };
+  C.getTransform=function(){ const m=GFX_O.get.call(this), S=st.k; return new DOMMatrix([m.a/S,m.b/S,m.c/S,m.d/S,m.e/S,m.f/S]); };
+  C.getImageData=function(sx,sy,sw,sh){ const S=st.k; if(S===1) return GFX_O.gid.apply(this, arguments);
+    const w=Math.max(1,Math.round(sw)), h=Math.max(1,Math.round(sh)), BW=w*S, BH=h*S, big=GFX_O.gid.call(this, Math.round(sx*S), Math.round(sy*S), BW, BH), out=new ImageData(w,h), o=Math.floor(S/2);
+    for(let y=0;y<h;y++){ const by=Math.min(BH-1,y*S+o)*BW; for(let x=0;x<w;x++){ const i=(y*w+x)*4, j=(by+Math.min(BW-1,x*S+o))*4; out.data[i]=big.data[j]; out.data[i+1]=big.data[j+1]; out.data[i+2]=big.data[j+2]; out.data[i+3]=big.data[j+3]; } }
+    return out; };
+  const hit=(fn)=>function(...a){ const S=st.k; if(typeof a[0]==='object'){ a[1]*=S; a[2]*=S; } else { a[0]*=S; a[1]*=S; } return fn.apply(this, a); };
+  C.isPointInPath=hit(GFX_O.ipp); C.isPointInStroke=hit(GFX_O.ips);
+  const dev=(D)=>({ configurable:true, get(){ return D.get.call(this)/st.k; }, set(v){ D.set.call(this, (+v||0)*st.k); } });
+  Object.defineProperty(C,'shadowBlur',dev(GFX_D.sb)); Object.defineProperty(C,'shadowOffsetX',dev(GFX_D.sx)); Object.defineProperty(C,'shadowOffsetY',dev(GFX_D.sy));
+  st.fit=()=>{ let k=2; try{ const r=cnv.getBoundingClientRect(); if(r.width>0) k=clamp(Math.round(r.width*(window.devicePixelRatio||1)/st.lw*1.25),2,3); }catch(e){}
+    if(k!==st.k){ st.k=k; PW.set.call(cnv, Math.round(st.lw*k)); PH.set.call(cnv, Math.round(st.lh*k)); }
+    GFX_O.set.call(C, st.k,0,0,st.k,0,0); };
+  cnv.__hd=st; return st; }
+{ const _d=drawBodyMap; drawBodyMap=function(cnv, w, view, tms){ try{ if(cnv && cnv.getContext) hdCanvas(cnv).fit(); }catch(e){} return _d.apply(this, arguments); }; }
 
 /* ⟦/V98HD⟧ */
 /* ⟦V98BODY⟧ */
@@ -85776,7 +85849,7 @@ function hbLegF(oc, Lg, hr, be, lg, P, o){
 function hbLegM(oc, Lg, hr, P, o, kid){
   const mr=3.35, kr=2.25, cr=2.85, ar=1.35, k=kid? 0.82 : 1;
   const prof=(t)=>{ if(t<=1){ const r=hbKey([[0,hr],[0.3,hr*0.93],[0.6,mr],[0.88,kr*1.08],[1,kr]],t)*k;
-      return [r*hbKey([[0,0.94],[0.35,1.10],[0.75,1.04],[1,1.10]],t), r*hbKey([[0,1.04],[0.5,0.98],[1,0.90]],t)]; }
+      return [r*hbKey([[0,0.94],[0.35,1.10],[0.75,1.04],[1,1.10]],t), r*hbKey([[0,0.66],[0.22,0.82],[0.5,0.98],[1,0.90]],t)]; }   // (the back of the thigh is under the seat at the top)
     const u=t-1, r=hbKey([[0,kr],[0.10,kr*1.04],[0.24,cr],[0.50,cr*0.84],[0.84,ar*1.12],[1,ar]],u)*k;
     return [r*hbKey([[0,1.0],[0.15,0.78],[0.3,0.62],[0.7,0.82],[1,0.92]],u), r*hbKey([[0,0.98],[0.22,1.42],[0.5,1.20],[1,1.05]],u)]; };
   const Lm=hbLimb(Lg.hip, Lg.K, Lg.ank, prof, 9, 10);
@@ -85869,9 +85942,9 @@ function hbSeat(oc, SC, rs, sd, up, bent, P, o){
   g2.addColorStop(0,rgbA('#fffaf2',0.38+(o.sweat||0)*0.3)); g2.addColorStop(1,rgbA('#fffaf2',0)); oc.fillStyle=g2; oc.fillRect(gl[0]-rs,gl[1]-rs,rs*2,rs*2);
   oc.restore();
   /* its outline only where it meets the room — the outer curve and the fold — never across her back */
-  const R=rs, L=(a,b)=>[SC[0]+u[0]*a*R+v[0]*b*R, SC[1]+u[1]*a*R+v[1]*b*R];
-  hbLine(oc, [L(0.36,0.92), L(0.86,0.48), L(1.02,0.0), L(0.93,-0.52), L(0.62,-0.92), L(0.10,-1.03), L(-0.30,-0.92)], rgbA(P.line,0.5), 0.30, true);
-  if(bent<0.5) hbLine(oc, [L(0.55,-0.95), L(0.05,-1.02), L(-0.42,-0.86)], rgbA(P.deep,0.6*(1-bent*2)), 0.32, true);          // the crease
+  const seat={SC, rs, sd, up, bent, J:o.J, lift:0.12}, SL=hbSeatLocal(seat).L;                // (V98) on its own outline, not a circle round it
+  hbLine(oc, hbGluteArc(seat).slice(2), rgbA(P.line,0.5), 0.30, true);
+  if(bent<0.5) hbLine(oc, [SL(0.50,-0.86), SL(0.05,-0.94), SL(-0.40,-0.84)], rgbA(P.deep,0.6*(1-bent*2)), 0.32, true);          // the crease
   return p; }
 /* ---- HER BUST ---- a teardrop on the chest wall: a flat upper slope, a full lower curve, the nipple at its point, hanging where gravity says */
 function hbBreastPath(c0, rb, hd, upT, hang, up){
@@ -86176,6 +86249,80 @@ function hbDrop(oc, x, y, r, a){
   oc.strokeStyle='rgba(60,24,14,'+(0.18+0.12*a).toFixed(2)+')'; oc.lineWidth=Math.max(0.06,r*0.16); oc.stroke(p);
   oc.fillStyle='rgba(120,50,30,'+(0.14*a+0.05).toFixed(2)+')'; oc.beginPath(); oc.ellipse(x+r*0.15, y+r*0.55, r*0.55, r*0.32, 0, 0, 7); oc.fill();
   oc.fillStyle='rgba(255,255,255,'+(0.6+0.35*a).toFixed(2)+')'; oc.beginPath(); oc.ellipse(x-r*0.35, y-r*0.05, r*0.24, r*0.34, -0.3, 0, 7); oc.fill(); }
+/* =====================================================================
+   👗 the clothes are cut to the new seat: how far it stands out from her back at each height up her trunk (z), and where
+   its back edge is at each height on the screen (y) — read off the very outline the body draws
+   ===================================================================== */
+function hbSeatPoly(seat){ const S=hbSeatLocal(seat); return hbGluteArc(seat).concat([S.L(-0.80,-0.40), S.L(-0.86,0.50)]); }
+function hbSeatProfile(seat, H, tB, nB, Lb, bwAt){
+  const P=hbSeatPoly(seat), n=P.length;
+  const cutAt=(f, v)=>{ const out=[]; for(let i=0;i<n;i++){ const a=P[i], b=P[(i+1)%n], fa=f(a)-v, fb=f(b)-v;
+      if(fa===fb || fa*fb>0) continue; const t=fa/(fa-fb); out.push([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]); } return out; };
+  const zOf=(p)=>((p[0]-H[0])*tB[0]+(p[1]-H[1])*tB[1])/Lb, back=(p)=>(p[0]-H[0])*nB[0]+(p[1]-H[1])*nB[1];
+  return { seatB:(z)=>{ const X=cutAt(zOf, z); if(!X.length) return 0; return Math.max(0, Math.max(...X.map(back))-bwAt(Math.max(0,z))); },
+           seatExtB:(y)=>{ const X=cutAt((p)=>p[1], y); return X.length? Math.min(...X.map(p=>p[0])) : Infinity; } }; }
+/* =====================================================================
+   🍆 V98 — HIS LENGTH, drawn to the same standard as the rest of him
+   Same root, same tip, same girth as before (so the join, the camera and the tests are where they were):
+   a gentle natural curve, a shaft that fills at the middle and narrows at the neck, and the head — the rim
+   standing a little proud of the shaft, rounding to the tip, flushed with how far along he is and glossy where
+   the lamp catches it — with the shadow under the rim, the line along the underside and two soft raised veins.
+   ===================================================================== */
+shaftPaint=function(oc, a, b, dia, skin, sLit, sDeep, O){ O=O||{};
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<0.4) return;
+  const d=[(b[0]-a[0])/L,(b[1]-a[1])/L], ang=Math.atan2(d[1],d[0]), s=(d[0]>=0)? 1 : -1;   // −s·y is screen-up
+  const P=hbPal(skin), r0=Math.max(0.5,dia*0.5), tip=!!O.tip, fl=clamp(O.flush===undefined? 0.5 : O.flush,0,1);
+  const gL=tip? Math.min(L*0.40, dia*1.02) : 0, sL=Math.max(0.3, L-gL);
+  const bend=-s*Math.min(L*0.03, r0*0.45), cy=(x)=>bend*Math.sin(Math.PI*clamp(x/L,0,1));
+  const rw=(x)=>{ const t=clamp(x/sL,0,1); return r0*(1.0+0.05*Math.sin(Math.PI*t)-(tip? 0.10*hbSm(0.80,1.0,t) : 0)); };
+  const N=12, top=[], bot=[];
+  for(let i=0;i<=N;i++){ const x=sL*i/N; top.push([x, cy(x)-rw(x)]); bot.push([x, cy(x)+rw(x)]); }
+  oc.save(); oc.translate(a[0],a[1]); oc.rotate(ang); oc.lineJoin='round'; oc.lineCap='round';
+  /* the shaft */
+  const shaft=new Path2D(); shaft.moveTo(top[0][0],top[0][1]); for(const q of top.slice(1)) shaft.lineTo(q[0],q[1]);
+  if(tip){ shaft.lineTo(sL+r0*0.25, cy(sL)-r0*0.55); shaft.lineTo(sL+r0*0.25, cy(sL)+r0*0.55); }
+  else shaft.arc(sL, cy(sL), rw(sL), -Math.PI/2, Math.PI/2);
+  for(const q of bot.slice().reverse()) shaft.lineTo(q[0],q[1]);
+  shaft.arc(0, 0, r0, Math.PI/2, Math.PI*1.5); shaft.closePath();
+  /* the head: the rim proud of the shaft, rounding to the tip */
+  let head=null;
+  if(tip){ const x0=sL, c=cy(L), rr=r0*1.13; head=new Path2D();
+    head.moveTo(x0-r0*0.10, cy(x0)-rr); head.bezierCurveTo(x0+gL*0.30, c-rr*1.04, L-gL*0.22, c-rr*0.74, L, c-rr*0.02);
+    head.bezierCurveTo(L-gL*0.16, c+rr*0.58, x0+gL*0.36, c+rr*0.98, x0-r0*0.10, cy(x0)+rr*0.96);
+    head.bezierCurveTo(x0+r0*0.30, cy(x0)+rr*0.4, x0+r0*0.30, cy(x0)-rr*0.4, x0-r0*0.10, cy(x0)-rr); head.closePath(); }
+  if(O.rim){ oc.strokeStyle=rgbA(sDeep,0.78); oc.lineWidth=0.62; oc.stroke(shaft); if(head) oc.stroke(head); }
+  oc.fillStyle=P.base; oc.fill(shaft);
+  oc.save(); oc.clip(shaft);
+  { const g=oc.createLinearGradient(0,-s*r0*1.05,0,s*r0*1.05);
+    g.addColorStop(0.00,rgbA(P.hi,0.70)); g.addColorStop(0.18,rgbA(P.lit,0.55)); g.addColorStop(0.45,rgbA(P.lit,0)); g.addColorStop(0.62,rgbA(P.ss,0.20));
+    g.addColorStop(0.80,rgbA(P.sh,0.55)); g.addColorStop(0.94,rgbA(P.deep,0.65)); g.addColorStop(1.00,rgbA(P.rim,0.35));
+    oc.fillStyle=g; oc.fillRect(-r0*2,-r0*3,L+r0*4,r0*6); }
+  { const g=oc.createLinearGradient(0,0,sL*0.35,0); g.addColorStop(0,rgbA(P.deep,0.35)); g.addColorStop(1,rgbA(P.deep,0)); oc.fillStyle=g; oc.fillRect(-r0*2,-r0*3,sL*0.4+r0*2,r0*6); }   // into the shadow at the root
+  if(sL>dia*1.4){                                                                                     // two soft veins, raised
+    const vein=(y0,y1,y2,w)=>{ oc.strokeStyle=rgbA(mixHex(P.base,'#5a3a6a',0.35),0.24); oc.lineWidth=Math.max(0.12,dia*w); oc.beginPath(); oc.moveTo(sL*0.06,cy(sL*0.06)+s*r0*y0);
+        oc.bezierCurveTo(sL*0.35,cy(sL*0.35)+s*r0*y1, sL*0.6,cy(sL*0.6)+s*r0*y2, sL*0.9,cy(sL*0.9)+s*r0*(y1*0.5)); oc.stroke();
+      oc.strokeStyle=rgbA(P.hi,0.16); oc.lineWidth=Math.max(0.06,dia*w*0.45); oc.beginPath(); oc.moveTo(sL*0.06,cy(sL*0.06)+s*r0*(y0-0.10));
+        oc.bezierCurveTo(sL*0.35,cy(sL*0.35)+s*r0*(y1-0.10), sL*0.6,cy(sL*0.6)+s*r0*(y2-0.10), sL*0.9,cy(sL*0.9)+s*r0*(y1*0.5-0.10)); oc.stroke(); };
+    vein(-0.05,-0.42,0.08,0.075); vein(0.30,0.12,0.42,0.055); }
+  oc.strokeStyle=rgbA(P.deep,0.20); oc.lineWidth=Math.max(0.10,dia*0.05);                            // the line along the underside
+  oc.beginPath(); oc.moveTo(r0*0.4, cy(r0*0.4)+s*r0*0.78); oc.lineTo(sL-r0*0.2, cy(sL)+s*r0*0.70); oc.stroke();
+  oc.restore();
+  oc.strokeStyle=rgbA(P.line,0.55); oc.lineWidth=Math.max(0.12,dia*0.07); oc.stroke(shaft);
+  if(head){ const gl=mixHex(P.base,'#c4505a',0.30+0.30*fl), glP=hbPal(gl), c=cy(L);
+    oc.fillStyle=gl; oc.fill(head);
+    oc.save(); oc.clip(head);
+    const g=oc.createLinearGradient(0,c-s*r0*1.2,0,c+s*r0*1.2); g.addColorStop(0,rgbA(glP.hi,0.70)); g.addColorStop(0.3,rgbA(glP.lit,0.35)); g.addColorStop(0.55,rgbA(glP.lit,0));
+    g.addColorStop(0.85,rgbA(glP.sh,0.55)); g.addColorStop(1,rgbA(glP.deep,0.6)); oc.fillStyle=g; oc.fillRect(sL-r0,c-r0*3,gL+r0*2,r0*6);
+    const rg=oc.createRadialGradient(sL,c,0,sL,c,r0*1.1); rg.addColorStop(0,rgbA(glP.deep,0.45)); rg.addColorStop(1,rgbA(glP.deep,0)); oc.fillStyle=rg; oc.fillRect(sL-r0*2,c-r0*2,r0*3,r0*4);   // the rim's own shade
+    const hx=sL+gL*0.48, hy=c-s*r0*0.55; oc.fillStyle='rgba(255,248,244,'+(0.55+0.25*fl).toFixed(2)+')'; oc.beginPath(); oc.ellipse(hx,hy,gL*0.26,r0*0.16,0,0,7); oc.fill();   // the gloss
+    oc.fillStyle='rgba(255,255,255,.85)'; oc.beginPath(); oc.arc(hx+gL*0.12,hy,r0*0.07,0,7); oc.fill();
+    oc.restore();
+    oc.strokeStyle=rgbA(glP.line,0.6); oc.lineWidth=Math.max(0.12,dia*0.07); oc.stroke(head);
+    oc.strokeStyle=rgbA(glP.deep,0.75); oc.lineWidth=Math.max(0.14,dia*0.08);                         // the shadow line under the rim
+    oc.beginPath(); oc.moveTo(sL-r0*0.05, cy(sL)-s*r0*0.95); oc.quadraticCurveTo(sL+r0*0.32, cy(sL), sL-r0*0.05, cy(sL)+s*r0*0.95); oc.stroke();
+    oc.strokeStyle=rgbA(glP.deep,0.7); oc.lineWidth=Math.max(0.10,dia*0.05);                          // and the tip
+    oc.beginPath(); oc.moveTo(L-gL*0.05, c-s*r0*0.10); oc.lineTo(L-gL*0.18, c+s*r0*0.18); oc.stroke(); }
+  oc.restore(); };
 
 /* ⟦/V98BODY⟧ */
 window.__SS = { hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),

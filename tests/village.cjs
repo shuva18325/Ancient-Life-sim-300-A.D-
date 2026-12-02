@@ -190,9 +190,12 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
       /* the bust itself: the band from the collarbone to under the bust, across both sides, clear of her face
          (V47: the portrait is the new body, framed crown to thigh, so the band is where that figure's bust is) */
       const d=cv.getContext('2d').getImageData(44,56,60,26).data; let skin=0, nip=0;
-      for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2];
+      /* (V98) a nipple is a blob, not a hairline: count a tone match only where a 2×2 block of them sits, so the
+         1-px outline of an arm lying across the side of her bust is not read as one */
+      const isN=(x,y)=>{ if(x<0||y<0||x>=60||y>=26) return false; const i=(y*60+x)*4; return Math.abs(d[i]-175)+Math.abs(d[i+1]-110)+Math.abs(d[i+2]-93)<26; };
+      for(let i=0;i<d.length;i+=4){ const r=d[i],g=d[i+1],b=d[i+2], x=(i/4)%60, y=Math.floor(i/4/60);
         if(Math.abs(r-230)+Math.abs(g-189)+Math.abs(b-148)<46) skin++;
-        if(Math.abs(r-175)+Math.abs(g-110)+Math.abs(b-93)<26) nip++; }
+        if(isN(x,y) && ((isN(x+1,y)&&isN(x,y+1)&&isN(x+1,y+1)) || (isN(x-1,y)&&isN(x,y-1)&&isN(x-1,y-1)))) nip++; }
       return {skin, nip}; };
     const o={};
     o.rk3=chest(mk('rkrai',3)); o.rk10=chest(mk('rkrai',10)); o.rk10lace=chest(mk('rkrai',10,{rkTitleForced:'bosom'}));
