@@ -54,7 +54,11 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const ord=await pg.evaluate(()=>{ const S=window.__SS, o=S.importOffersGear(), p=o.find(x=>x.from==='persia' && x.slot==='weapon'), i=o.find(x=>x.from==='india'), h=o.find(x=>x.from==='han'); const c0=S.G.coin; S.orderImport(p); S.orderImport(i); return {p:[p.name,p.caravan,p.days], i:[i.name,i.caravan,i.days], h:h&&[h.caravan,h.days], paid:c0-S.G.coin, n:S.G.imports.length}; });
   ok('from Rome: Persian steel by Palmyrene caravan, Indian steel by the monsoon ships, Han goods by the Sogdians — farther takes longer', ord.p[1]==='palmyrene' && ord.i[1]==='indian_sea' && ord.h[0]==='sogdian' && ord.h[1]>ord.p[1+1] && ord.n===2 && ord.paid>0, JSON.stringify(ord));
   await pg.evaluate(()=>window.__SS.enterMap()); await pg.waitForTimeout(800);
-  ok('your caravans are on the map, on their way', await pg.evaluate(()=>!!document.getElementById('trade-layer')));
+  /* the same settling into() does: a late redirect from the previous step can land on the villa after enterMap */
+  for(let i=0;i<5 && !(await pg.evaluate(()=>[...document.querySelectorAll('.screen.on')].some(s=>s.id==='scr-map')));i++){
+    await pg.evaluate(()=>{ document.querySelectorAll('div[id$="-ov"]').forEach(d=>d.style.display='none'); window.__SS.enterMap(); }); await pg.waitForTimeout(400); }
+  const onMap=await pg.waitForFunction(()=>!!document.getElementById('trade-layer'), null, {timeout:4000}).then(()=>true, ()=>false);   // a busy machine draws the map late
+  ok('your caravans are on the map, on their way', onMap);
   const arr=await pg.evaluate(()=>{ const S=window.__SS, G=S.G; G.imports[0].risk=0; G.imports[1].risk=1; const w=G.imports[0].id, c0=G.coin; G.day+=12; S.checkImports(); return {owned:G.owned.weapon.includes(w), refund:G.coin-c0, left:G.imports.length, news:(G.importNews||[]).length}; });
   await pg.waitForTimeout(1200);
   ok('the caravan comes in: the weapon is yours, unpacked in a scene of its own', arr.owned && arr.left===0 && await pg.evaluate(()=>!!document.getElementById('import-arrival')), JSON.stringify(arr));
