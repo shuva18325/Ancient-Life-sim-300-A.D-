@@ -197,9 +197,14 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
        yaw+PI. Counting HUMPS rather than total light, because two masses
        side by side put two peaks across the chest and a bare ribcage — a
        solid of revolution under one lamp — puts at most one. */
+    /* (V98.1) the solid is a real model now: her long hair falls down her back and her arms hang beside it, and both
+       put humps across that row from behind. The question is the BUST, so her hair is pinned up and the row is
+       read inside her arms. */
+    const fullUp=Object.assign({}, full, {hairStyle:'bun'});
     const humps=(yaw)=>{
-      c.clearRect(0,0,320,300); S.drawBody3D(c, full, 160, CY, SC, yaw, {plate:false, compass:false});
-      const y=Math.round(CY-55.2*SC), half=Math.round(7*SC);
+      c.clearRect(0,0,320,300); S.drawBody3D(c, fullUp, 160, CY, SC, yaw, {plate:false, compass:false});
+      const Dm=S.b3Build? S.b3Build(fullUp,false,0).dims : null, yB=Dm? Dm.chestY-0.5-full.body.bust*0.13 : 55.2;   // the row through the middle of her bust, on this body
+      const y=Math.round(CY-yB*SC), half=Math.round(4.6*SC);
       const D=c.getImageData(160-half, y, half*2, 1).data;
       const L=[]; for(let i=0;i<D.length;i+=4)
         L.push(D[i+3]>40? (D[i]*0.3+D[i+1]*0.59+D[i+2]*0.11) : -1);

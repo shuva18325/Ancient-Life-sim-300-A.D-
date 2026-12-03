@@ -20,6 +20,9 @@ const {chromium}=require('playwright');
    // a portrait actually drew something
    o.portrait=[...document.querySelectorAll('#heroes-ov canvas[data-p]')].some(cv=>{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; for(let i=3;i<d.length;i+=16) if(d[i]>0) return true; return false; });
    return o; });
+ /* (V98.1) on a loaded machine the portraits may not have painted the instant the screen opens: look again, once, after a moment */
+ for(let k=0;k<6 && !r.portrait;k++){ await pg.waitForTimeout(500);
+   r.portrait=await pg.evaluate(()=>[...document.querySelectorAll('#heroes-ov canvas[data-p]')].some(cv=>{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; for(let i=3;i<d.length;i+=16) if(d[i]>0) return true; return false; })); }
  ok(r.y0===200, 'the story starts in 200');
  ok(r.lubuLegend, 'Lü Bu, dead at Xiapi in 199, is a legend — not a living man');
  ok(r.log3.some(t=>/Sun Ce/.test(t)) && r.log3.some(t=>/GUANDU/.test(t)), 'in the first days Sun Ce dies and Guandu is fought ('+r.log3.length+' entries)');
