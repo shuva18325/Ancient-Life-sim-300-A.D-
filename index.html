@@ -11174,11 +11174,14 @@ function drawBodyMap(cnv,w,view,tms){
     drawPartPicker(c,cnv,w,view,W2,H2,GUT);
     return;
   }
-  /* 🗺 (V98) THE CHART IS ON THE BODY: the same heat survey, painted onto the real figure instead of balloons */
+  /* 🗺 (V98) THE CHART IS ON THE BODY: the same heat survey, painted onto the real figure instead of balloons
+     🏛 (V98.4) — and by default it is a STATUE: carved in what your station affords, each part finished by its score */
+  STATUE_NOW=null;
   if(view!=='secret' && view!=='eyes' && view!=='spouse' && SETTINGS.chartBalloons!==true){
-    let ok=true; try{ drawHeatFig(c, w, view, bodyMapWalk? ph : undefined, bob, gv, male); }catch(e){ ok=false; console.warn('heat', e); }
+    const STAT = SETTINGS.chartHeat!==true;
+    let ok=true; try{ if(STAT) drawStatueFig(c, w, view, gv, male, {sway, bob}); else drawHeatFig(c, w, view, bodyMapWalk? ph : undefined, bob, gv, male); }catch(e){ ok=false; STATUE_NOW=null; console.warn('chart', e); }
     if(ok){
-      c.fillStyle='rgba(0,0,0,.30)'; c.beginPath(); c.ellipse(0,69,10,2.2,0,0,7); c.fill();
+      if(!STAT){ c.fillStyle='rgba(0,0,0,.30)'; c.beginPath(); c.ellipse(0,69,10,2.2,0,0,7); c.fill(); }
       c.restore();
       if(chartFace() && view!=='back') drawFaceCaption(c, chartFace(), CX, 3);
       drawMapReadout(c,w,W2,H2,GUT,gv,male);
@@ -12208,8 +12211,9 @@ function drawMapReadout(c,w,W2,H2,GUT,gv,male){
   c.textAlign='left';
   partsFor(w).forEach((P,i)=>{
     const y=24+i*21, v=gv(P.id), isImp=v>=IMPOSSIBLE_V, isSec=P.id==='secret';
-    c.fillStyle=isImp?'#ff7ae0':heatColor(v); c.fillRect(W2-GUT,y-9,11,11);
-    c.strokeStyle=isSec?'rgba(255,122,224,.9)':'rgba(0,0,0,.6)'; c.lineWidth=1; c.strokeRect(W2-GUT,y-9,11,11);
+    if(STATUE_NOW){ statueSwatch(c, W2-GUT, y-9, 11, v); if(isSec){ c.strokeStyle='rgba(255,122,224,.9)'; c.lineWidth=1; c.strokeRect(W2-GUT,y-9,11,11); } }
+    else { c.fillStyle=isImp?'#ff7ae0':heatColor(v); c.fillRect(W2-GUT,y-9,11,11);
+    c.strokeStyle=isSec?'rgba(255,122,224,.9)':'rgba(0,0,0,.6)'; c.lineWidth=1; c.strokeRect(W2-GUT,y-9,11,11); }
     c.fillStyle=isSec?'#ff7ae0':'#efe3c2'; c.font='bold 9px Georgia,serif'; c.textAlign='left';
     c.fillText(P.name,W2-GUT+15,y);
     /* IT HAS TO FIT, AND IT HAS TO BE READABLE. The tier was right-aligned
@@ -12221,7 +12225,7 @@ function drawMapReadout(c,w,W2,H2,GUT,gv,male){
     { const tt=partTier(P.id,v,male).toUpperCase();
       const nameW=c.measureText(P.name).width;
       const avail=(W2-8)-(W2-GUT+15+nameW+6);
-      c.fillStyle=isImp?'#ff7ae0':readOn(heatColor(v),0.46); c.textAlign='right';
+      c.fillStyle=isImp?'#ff7ae0': STATUE_NOW? (v>=9? '#f0cc6a' : v>=7? '#f2ead8' : v<=3? '#b8a890' : '#d8ccb4') : readOn(heatColor(v),0.46); c.textAlign='right';
       let fs=9; c.font='bold '+fs+'px Georgia,serif';
       while(c.measureText(tt).width>avail && fs>7){ fs-=0.5; c.font='bold '+fs+'px Georgia,serif'; }
       if(c.measureText(tt).width<=avail) c.fillText(tt,W2-8,y);
@@ -12252,6 +12256,7 @@ function drawMapReadout(c,w,W2,H2,GUT,gv,male){
 }
 // the bottom scale — it owns the last 34px and nothing else is drawn there
 function drawMapScale(c,W2,H2,imp){
+  if(typeof STATUE_NOW!=='undefined' && STATUE_NOW) return statueScale(c,W2,H2,imp);
   c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(0,H2-34,W2,34);
   if(imp){ c.fillStyle='#ff7ae0'; c.font='bold 10px Georgia,serif'; c.textAlign='center';
     c.fillText('⛧ NOT PHYSICALLY POSSIBLE ⛧',W2/2,H2-24); c.textAlign='left'; }
@@ -12466,7 +12471,7 @@ function bmHotspots(cnv, w){
   const SC=Math.min(FW/40,(H2-FOOT-TOP-4)/74), CX=FW*0.5;
   /* the REAL figure is proportioned off its own landmarks, so a click on
      its chest has to be looked up against ITS chest */
-  const A = (SETTINGS && SETTINGS.bluntBody && !bodyMap3D)? realAnchors(w) : male
+  const A = (SETTINGS && (SETTINGS.bluntBody || SETTINGS.chartBalloons!==true) && !bodyMap3D)? realAnchors(w) : male
     ? {face:[0,5], hairq:[0,-3], bust:[0,21], waist:[0,33], booty:[0,17], legs:[0,54], secret:[0,39]}
     : {face:[0,5], hairq:[0,-4], bust:[0,18.6], waist:[0,29], booty:[0,34], legs:[0,54]};
   const parts=partsFor(w);
@@ -13534,6 +13539,17 @@ function openBodyMap(w,back){
     rb.onclick=()=>{ SETTINGS.bluntBody=!SETTINGS.bluntBody; saveSettings();
       bmResetCache(); buildSub(); redraw(); try{sfx('ui');}catch(e){} };
     sv.appendChild(rb);
+    /* 🏛 THE STATUE OR THE HEAT MAP: the diagram is a statue carved in what your house can afford, each part finished
+       by its score; the heat map is still there for anyone who would rather read colours */
+    if(!SETTINGS.bluntBody){
+      const sb=document.createElement('button'); sb.className='btn sm'+(SETTINGS.chartHeat!==true?' gold':'');
+      sb.style.minWidth='112px';
+      sb.textContent = SETTINGS.chartHeat!==true? '🏛 STATUE' : '🌡 HEAT MAP';
+      sb.title = 'STATUE: the figure carved in what your station affords (clay for a humble house, gold for a royal one, '
+               + 'in your own people\'s materials), each part ROUGH-HEWN, SMOOTHED, POLISHED or GILDED by its score. '
+               + 'HEAT MAP: the same scores as colours. Remembered on this device.';
+      sb.onclick=()=>{ SETTINGS.chartHeat = SETTINGS.chartHeat!==true; saveSettings(); bmResetCache(); buildSub(); redraw(); try{sfx('ui');}catch(e){} };
+      sv.appendChild(sb); }
     /* 👗 AND WITH THEIR CLOTHES ON. The real figure was only ever bare or in a
        loincloth; the switch puts on what they actually wear, cut the way
        their people cut it, so the chart can be read against the person you
@@ -15250,7 +15266,7 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
 /* WHICH BUILD IS THIS. Printed on the title screen, in Settings and in the
    corner of the hall — because an old link to an old build looks exactly
    like a fix that did not work. */
-const BUILD_STAMP='V98.3 · 🍑 THE CHEEKS, FROM BEHIND — on the REAL and the NORMAL body map the seat is two round cheeks you can see, carried high and firm the way the ancients carved and painted them (never hanging like bags, from behind or in profile): each filled and lit with its own shelf of light, a deep cleft, the folds under them throwing their shadow on the thighs, swelling past the hips as the score grows; and the chart colours exactly them. (V98.2: the 3D map never stops the game; sculpted, painted faces; the hood without a ring)';
+const BUILD_STAMP='V98.4 · 🏛 THE BODY MAP IS A STATUE — carved in what your house can afford, in your own people\'s materials (Rome: terracotta, limestone, marble, bronze, gold; the Han: grey clay, green glaze, bronze, gilt bronze, jade; the Rkrai: driftwood, antler, soapstone, ivory, amber; and every other people its own), and each part ROUGH-HEWN, SMOOTHED, POLISHED or GILDED by its score: a poor house with a famous seat is a clay figure with a gilded rump. In a niche, on a plinth with the name cut in it, with a lens on the part you pick. The heat map is one button away. (V98.3: the cheeks high and firm, the antique way)';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP; }catch(e){}
 const SETTINGS=(function(){ const d={sound:true,shake:true,difficulty:'normal',
@@ -87261,7 +87277,361 @@ function drawCrowd(){
 }
 
 /* ⟦/V98CROWD⟧ */
-window.__SS = { b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* ⟦V98STATUE⟧ */
+/* =====================================================================
+   🏛 (V98.4) THE CHART IS A STATUE — the survey was a heat map: the same
+   figure tinted part by part, which says "a number" and nothing else. Now
+   the person stands in a niche as a statue, and two things are read off it:
+
+   • WHAT IT IS CARVED IN is your STATION — the house's rank and its money.
+     Every people has its own ladder, from what the poor could afford to what
+     only a king's house commissions: Rome goes terracotta, limestone,
+     marble, bronze, gold; the Han go grey tomb-clay, green glaze, bronze,
+     gilt bronze, jade; the Rkrai shore goes driftwood, antler, soapstone,
+     walrus ivory, amber; and so on round the world.
+   • HOW EACH PART IS FINISHED is its SCORE — left ROUGH-HEWN with the chisel
+     marks still on it, SMOOTHED, POLISHED until it takes the light, or laid
+     with GOLD LEAF. So a poor house with a famous seat is a clay figure with
+     a gilded rump, and an emperor's plain wife is a gold statue with a
+     rough-hewn face — the sculptor was paid to tell the truth.
+   ===================================================================== */
+const STATUE_LADDER = {
+  roman:   ['terracotta','limestone','marble','bronze','gold'],
+  greek:   ['terracotta','limestone','marble','bronze','chrys'],
+  numidian:['terracotta','sandstone','marble','bronze','gold'],
+  egyptian:['mud','limestone','granite','bronze','gold'],
+  persian: ['mud','limestone','greystone','silver','gold'],
+  celt:    ['oak','sandstone','bronze','giltbronze','gold'],
+  germanic:['oak','sandstone','bronze','giltbronze','gold'],
+  rkrai:   ['driftwood','antler','soapstone','ivory','amber'],
+  han:     ['greyclay','glaze','bronze','giltbronze','jade'],
+  korean:  ['greyclay','glaze','bronze','giltbronze','jade'],
+  wa:      ['haniwa','hinoki','lacquer','bronze','gold'],
+  steppe:  ['oak','greystone','bronze','silver','gold'],
+  kushan:  ['terracotta','stucco','schist','bronze','gold'],
+  tamil:   ['terracotta','redsandstone','granite','bronze','gold'],
+};
+/* each material: its colour from shadow to light, its texture, how it takes a polish, and whether it is a metal */
+const STATUE_MAT = {
+  terracotta:  {n:'TERRACOTTA',        c:['#2e140a','#8a4428','#c8704a','#f0b08a'], tex:'speck',  spec:0.10},
+  haniwa:      {n:'HANIWA CLAY',       c:['#2e160a','#94502e','#cc7e56','#f0b896'], tex:'speck',  spec:0.06},
+  greyclay:    {n:'GREY EARTHENWARE',  c:['#1e1c1a','#6a645c','#a8a094','#dcd4c6'], tex:'speck',  spec:0.08},
+  mud:         {n:'SUN-DRIED CLAY',    c:['#24180e','#6e5236','#a88660','#d6bc96'], tex:'speck',  spec:0.04},
+  oak:         {n:'OAK',               c:['#1e1008','#5e3a1e','#946038','#d0a274'], tex:'grain',  spec:0.12},
+  hinoki:      {n:'HINOKI CYPRESS',    c:['#2e2012','#8e6c46','#c8a274','#f4e0bc'], tex:'grain',  spec:0.10},
+  driftwood:   {n:'DRIFTWOOD',         c:['#1e1c1a','#5e5850','#9a9284','#d8d0c0'], tex:'grain',  spec:0.06},
+  antler:      {n:'ANTLER',            c:['#2a2218','#7e6a50','#bca88a','#efe4cc'], tex:'pore',   spec:0.16},
+  soapstone:   {n:'SOAPSTONE',         c:['#121816','#3e4c46','#6e8078','#aebcb4'], tex:'vein',   spec:0.32},
+  ivory:       {n:'WALRUS IVORY',      c:['#2e2416','#a8946e','#dccaa4','#fffbee'], tex:'fine',   spec:0.38},
+  amber:       {n:'AMBER',             c:['#2a0c00','#8a3a06','#d07a14','#ffd884'], tex:'glow',   spec:0.60, trans:0.34},
+  limestone:   {n:'LIMESTONE',         c:['#2a261e','#7e7462','#bcb29c','#eee6d4'], tex:'pit',    spec:0.08},
+  sandstone:   {n:'SANDSTONE',         c:['#2a1e10','#7e6440','#bea072','#ecd8ae'], tex:'strata', spec:0.06},
+  redsandstone:{n:'RED SANDSTONE',     c:['#2a0e08','#7a3a2a','#b4705a','#e4ae96'], tex:'mottle', spec:0.08},
+  marble:      {n:'MARBLE',            c:['#3a3632','#a49e94','#dcd6cc','#fffdf8'], tex:'vein',   spec:0.42},
+  granite:     {n:'GRANITE',           c:['#08080a','#2c2c30','#5a5a60','#a2a2aa'], tex:'salt',   spec:0.55},
+  greystone:   {n:'GREY STONE',        c:['#121416','#44484c','#7c8084','#c0c4c6'], tex:'pit',    spec:0.22},
+  schist:      {n:'GREY SCHIST',       c:['#0e1012','#3a3e42','#6c7074','#aeb2b4'], tex:'strata', spec:0.26},
+  stucco:      {n:'STUCCO',            c:['#3a342c','#9c9282','#d4cab6','#fbf6ea'], tex:'speck',  spec:0.05},
+  glaze:       {n:'GREEN GLAZE',       c:['#081a10','#2a5e38','#5e9a62','#c6e8a8'], tex:'glaze',  spec:0.72},
+  lacquer:     {n:'LACQUER',           c:['#0c0404','#3a0e0a','#7a2618','#d8806a'], tex:'none',   spec:0.88},
+  bronze:      {n:'BRONZE',            c:['#0e0602','#4a2a10','#9a6430','#f8d8a0'], tex:'patina', spec:0.78, metal:1},
+  giltbronze:  {n:'GILT BRONZE',       c:['#1e1204','#7a5418','#c8962e','#ffe6a0'], tex:'worn',   spec:0.86, metal:1},
+  silver:      {n:'SILVER',            c:['#16181e','#5c6068','#a8acb4','#ffffff'], tex:'none',   spec:0.92, metal:1},
+  gold:        {n:'GOLD',              c:['#1a0e00','#6e4a0a','#c8922a','#fff4c4'], tex:'none',   spec:0.98, metal:1},
+  jade:        {n:'JADE',              c:['#04140a','#1e5a36','#4e9a68','#c4ecc8'], tex:'cloud',  spec:0.58, trans:0.38},
+  chrys:       {n:'GOLD AND IVORY',    c:['#2e2416','#a8946e','#dccaa4','#fffbee'], tex:'fine',   spec:0.40},
+};
+const STATUE_HOUSE=['A HUMBLE HOUSE','A DECENT HOUSE','A GOOD HOUSE','A RICH HOUSE','A ROYAL HOUSE'];
+/* the niche each people stands its statues in: back wall, its rim, and a band of colour */
+const STATUE_NICHE = {
+  roman:['#4a1612','#7a2a20','#c8b48e'], greek:['#26303a','#3e4c5a','#d8d0bc'], numidian:['#4a2a16','#6e4024','#d0b48a'],
+  egyptian:['#3a2a16','#5e4424','#2e6a8a'], persian:['#10203e','#1e3a6a','#c8a44a'], celt:['#22180e','#3a2a1a','#8a6a3e'],
+  germanic:['#22180e','#3a2a1a','#8a6a3e'], rkrai:['#1a1e22','#2e3640','#9ac0d0'], han:['#140808','#2a0e0a','#a8241a'],
+  korean:['#140808','#2a0e0a','#a8241a'], wa:['#1e140c','#33241a','#c8a24a'], steppe:['#2e2016','#4a3424','#b08850'],
+  kushan:['#22242a','#383c44','#b8b0a0'], tamil:['#3a140c','#5e2416','#d8a04a'] };
+let STATUE_NOW=null, STATUE_FORCE=null;                                    // set while the chart draws a statue: the readout and the scale follow it
+const STATUE_CACHE=new Map();
+
+/* ---- the house's station, 0..4: rank and money both, money weighing a little more — the sculptor is paid in coin ---- */
+function statueTier(){
+  let rank=0, hw=0;
+  try{ rank=effectiveRank(); }catch(e){}
+  try{ hw=houseWealth(); }catch(e){}
+  const wt = hw<14? 0 : hw<34? 1 : hw<58? 2 : hw<92? 3 : 4;
+  let t=Math.round(rank*0.38 + wt*0.62);
+  try{ if(G && G.socialClass==='imperial') t=4; }catch(e){}
+  return clamp(t,0,4); }
+function statueCulture(w){ let id='roman';
+  try{ id=(personCulture(w)||{}).id || 'roman'; }catch(e){}
+  return STATUE_LADDER[id]? id : 'roman'; }
+function statueMedium(w){
+  /* a statue of anyone in your house is your commission: your people's ladder, your station on it */
+  const cult=(STATUE_FORCE&&STATUE_FORCE.cult)||statueCulture({self:true});
+  const tier=(STATUE_FORCE&&STATUE_FORCE.tier!==undefined)? STATUE_FORCE.tier : statueTier(), matId=STATUE_LADDER[cult][tier];
+  return {cult, tier, matId, mat:STATUE_MAT[matId], house:STATUE_HOUSE[tier]}; }
+/* ---- finish off the score ---- */
+function statueFinish(v){ if(v>=IMPOSSIBLE_V) return 'JEWELLED'; return v<=3? 'ROUGH-HEWN' : v<=6? 'SMOOTHED' : v<=8? 'POLISHED' : 'GILDED'; }
+
+/* ---- noise: a hash, value noise and a few octaves of it, all in figure units so the grain is the statue's, not the screen's ---- */
+const ST_PERM=(()=>{ const p=new Uint8Array(512); let s=1337; for(let i=0;i<256;i++) p[i]=i;
+  for(let i=255;i>0;i--){ s=(s*16807)%2147483647; const j=s%(i+1); const t=p[i]; p[i]=p[j]; p[j]=t; } for(let i=0;i<256;i++) p[i+256]=p[i]; return p; })();
+const stHash=(x,y)=>ST_PERM[(ST_PERM[x&255]+y)&255]/255;
+function stNoise(x,y){ const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi, u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+  const a=stHash(xi,yi), b=stHash(xi+1,yi), c=stHash(xi,yi+1), d=stHash(xi+1,yi+1);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v; }
+function stFbm(x,y){ return stNoise(x,y)*0.55+stNoise(x*2.03+17,y*2.03+5)*0.28+stNoise(x*4.1+3,y*4.1+11)*0.17; }
+const stHex=(h)=>{ const n=parseInt(String(hexOf(h)).slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255]; };
+function stRamp(stops){ const C=stops.map(stHex); return (t)=>{ t=t<0?0:t>1?1:t;
+  const k=t<0.35? 0 : t<0.70? 1 : 2, t0=[0,0.35,0.70][k], t1=[0.35,0.70,1][k], f=(t-t0)/(t1-t0), A=C[k], B=C[k+1];
+  return [A[0]+(B[0]-A[0])*f, A[1]+(B[1]-A[1])*f, A[2]+(B[2]-A[2])*f]; }; }
+const ST_GOLD=stRamp(STATUE_MAT.gold.c);
+
+/* ---- the statue itself: the real figure, every pixel carved in the material and finished by its part's score ---- */
+function* statueRenderGen(w, view, gv, male, M, aroFix){
+  const B=HEAT_BOX, K=8, PW=Math.ceil(B.w*K), PH=Math.ceil(B.h*K);
+  const mk=()=>{ const cv=document.createElement('canvas'); cv.width=PW; cv.height=PH; return cv; };
+  const LENok = male && secretAllowed(w);
+  const draw=(len, who, extra)=>{ const cv=mk(), g=cv.getContext('2d',{willReadFrequently:true});
+    g.setTransform(K,0,0,K,-B.x0*K,-B.y0*K); g.imageSmoothingEnabled=true;
+    drawRealFig(g, who||w, view, undefined, Object.assign({showLen:len, dressed:false, aro:aroFix}, extra||{})); g.setTransform(1,0,0,1,0,0);
+    return {cv, g, d:g.getImageData(0,0,PW,PH).data}; };
+  const base=draw(LENok), d=base.d; yield;
+  const out=base.g.createImageData(PW,PH), o=out.data;
+  /* how near the silhouette each pixel is, from one soft copy of the shape — the forms round away there */
+  let ba=null; { const sm=document.createElement('canvas'); sm.width=Math.ceil(PW/7); sm.height=Math.ceil(PH/7);       // shrunk and blown back up: a blur for the price of two copies
+    const gs=sm.getContext('2d'); gs.imageSmoothingEnabled=true; gs.drawImage(base.cv,0,0,sm.width,sm.height);
+    const bc=mk(), bg=bc.getContext('2d',{willReadFrequently:true}); bg.imageSmoothingEnabled=true; if('imageSmoothingQuality' in bg) bg.imageSmoothingQuality='high';
+    bg.drawImage(sm,0,0,PW,PH); ba=bg.getImageData(0,0,PW,PH).data; } yield;
+  const dl = LENok? draw(false).d : null; if(dl) yield;
+  const dh = draw(LENok, Object.assign({}, w, {hair:'#00ff00'})).d; yield;
+  const dna = view!=='side'? draw(LENok, null, {noArms:true}).d : null; if(dna) yield;
+  const dsk = (view==='back' && !male)? draw(LENok, null, {seatKey:true}).d : null; if(dsk) yield;
+  /* the scores, part by part */
+  const sc=(id)=>gv(id);
+  const S={face:sc('face'), hair:sc('hairq'), bust:sc('bust'), waist:sc('waist'), booty:sc('booty'), legs:sc('legs'), secret: male? sc('secret') : 5};
+  S.arm = male? S.booty : (S.bust+S.waist)/2; S.neck=(S.face+(male? S.booty : S.bust))/2;
+  let hy=M.hipY, wy=M.waistY, cy=M.chestY, sy=M.shY, ny=M.headY, hipX=0;
+  if(view==='side'){
+    try{ const L0=(w.body&&w.body.legs!==undefined)? w.body.legs : 6, gD=base.g;
+      const oo = male? drawMateFig(gD, gD, {look:w, hip:[0,-2.2-(15.6+L0*0.22+16.2+L0*0.22)*0.975], floor:0, lean:0.02, bare:true, dry:true, walk:0, walkPh:0})
+                     : drawFemFig(gD, gD, Object.assign({look:w, floor:0, dry:true}, femWalkPose(w,{mode:'idle', ph:0, t:0},0,0)));
+      if(oo && oo.hip && oo.shoulder && oo.head){ hy=oo.hip[1]; hipX=oo.hip[0]; sy=oo.shoulder[1]; ny=oo.head[1]+(male? 4.4 : 4.0);
+        cy= oo.chest? oo.chest[1] : sy+(hy-sy)*0.28; wy=(cy+hy)/2; } }catch(e){} }
+  const HW = male? M.hipW*0.95 : Math.min(M.hipW*0.80, 12.8);
+  const bu=M.bu, r=(0.95+bu*0.60), by2=cy+2.8+r*0.10, bxo=r*0.78+0.55;
+  const inBust=(x,y)=>!male && view==='front' && (Math.hypot(Math.abs(x)-bxo, y-by2)<r*1.06);
+  const bands = male? [[sy+2.4,'booty'],[cy+3.5,'bust'],[hy+1.0,'waist'],[999,'legs']] : [[cy+4.6,'bust'],[hy+2.0,'waist'],[999,'legs']];
+  /* each part's finish — [rough, polish, gild, jewel] — and where two parts meet, their finishes blend (not their scores) */
+  const FIN=(v)=>{ const vv=Math.min(10,v); return [clamp((4.6-vv)/2.6,0,1), clamp((vv-6.0)/2.0,0,1), clamp((vv-8.4)/0.6,0,1), v>=IMPOSSIBLE_V-0.01? 1 : 0]; };
+  const FZ={}; for(const k in S) FZ[k]=FIN(S[k]);
+  const mixF=(A,Bq,t)=>[A[0]+(Bq[0]-A[0])*t, A[1]+(Bq[1]-A[1])*t, A[2]+(Bq[2]-A[2])*t, A[3]+(Bq[3]-A[3])*t];
+  const bandF=(y)=>{ if(y<ny) return FZ.face;
+    if(y<sy) return mixF(FZ.neck, FZ[bands[0][1]], clamp((y-(sy-1.5))/1.5,0,1));
+    for(let i=0;i<bands.length;i++){ const e=bands[i][0];
+      if(y<e-1.6 || i===bands.length-1) return FZ[bands[i][1]];
+      if(y<e+1.6){ const t=(y-(e-1.6))/3.2; return mixF(FZ[bands[i][1]], FZ[bands[i+1][1]], t*t*(3-2*t)); } }
+    return FZ.legs; };
+  const bandV=(y)=>{ if(y<ny) return S.face;
+    if(y<sy) return S.neck+(S[bands[0][1]]-S.neck)*clamp((y-(sy-1.5))/1.5,0,1);
+    for(let i=0;i<bands.length;i++){ const e=bands[i][0];
+      if(y<e-1.6 || i===bands.length-1) return S[bands[i][1]];
+      if(y<e+1.6){ const t=(y-(e-1.6))/3.2, s=t*t*(3-2*t); return S[bands[i][1]]+(S[bands[i+1][1]]-S[bands[i][1]])*s; } }
+    return S.legs; };
+  /* the light, kept: each pixel's brightness against the skin's (or the hair's) becomes the material's */
+  const SK=stHex(w.skin||(male?'#caa06a':'#e6bd94')), HR=stHex(w.hair||(male?'#3a2618':'#5a3a1e'));
+  const lum=(r2,g2,b2)=>0.299*r2+0.587*g2+0.114*b2, Ls=Math.max(30,lum(...SK)), Lh=Math.max(14,lum(...HR));
+  const MT=M.mat, RAMP=stRamp(MT.c), IV=stRamp(STATUE_MAT.ivory.c), metal=!!MT.metal, tex=MT.tex, chrys=(M.matId==='chrys');
+  const verd=[62,122,102];
+  for(let py=0;py<PH;py++){ const fy=B.y0+(py+0.5)/K;
+    for(let px=0;px<PW;px++){ const i=(py*PW+px)*4, a=d[i+3]; if(a<6){ o[i+3]=0; continue; }
+      const fx=B.x0+(px+0.5)/K, R=d[i], G2=d[i+1], Bb=d[i+2];
+      let F, L0=Ls, isHair=false;
+      if(dl && (Math.abs(dl[i]-R)+Math.abs(dl[i+1]-G2)+Math.abs(dl[i+2]-Bb)+Math.abs(dl[i+3]-a)>18)) F=FZ.secret;
+      else if(dh[i+3]>8 && dh[i+1]>dh[i]*1.35+12 && dh[i+1]>dh[i+2]*1.35+12){ F=FZ.hair; L0=Lh; isHair=true; }
+      else if(inBust(fx,fy)) F=FZ.bust;
+      else if(dna && (dna[i+3]<8 || Math.abs(dna[i]-R)+Math.abs(dna[i+1]-G2)+Math.abs(dna[i+2]-Bb)>24)) F=FZ.arm;
+      else if(dsk){ const mg=(dsk[i]+dsk[i+2])*0.5-dsk[i+1] > (R+Bb)*0.5-G2+12, kk=(dsk[i+3]>8 && mg)? clamp(1-dsk[i+1]/Math.max(8,G2),0,1) : 0; F=mixF(bandF(fy), FZ.booty, kk); }
+      else { F=bandF(fy);                                                   // (from the front a statue shows no seat to finish)
+        if(!male && view!=='front' && fy>hy-8 && fy<hy+12){ const sd=(view==='side'), vb=clamp(1-Math.abs(fy-(hy+(sd? 1.2 : 3.4)))/(sd? 9.0 : 8.2),0,1), wb= sd? clamp((hipX-fx+0.8)/2.8,0,1) : 0.55*clamp((Math.abs(fx)-HW*0.25)/(HW*0.75),0,1);
+          const wv=wb*vb*vb*(3-2*vb); F=mixF(F, FZ.booty, wv); } }
+      const rough=F[0], polish=F[1], gild=F[2], imp=F[3]>0.5;
+      /* the light, as the material takes it */
+      const s=clamp(lum(R,G2,Bb)/L0, 0.16, 1.9);
+      let t=clamp(0.56+(s-0.92)*(metal? 1.55 : 1.28),0,1);                                                 // carved forms want more light and shade than painted skin
+      t-=(1-ba[i+3]/255)*0.55;                                                                            // and every form rounds away at its silhouette, the way stone does under a lamp
+      /* rough-hewn: the planes of the chisel and its marks; polished: a fuller range */
+      const st=stNoise(fx*2.4+fy*1.1, fy*0.32-fx*0.22)*2-1;                                          // long chisel strokes
+      if(rough>0){ const tq=Math.round(t*4)/4; t=t+(tq-t)*rough*0.80; t+=st*0.18*rough + (stHash((fx*6)|0,(fy*6)|0)-0.5)*0.14*rough; t*=1-0.12*rough; }   // the chisel's planes, and its bite
+      t+=st*0.025*(1-polish);
+      t=0.5+(t-0.5)*(1+0.22*polish);
+      const MAT = (chrys && !isHair)? IV : RAMP;
+      let [cr,cg,cb] = (chrys && isHair)? ST_GOLD(t) : MAT(t);
+      /* the material's own grain */
+      let f=1;
+      if(tex==='speck'){ const h=stHash((fx*9)|0,(fy*9)|0); if(h>0.93) f-=0.13; else if(h<0.03) f+=0.08; }
+      else if(tex==='pit'){ const h=stHash((fx*5)|0,(fy*5)|0); if(h>0.90) f-=0.10; f+= (stFbm(fx*0.6,fy*0.6)-0.5)*0.06; }
+      else if(tex==='grain'){ const g=Math.sin((fx*2.6 + stFbm(fx*0.25, fy*0.06)*7)*Math.PI); f-=0.10*Math.pow(Math.abs(g),7) + (stNoise(fx*0.8,fy*0.1)-0.5)*0.08; }
+      else if(tex==='pore'){ const h=stHash((fx*11)|0,(fy*4)|0); if(h>0.92) f-=0.10; f+=(stNoise(fx*1.2,fy*0.2)-0.5)*0.06; }
+      else if(tex==='vein'){ const q=Math.abs(Math.sin((fx*0.33+fy*0.21 + 3.2*stFbm(fx*0.17,fy*0.17))*Math.PI)); const vn=Math.pow(1-q,16); f-=0.20*vn; cb+=vn*10; }
+      else if(tex==='fine'){ f+=Math.sin(fy*3.1 + stFbm(fx*0.4,fy*0.4)*3)*0.025; }
+      else if(tex==='glow'){ const tr=MT.trans; const tt=t*(1-tr)+tr*0.62; [cr,cg,cb]=MAT(tt); if(stHash((fx*6)|0,(fy*6)|0)>0.985) f-=0.25; }
+      else if(tex==='strata'){ f+=Math.sin(fy*1.25 + stFbm(fx*0.2,fy*0.3)*2.5)*0.05; const h=stHash((fx*8)|0,(fy*8)|0); if(h>0.95) f-=0.08; }
+      else if(tex==='mottle'){ const m=stFbm(fx*0.45,fy*0.45); if(m>0.62) f+= (m-0.62)*0.55; }
+      else if(tex==='salt'){ const h=stHash((fx*10)|0,(fy*10)|0); f+= h<0.28? -0.22 : h>0.86? 0.22 : 0; }
+      else if(tex==='glaze'){ if(t<0.42) f-= (0.42-t)*0.35; if(stHash((fx*8)|0,(fy*8)|0)>0.992){ cr+=60; cg+=70; cb+=60; } }
+      else if(tex==='cloud'){ const tr=MT.trans; [cr,cg,cb]=MAT(t*(1-tr)+tr*0.6); f+=(stFbm(fx*0.35,fy*0.35)-0.5)*0.22; }
+      else if(tex==='patina'){ const k=clamp((0.30-t)/0.30,0,1)*0.42*(1-polish)*(0.6+stFbm(fx*0.5,fy*0.5)*0.8); cr+=(verd[0]-cr)*k; cg+=(verd[1]-cg)*k; cb+=(verd[2]-cb)*k; }
+      else if(tex==='worn'){ const wn=stFbm(fx*0.35,fy*0.35); if(wn>0.64 && t>0.45){ const k=clamp((wn-0.64)*4,0,1)*0.7; const [br,bg,bb]=stRamp(STATUE_MAT.bronze.c)(t); cr+=(br-cr)*k; cg+=(bg-cg)*k; cb+=(bb-cb)*k; } }
+      cr*=f; cg*=f; cb*=f;
+      /* the polish: a highlight where the lamp catches it — sharp on metal and polished stone, none on the rough */
+      const hk=clamp((s-0.98)/0.55,0,1), spec=hk*hk*(MT.spec||0.1)*(0.30+0.70*polish)*(1-rough*0.85)*(metal? 1.25 : 1);
+      if(spec>0){ const wc= metal? [255,246,220] : [255,252,246]; cr+=(wc[0]-cr)*spec; cg+=(wc[1]-cg)*spec; cb+=(wc[2]-cb)*spec; }
+      /* and the finest parts are laid with gold leaf over whatever they are carved in */
+      if(gild>0){ const tg=0.5+(t-0.5)*1.25; let [gr,gg,gb]=ST_GOLD(tg); const gs=hk*hk*0.85; gr+=(255-gr)*gs; gg+=(244-gg)*gs; gb+=(200-gb)*gs;
+        const k=gild*(metal && (M.matId==='gold'||M.matId==='giltbronze')? 0.55 : 0.94); cr+=(gr-cr)*k; cg+=(gg-cg)*k; cb+=(gb-cb)*k; }
+      if((imp || gild>0.99) && t>0.55 && stHash((fx*14)|0,(fy*14)|0)>(imp? 0.975 : 0.992)){ const k=imp? 0.9 : 0.6; cr+=(255-cr)*k; cg+=(250-cg)*k; cb+=(236-cb)*k; }   // glints
+      if(imp && t>0.3 && stHash((fx*5)|0,(fy*5)|0)>0.985){ cr=cr*0.5+255*0.5; cg=cg*0.5+90*0.5; cb=cb*0.5+200*0.5; }        // and set with stones past what a body can be
+      o[i]=cr>255?255:cr<0?0:cr; o[i+1]=cg>255?255:cg<0?0:cg; o[i+2]=cb>255?255:cb<0?0:cb; o[i+3]=a; }
+    if(py%28===27) yield; }
+  const cv=mk(); cv.getContext('2d').putImageData(out,0,0);
+  /* its shadow on the back of the niche: the same shape, dark and soft */
+  const sh=mk(), sg=sh.getContext('2d'); try{ sg.filter='blur(10px) brightness(0)'; }catch(e){} sg.drawImage(cv,0,0); try{ sg.filter='none'; }catch(e){}
+  return {cv, sh}; }
+
+/* ---- the carving is done a few milliseconds at a time, between frames, and every view is started the moment the chart opens ---- */
+const STJ={jobs:[], kick:0, want:null};
+function stJob(key, make, urgent){
+  if(STATUE_CACHE.has(key)) return;
+  const at=STJ.jobs.findIndex(j=>j.key===key);
+  if(at>=0){ if(urgent && at>0) STJ.jobs.unshift(STJ.jobs.splice(at,1)[0]); return; }
+  const j={key, make}; if(urgent) STJ.jobs.unshift(j); else STJ.jobs.push(j); stKick(); }
+function stPump(ms){ const t0=performance.now(); let gotWant=false;
+  while(STJ.jobs.length && performance.now()-t0<ms){ const j=STJ.jobs[0];
+    try{ const ts=performance.now(); if(!j.it) j.it=j.make(); const r=j.it.next(); const dt=performance.now()-ts; if(dt>(STJ.maxStep||0)){ STJ.maxStep=dt; STJ.maxAt=(j.it.__n||0); } j.it.__n=(j.it.__n||0)+1; if(r.done){ STJ.jobs.shift(); STATUE_CACHE.set(j.key, r.value); if(j.key===STJ.want) gotWant=true;
+        while(STATUE_CACHE.size>12) STATUE_CACHE.delete(STATUE_CACHE.keys().next().value); } }
+    catch(e){ STJ.jobs.shift(); } }
+  if(STJ.jobs.length) stKick();
+  if(gotWant){ try{ if(typeof state!=='undefined' && state==='bodymap' && typeof startBodyMapAnim==='function') startBodyMapAnim(); }catch(e){} }
+  return gotWant; }
+function stKick(){ if(STJ.kick) return; STJ.kick=1; setTimeout(()=>{ STJ.kick=0; stPump(7); }, 4); }
+function statueKey(w, view, gv, male, M, aroFix){
+  const ids=['face','hairq','bust','waist','booty','legs','secret'];
+  return JSON.stringify([w.body, w.hairStyle, w.hair, w.skin, view, male, M.matId, ids.map(id=>gv(id)), aroFix, male && secretAllowed(w), ADULT]); }
+function statueGet(w, view, gv, male, M, aroFix, urgent){
+  const k=statueKey(w, view, gv, male, M, aroFix), E=STATUE_CACHE.get(k);
+  if(E) return E;
+  stJob(k, ()=>statueRenderGen(w, view, gv, male, M, aroFix), urgent);
+  return null; }
+/* the stand-in while the carving finishes: the figure drawn once, small, and turned to the material's colour in one fill */
+const STATUE_BLOCK=new Map();
+function statueBlock(w, view, male, aroFix, MED){
+  const k=JSON.stringify([w.body, w.hairStyle, view, male, aroFix, MED.matId]); let Q=STATUE_BLOCK.get(k); if(Q) return Q;
+  const B=HEAT_BOX, K=4, PW=Math.ceil(B.w*K), PH=Math.ceil(B.h*K);
+  const A=document.createElement('canvas'); A.width=PW; A.height=PH; const ga=A.getContext('2d');
+  ga.setTransform(K,0,0,K,-B.x0*K,-B.y0*K);
+  try{ drawRealFig(ga, w, view, undefined, {showLen: male && secretAllowed(w), dressed:false, aro:aroFix}); }catch(e){}
+  ga.setTransform(1,0,0,1,0,0);
+  Q=document.createElement('canvas'); Q.width=PW; Q.height=PH; const gq=Q.getContext('2d');
+  gq.drawImage(A,0,0); gq.globalCompositeOperation='color'; gq.fillStyle=MED.mat.c[2]; gq.fillRect(0,0,PW,PH);
+  gq.globalCompositeOperation='destination-in'; gq.drawImage(A,0,0); gq.globalCompositeOperation='source-over';
+  STATUE_BLOCK.set(k,Q); while(STATUE_BLOCK.size>6) STATUE_BLOCK.delete(STATUE_BLOCK.keys().next().value);
+  return Q; }
+/* for whoever needs it now (a test, a portrait): carved straight through */
+function statueNow(w, view, gv, male, M, aroFix){ const k=statueKey(w, view, gv, male, M, aroFix); let E=STATUE_CACHE.get(k);
+  if(!E){ const it=statueRenderGen(w, view, gv, male, M, aroFix); let r; do{ r=it.next(); }while(!r.done); E=r.value; STATUE_CACHE.set(k,E); }
+  return E; }
+
+/* ---- the niche, the plinth, the lens: everything round the statue ---- */
+function drawStatueFig(c, w, view, gv, male, o){
+  o=o||{};
+  const M0=chartLandmarks(w), MED=statueMedium(w), B=HEAT_BOX;
+  STATUE_NOW=MED;
+  const aroFix = (male && ADULT && typeof secretAroused!=='undefined' && secretAroused)? 1 : 0;   // a statue does not rise by degrees: it is carved one way or the other
+  const MM=Object.assign({}, M0, MED);
+  STJ.want=statueKey(w, view, gv, male, MM, aroFix);
+  let E= (o.sync || (STATUE_FORCE && STATUE_FORCE.sync))? statueNow(w, view, gv, male, MM, aroFix) : statueGet(w, view, gv, male, MM, aroFix, true);
+  if(!E && stPump(9)) E=STATUE_CACHE.get(STJ.want);                     // a first slice at once: a small figure may be done already
+  /* and the other two views, and the other state of him, are carved while you look — so switching is instant */
+  ['front','back','side'].forEach(vv=>{ if(vv!==view) statueGet(w, vv, gv, male, MM, aroFix, false); });
+  if(male && ADULT && secretAllowed(w)) statueGet(w, view, gv, male, MM, 1-aroFix, false);
+  c.save();
+  c.translate(-(o.sway||0)*0.7, (o.bob||0)*0.9);                 // it stands still: a statue does not breathe
+  const NC=STATUE_NICHE[MED.cult]||STATUE_NICHE.roman;
+  /* the niche: an arched recess, dark at the back, the lamp from above */
+  const nw=19.5, ntop=-13.5, nbot=69.6;
+  const arch=()=>{ c.beginPath(); c.moveTo(-nw,nbot); c.lineTo(-nw,ntop+nw); c.arc(0,ntop+nw,nw,Math.PI,0); c.lineTo(nw,nbot); c.closePath(); };
+  { c.save(); arch(); c.clip();
+    const g=c.createLinearGradient(-nw,0,nw,0); g.addColorStop(0,mixHex(NC[0],'#000000',0.55)); g.addColorStop(0.5,NC[0]); g.addColorStop(1,mixHex(NC[0],'#000000',0.62));
+    c.fillStyle=g; c.fillRect(-nw,ntop,nw*2,nbot-ntop);
+    const sp=c.createRadialGradient(-2,14,1, 0,20,30); sp.addColorStop(0,'rgba(255,236,200,.30)'); sp.addColorStop(0.5,'rgba(255,226,180,.10)'); sp.addColorStop(1,'rgba(255,220,170,0)');
+    c.fillStyle=sp; c.fillRect(-nw,ntop,nw*2,nbot-ntop);
+    const tg=c.createLinearGradient(0,ntop,0,ntop+12); tg.addColorStop(0,'rgba(0,0,0,.55)'); tg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=tg; c.fillRect(-nw,ntop,nw*2,12);   // the vault's own shadow
+    /* the statue's shadow on the back wall, thrown down and to the right by the lamp */
+    if(E){ c.globalAlpha=0.55; c.drawImage(E.sh, B.x0+1.6, 69+B.y0+0.9, B.w, B.h); c.globalAlpha=1; }
+    c.restore(); }
+  { c.strokeStyle=NC[1]; c.lineWidth=1.6; arch(); c.stroke();                                   // its rim, a moulding with a lit edge
+    c.strokeStyle=rgbA(NC[2],0.55); c.lineWidth=0.45; c.save(); c.translate(-0.5,-0.4); arch(); c.stroke(); c.restore(); }
+  /* the statue — or, for the moment it takes to finish, the figure blocked out in stone tones */
+  c.save(); c.translate(0,69); c.imageSmoothingEnabled=true; if('imageSmoothingQuality' in c) c.imageSmoothingQuality='high';
+  if(E) c.drawImage(E.cv, B.x0, B.y0, B.w, B.h);
+  else { const Q=statueBlock(w, view, male, aroFix, MED); if(Q) c.drawImage(Q, B.x0, B.y0, B.w, B.h); }
+  c.restore();
+  /* the plinth: plain rubble for a humble house, a moulded block, marble, gold letters, and imperial porphyry at the top */
+  const PL=[['#5a4636','#3a2a1e','#2a1c12'],['#8a8070','#5e564a','#2e2a24'],['#d8d2c6','#a8a094','#3a342e'],['#d8d2c6','#a8a094','#b8862a'],['#6a1e36','#3e0e1e','#e8c060']][MED.tier];
+  { const top=69, w1=13.5, pw=12.2;
+    const fg=c.createLinearGradient(-pw,0,pw,0); fg.addColorStop(0,mixHex(PL[0],'#ffffff',0.12)); fg.addColorStop(0.45,PL[0]); fg.addColorStop(1,PL[1]);
+    c.fillStyle=mixHex(PL[0],'#ffffff',0.10); c.fillRect(-w1,top,w1*2,1.0);                    // the cornice
+    c.fillStyle=PL[1]; c.fillRect(-w1,top+1.0,w1*2,0.35);
+    c.fillStyle=fg; c.fillRect(-pw,top+1.35,pw*2,3.6);                                          // the die
+    c.fillStyle=PL[1]; c.fillRect(-w1-0.4,top+4.95,(w1+0.4)*2,0.9);                             // the base
+    if(MED.tier===0){ c.fillStyle='rgba(0,0,0,.18)'; for(let i=0;i<9;i++){ const x=-pw+1+i*2.7; c.fillRect(x, top+1.6+(i%3)*1.1, 1.7, 0.18); } }   // rubble joints
+    if(MED.tier>=3){ c.strokeStyle=PL[2]; c.lineWidth=0.22; c.strokeRect(-pw+0.7,top+1.75,pw*2-1.4,2.8); }
+    /* the inscription: the name and what it is carved in */
+    const latin=(MED.cult==='roman'||MED.cult==='numidian'||MED.cult==='greek');
+    let nm=String((w&&w.name)||(w&&w.self&&G&&G.name)||'').toUpperCase(); if(latin) nm=nm.replace(/U/g,'V');
+    c.textAlign='center'; c.fillStyle=MED.tier>=3? PL[2] : rgbA(PL[2],0.85);
+    c.font='bold 1.85px Georgia,serif'; if(nm) c.fillText(nm.slice(0,20), 0, top+3.15);
+    c.font='bold 1.18px Georgia,serif'; c.fillText(MED.mat.n, 0, top+4.62);
+    c.textAlign='left'; }
+  /* the lens: the part you picked, close up, with its finish */
+  try{ if(typeof bmPart!=='undefined' && bmPart && !(bmFlash && bmFlash.kind==='against')){
+    const A=realAnchors(w), a=A && A[bmPart];
+    if(a){ const high=(bmPart==='face'||bmPart==='hairq'), lx=-13.4, ly= high? 55 : 7.5, R0=5.6, Z=2.4;     // in the clear: beside the legs for the head, beside the head for the rest
+      c.save(); c.beginPath(); c.arc(lx,ly,R0,0,7); c.fillStyle=mixHex(NC[0],'#000000',0.45); c.fill(); c.clip();
+      c.translate(lx,ly); c.scale(Z,Z); c.translate(-a[0],-a[1]); c.translate(0,69); if(E) c.drawImage(E.cv, B.x0, B.y0, B.w, B.h); c.restore();
+      c.strokeStyle='#e8c060'; c.lineWidth=0.55; c.beginPath(); c.arc(lx,ly,R0,0,7); c.stroke();
+      c.strokeStyle='rgba(232,192,96,.45)'; c.lineWidth=0.25; c.beginPath(); c.moveTo(lx+(a[0]-lx)*R0/Math.hypot(a[0]-lx,a[1]-ly), ly+(a[1]-ly)*R0/Math.hypot(a[0]-lx,a[1]-ly)); c.lineTo(a[0],a[1]); c.stroke();
+      const v=gv(bmPart); c.font='bold 1.35px Georgia,serif'; c.textAlign='center'; c.fillStyle='#f0d890';
+      c.fillText(statueFinish(v), lx, ly+R0+1.9); c.textAlign='left'; } } }catch(e){}
+  c.restore(); }
+
+/* ---- the readout's swatch and the scale under the chart, in the statue's own terms ---- */
+function statueSwatch(c, x, y, s, v){
+  const M=STATUE_NOW||statueMedium(null), R=stRamp(M.mat.c), imp=v>=IMPOSSIBLE_V, vv=Math.min(10,v);
+  const gild=vv>=9, base=gild? ST_GOLD(0.62) : R(0.58);
+  c.fillStyle='rgb('+base.map(Math.round).join(',')+')'; c.fillRect(x,y,s,s);
+  if(vv<=3){ c.strokeStyle='rgba(0,0,0,.35)'; c.lineWidth=0.8; for(let i=-s;i<s;i+=3){ c.beginPath(); c.moveTo(x+Math.max(0,i),y+Math.max(0,-i)); c.lineTo(x+Math.min(s,i+s),y+Math.min(s,s-i)); c.stroke(); } }   // chisel hatching
+  else if(vv>=7){ const g=c.createRadialGradient(x+s*0.32,y+s*0.30,0,x+s*0.32,y+s*0.30,s*0.7); g.addColorStop(0,'rgba(255,255,255,.75)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.fillRect(x,y,s,s); }
+  if(imp){ c.fillStyle='#ff7ae0'; c.fillRect(x+s*0.38,y+s*0.38,s*0.24,s*0.24); }
+  c.strokeStyle='rgba(0,0,0,.6)'; c.lineWidth=1; c.strokeRect(x,y,s,s); }
+function statueScale(c, W2, H2, imp){
+  const M=STATUE_NOW||statueMedium(null);
+  c.fillStyle='rgba(0,0,0,.55)'; c.fillRect(0,H2-34,W2,34);
+  c.textAlign='center'; c.font='bold 9px Georgia,serif';
+  if(imp){ c.fillStyle='#ff7ae0'; c.fillText('⛧ NOT PHYSICALLY POSSIBLE ⛧',W2/2,H2-24); }
+  else { c.fillStyle='#e8c060'; c.fillText('🏛 '+M.mat.n+' — '+M.house, W2/2, H2-24); }
+  const L=['ROUGH-HEWN','SMOOTHED','POLISHED','GILDED'], cw=(W2-12)/10;
+  for(let i=0;i<10;i++) statueSwatch(c, 6+i*cw, H2-11, Math.min(cw-1,7), i+1);
+  c.font='bold 7px Georgia,serif'; c.fillStyle='#efe3c2';
+  c.textAlign='left'; c.fillText(L[0],6,H2-13.5); c.textAlign='center'; c.fillText(L[1],6+cw*5,H2-13.5); c.fillText(L[2],6+cw*7.5,H2-13.5);
+  c.textAlign='right'; c.fillText(L[3],W2-6,H2-13.5); c.textAlign='left'; }
+
+function statueForce(v){ STATUE_FORCE=v||null; STATUE_CACHE.clear(); }
+
+function statueStat(){ const r={jobs:STJ.jobs.length, maxStep:+(STJ.maxStep||0).toFixed(1), at:STJ.maxAt, cached:STATUE_CACHE.size}; STJ.maxStep=0; return r; }
+
+/* ⟦/V98STATUE⟧ */
+window.__SS = { statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,
