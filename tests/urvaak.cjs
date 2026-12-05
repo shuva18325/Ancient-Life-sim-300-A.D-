@@ -149,7 +149,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     o.bar2=S.sceneActions().map(a=>a.k+':'+a.t).join(' | ');
     const rel0=G.wifeRel, ph0=G.wifePhys;
     for(let i=0;i<400 && S.DM && S.DM.letout;i++) S.updateLetout(1);
-    o.handedOff = !!(S.DM && S.DM.rslap);            // the custom is the custom
+    o.handedOff = !!(S.DM && (S.DM.rslap || (S.DM.scene && S.DM.scene.urv)));   // the custom is the custom — (V98) now her own pose, URVAAK at the hearth post
     o.took=(G.letoutTook|0);
     return o;
   });
