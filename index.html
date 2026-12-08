@@ -22593,6 +22593,14 @@ function syncTouchPads(){
    ===================================================================== */
 let state='title';   // title|create|help|map|shop|brief|fight|menu
 let last=performance.now();
+let LOOP_ERRS=0, LOOP_LASTERR='';
+function loopRecover(e){
+  LOOP_ERRS++; const m=String(e&&e.message||e); if(m!==LOOP_LASTERR){ LOOP_LASTERR=m; try{ console.error('frame error:', e); }catch(_){} setTimeout(()=>{ throw e; }, 0); }   // (still reported, once — off the frame, so the game goes on)
+  /* whatever the frame left behind — a save with no restore, a clip, a dimmed alpha, a composite mode — would carry into
+     every frame after it, and that is how the whole room goes black. Put the canvas back to a clean slate. */
+  try{ for(let i=0;i<64;i++) ctx.restore(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
+       ctx.filter='none'; ctx.shadowBlur=0; ctx.shadowColor='rgba(0,0,0,0)'; ctx.textAlign='left'; }catch(_){}
+}
 function loop(now){
   /* ✦ THE NEXT FRAME IS BOOKED FIRST. It was booked at the very end, so one thrown error anywhere in a frame stopped the
      game dead for good; now a bad frame is one bad frame, and the game carries on. */
@@ -22603,6 +22611,9 @@ function loop(now){
   syncTouchPads();
   try{ syncTabletPanel(); }catch(e){}
   if(state!=='domus'){ try{ syncSceneActs(); }catch(e){} }      // ✦ (V95) every screen — so the bed's buttons go when the bed does (the hall syncs its own)
+  try{ loopFrame(now, dt); }catch(e){ loopRecover(e); }
+}
+function loopFrame(now, dt){
   if(state==='fight' && FT){ updateFight(dt); drawArena(); }
   else if(state==='race' && RC){ updateRace(dt); drawRace(); }
   else if(state==='battle' && BT){ updateBattle(dt); drawBattle(); }
@@ -41681,20 +41692,29 @@ function drawTemptDialog(X){
   const L=X.dlg; if(!L) return;
   if(L.t<26){                                                   // THE MOMENT SHE CATCHES YOU, said out loud before anything else
     const q=clamp(L.t/6,0,1)*(1-clamp((L.t-18)/8,0,1)), why=({glance:'you were looking when she turned',bar:'you could not hold out',look:'your eyes went where they went',dither:'you took too long about it'})[X.caughtBy]||'she turned round';
-    ctx.save(); ctx.globalAlpha=0.30*q*(0.6+0.4*Math.abs(Math.sin(L.t*0.6))); px(-4,-4,W+8,H+8,'#e0533a'); ctx.globalAlpha=q;
-    ctx.textAlign='center'; pixelText('CAUGHT!', W/2, 70, '#ff6a5a', 2.6+0.3*Math.sin(L.t*0.5)); pixelText(why, W/2, 96, '#ffd8d0', 0.9); ctx.restore(); ctx.textAlign='left'; return; }
+    ctx.save(); ctx.globalAlpha=0.16*q*(0.6+0.4*Math.abs(Math.sin(L.t*0.6))); px(-4,-4,W+8,H+8,'#e0533a'); ctx.globalAlpha=q;   // (softer: the bend stays visible under it)
+    { const ex=(X.x||W/2), ey=136-Math.min(1,L.t/6)*6;                                                    // she has turned round: an eye over her, and a "!"
+      ctx.fillStyle='rgba(12,6,10,.82)'; ctx.beginPath(); ctx.arc(ex,ey,11,0,7); ctx.fill(); ctx.strokeStyle='#ff6a5a'; ctx.lineWidth=1.2; ctx.stroke();
+      ctx.fillStyle='#fff4ec'; ctx.beginPath(); ctx.ellipse(ex,ey,7,4.2,0,0,7); ctx.fill(); ctx.fillStyle='#3a2414'; ctx.beginPath(); ctx.arc(ex+1,ey,2.8,0,7); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(ex+1.6,ey-1.6,1,1);
+      ctx.textAlign='center'; pixelText('!', ex+13, ey-9, '#ff6a5a', 1.5); }
+    ctx.textAlign='center'; pixelText('CAUGHT!', W/2, 58, '#ff6a5a', 2.2+0.25*Math.sin(L.t*0.5)); pixelText(why, W/2, 80, '#ffd8d0', 0.86);
+    pixelText('(you can switch getting caught off in Settings)', W/2, 92, 'rgba(255,216,208,.55)', 0.56); ctx.restore(); ctx.textAlign='left'; return; }
   const a=clamp((L.t-26)/14,0,1);
-  ctx.save(); ctx.globalAlpha=a; ctx.textAlign='center';
-  const y0=26;
+  ctx.save(); ctx.globalAlpha=a*0.94; ctx.textAlign='center';
+  /* ✦ COMPACT, ABOVE THEIR HEADS. It was a black slab over the top half of the room, across the bend you were watching:
+     the choices go in two columns now, so the whole thing fits in the strip of wall above them. */
+  const O0=(L.phase==='ask')? tdOpts(X) : [], rows=Math.ceil(O0.length/2), hAsk=20+tdWrap(L.line,84).length*9+rows*10+10;
+  const y0=22;
   if(L.phase==='ask'){
-    const O=tdOpts(X), lines=tdWrap(L.line,74), h=22+lines.length*10+O.length*10+12;
+    const O=O0, lines=tdWrap(L.line,84), h=hAsk;
     px(16,y0,W-32,h,'#120a10'); px(16,y0,W-32,1,'#ff9ad8'); px(16,y0+h-1,W-32,1,'#6a2a48'); px(16,y0,1,h,'#6a2a48'); px(W-17,y0,1,h,'#6a2a48');
     pixelText('🍑 SHE CAUGHT YOU LOOKING', W/2, y0+8, '#ff9ad8', 0.66);
-    lines.forEach((t,i)=>pixelText(t, W/2, y0+19+i*10, '#ffd8e4', 0.82));
-    O.forEach((o,i)=>{ const sel=(i===L.sel), yy=y0+24+lines.length*10+i*10;
-      if(sel){ px(22,yy-4,W-44,9,'rgba(255,154,216,.24)'); px(22,yy-4,2,9,'#ff9ad8'); }
-      pixelText((sel? '▶ ' : '')+o.label+'   ['+o.note+']', W/2, yy, sel? '#fff0b8' : 'rgba(206,210,228,.86)', 0.70); });
-    pixelText('A / D choose  ·  SPACE say it', W/2, y0+h-5, 'rgba(200,190,210,.6)', 0.52);
+    lines.forEach((t,i)=>pixelText(t, W/2, y0+18+i*9, '#ffd8e4', 0.76));
+    const cw=(W-44)/2;
+    O.forEach((o,i)=>{ const sel=(i===L.sel), col=i%2, row=Math.floor(i/2), xx=22+col*cw, yy=y0+22+lines.length*9+row*10;
+      if(sel){ px(xx,yy-4,cw-4,9,'rgba(255,154,216,.24)'); px(xx,yy-4,2,9,'#ff9ad8'); }
+      pixelText((sel? '▶ ' : '')+o.label+'  ['+o.note+']', xx+cw/2-2, yy, sel? '#fff0b8' : 'rgba(206,210,228,.86)', 0.60); });
+    pixelText('A / D choose  ·  SPACE say it', W/2, y0+h-4, 'rgba(200,190,210,.6)', 0.5);
   } else if(L.phase==='result'){
     const R=L.res, lines=tdWrap(R.line,74), h=26+lines.length*10+12;
     const col=({scene:'#ff9ad8',escape:'#9ad4ff',later:'#e8c34a',cold:'#e0705b'})[R.kind]||'#ffd8e4';
@@ -41950,7 +41970,11 @@ function updateTempt(dt){
     }
     if(X.t>300){ X.ph='catch'; X.t=0; X.caughtBy='dither'; X.dlg=null; }                      // and dithering is an answer too
   } else if(X.ph==='catch'){
-    X.locks=true; tdUpdate(X,dt);
+    X.locks=true;
+    /* 👀 GETTING CAUGHT IS A SETTING. Off, losing the hold means he gives in and goes to her — the bend plays the whole
+       way through, without a conversation stopping it. */
+    if(SETTINGS.bendCaught==='off'){ X.ph='took'; X.t=0; X.wonOver=true; X.dlg=null; return; }
+    tdUpdate(X,dt);
   } else if(X.ph==='invited'){
     X.locks=true;
     if(X.t>170){ D.tempt=null; D.wifePause=0;
@@ -52048,6 +52072,11 @@ function buildSettings(){
     + 'bedchamber — blown up, with the measurements read off it.',
     SETTINGS.bluntBody?'REAL':'CHART', SETTINGS.bluntBody,
     ()=>{ SETTINGS.bluntBody=!SETTINGS.bluntBody; saveSettings(); buildSettings(); });
+  if(ADULT) mkRow('👀 Getting caught (the bend)',
+    'ON: when you fail to hold out or your eyes slip, she turns round — CAUGHT — and you have to talk your way through it. '
+    + 'OFF: no catching; losing the hold means he gives in and goes to her, and the bend plays the whole way through.',
+    SETTINGS.bendCaught==='off'?'OFF':'ON', SETTINGS.bendCaught!=='off',
+    ()=>{ SETTINGS.bendCaught=(SETTINGS.bendCaught==='off')? 'on' : 'off'; saveSettings(); buildSettings(); });
   if(ADULT) mkRow('🔔 GET HARD icon',
     'REACTIVE: him, cast in bronze in a medallion woven from his own tunic — it rises the closer you walk to her, and pressing L plays it out: '
     + 'a bulge, the rod, the cloth pulled tight, and the pop. PENDULUM: the original bronze charm, swinging on its ring, with the plain bar. '
