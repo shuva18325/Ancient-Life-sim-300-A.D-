@@ -24591,6 +24591,7 @@ function startBedScene(mode,len,place){
       dur: bedSessionDur(len, KAN), pick: nightFacesPick(),
       prevLove:(G.lastLoveDay===undefined? null : G.lastLoveDay), day0:G.day,
       line:iceHere()? pick(['“Come…”','“Warm. Come here.”','“Here, hunter…”','“The fire is low…”']) : (customsDoorLine() || pick(['“Veni…”','“Te amo.”','“Nunc, mi gladiator…”','“Tarde venis…”']))};
+  try{ if(typeof PRE_END!=='undefined' && prelude2On(BC)) BC.dur += Math.max(0, PRE_END-BED_INTRO); }catch(e){}   // (V98PRE) the longer prelude is added, not taken from the night
   /* 🔥 AND STAMINA: how long he lasts, and whether she wants more or is done early */
   BC.stam = KAN? null : bedStaminaCalc();
   if(BC.stam){ BC.bigSlow=(BC.bigSlow||1)*STAM_TIERS[BC.stam.tier].slow;
@@ -24787,7 +24788,7 @@ function updateBed(dt){ const s=BC; s.t+=dt; const T=s.t;
     if(inter===false && T>1600&&T<1602) sfx('creak');
   }
   // ...and then the sounds carry through the closed door
-  if(T>500 && !inter){
+  if(T>((typeof PRE_END!=='undefined' && P2)? PRE_END : 500) && !inter){
     const hour=1+(T/3500|0);
     const pace = (vigil? Math.max(0.55,1-0.09*hour) : (night && T>1600)? 0.8 : 1) / (((s.stage && s.stage.tempo) || 1)*(s.bigSlow||1));   // each hour: bolder — each stage faster — a big one slower
     if(!s.nextClap||T>=s.nextClap){ sfx('clap'); s.nextClap=T+(28+Math.random()*14)*pace; }
@@ -25979,7 +25980,7 @@ function preludeWalkX(T, dx){ const x1=dx-66, x0=x1-preludeWalkSpan(); return x0
 function preludeOtherX(T, dx){ return (dx-56) + clamp((T-236)/110,0,1)*72; }
 function preludeWalkA(T){ return clamp(T/14,0,1); }
 function drawRoomPlace(s,T,dx,dw,place){
-  if(prelude2On(s)){ if(T<=540) drawPrelude2(s,T); return; }                     // 🌹 the prelude, rebuilt (see drawPrelude2)
+  if(prelude2On(s)){ if(T<PRE_END) drawPrelude2(s,T); return; }                  // 🌹 the prelude — one, and all the way (V98PRE)
   const ward=place==='wardrobe', CHK=(!ward && CH_PAINTERS[hallPlan().kind])? hallPlan().kind : null;   // 🏯 a room of its own people's
   // the chamber (or the atrium, if the wardrobe is tonight's arena)
   if(!ward){
@@ -26143,14 +26144,15 @@ function drawFlungProp(p){ if(iceHere()){ iceFlungProp(p); return; } ctx.save();
 function drawBedAfterProps(s,T,dx,dw){
   const place=s.place||'bed', pool=(place==='pool'||place==='bath');
   // the cover is shut: the lamps dim — and the shadow-theatre begins
-  if(T>490){
+  const P2b=prelude2On(s), tDim=P2b? PRE_END-30 : 490, tPos=P2b? PRE_END-2 : 520, tPosW=P2b? PRE_END-2 : 560;   // (V98PRE) not over the prelude
+  if(T>tDim){
     if(!pool){
-      const dim=clamp((T-490)/60,0,1)*0.5;
+      const dim=clamp((T-tDim)/60,0,1)*0.5;
       ctx.globalAlpha=dim; px(-4,-4,W+8,H+8,'#0c0806'); ctx.globalAlpha=1;
       if(place==='bed' && !prelude2On(s)){ const knock=Math.sin(T*0.35)*clamp((T-502)/40,0,1);
         px(dx-3+knock*1.8,88,3,136,'#5a4028'); }                               // the frame knocks
-      if(T>520) drawShadowTheatre(s,T);                                        // the lamp throws EVERYTHING on the wall
-    } else if(T>560) drawShadowTheatre(s,T);                                   // the pool/bath plays its own reflection theatre
+      if(T>tPos) drawShadowTheatre(s,T);                                       // the lamp throws EVERYTHING on the wall
+    } else if(T>tPosW) drawShadowTheatre(s,T);                                 // the pool/bath plays its own reflection theatre
     const hx0= pool? 150 : dx+dw/2;
     if((T|0)%42<1.5) s.hearts.push({x:hx0+rnd(-14,14), y:pool?176:118, vy:0.5, life:76, c:pick(['#e26a8a','#f090a8','#ffd0da'])});
     ctx.textAlign='center';
@@ -28717,6 +28719,7 @@ function bedSessionDur(len, kan){
 /* where the positions start in THIS place: the quay has the walk in from outside, the hub does not */
 function bedIntroFor(s){
   if(!s) return BED_INTRO;
+  try{ if(typeof PRE_END!=='undefined' && prelude2On(s)) return PRE_END; }catch(e){}
   if(s.place==='breed') return 150+230;
   if(s.place==='hub') return 230;
   return BED_INTRO;
@@ -30712,8 +30715,9 @@ function drawShadowPlay(s,T){
   const cut = SET.length;                                  // ✦ every session has room for the whole repertoire now
   /* ✦ AND FIRST THE CLOTHES COME OFF, on the new bodies — a beat of its own
      before the running order (not for her gift, which is its own thing) */
-  const UND = (RIG && !s.kanvekOnly && s.forcePose===undefined)? BED_UNDRESS : 0;
-  const _T0 = 520+UND; s.T0pos=_T0;
+  const P2pre = (typeof prelude2On==='function') && prelude2On(s);
+  const UND = (RIG && !s.kanvekOnly && s.forcePose===undefined && !P2pre)? BED_UNDRESS : 0;   // ✦ (V98PRE) the prelude took the clothes off: no second undressing
+  const _T0 = (P2pre? PRE_END : 520)+UND; s.T0pos=_T0;
   const step=(((T-_T0)/BED_STEP)|0);
   /* ✧ AND THE PICTURE HOLDS while he is deciding. The running order is
      still the running order; this is one pose pinned for one beat. */
@@ -32161,7 +32165,7 @@ function drawTheaterEthnic(eth,gx,gy,gw,gh,T,roomDressed){
 // THE WATER SCENES — lagoon by moonlight, or the marble town baths.
 // A folding screen for modesty; the water and the steam do the rest.
 function drawPoolPlace(s,T,dx,dw,kind){
-  if(prelude2On(s)){ if(T<=580) drawPrelude2(s,T); return; }                     // 🌹 the prelude, rebuilt, in her people's own pool or bath
+  if(prelude2On(s)){ if(T<PRE_END) drawPrelude2(s,T); return; }                  // 🌹 the prelude, in her people's own pool or bath (V98PRE)
   const bath=kind==='bath';
   if(bath){ // marble hall, mosaic band, bronze lamps
     px(-4,-4,W+8,H+8,'#3a3226');
@@ -35231,7 +35235,7 @@ function drawManProfile(c, x, fy, look, M, dir){
     hands:{near:rel(M.near), far:rel(M.far)}, face:M.face||HARD_FACES.stoic, look:look||{}, coast:!!M.coast,
     cloth:M.cloth||'#7a2f22', band:M.band, lenIn:IN.now, diaIn:IN.dia, pxi:1.0, walk:M.walk||0, walkPh:M.walkPh||0,
     ankles: M.ankles? {near:onFloor(M.ankles.near), far:onFloor(M.ankles.far)} : undefined, kneeBend:M.kneeBend, kneeBendFar:M.kneeBendFar,
-    headK:M.headK, child:M.child, girl:M.girl, bare:M.bare, strain:M.strain, burst:M.burst, burstKind:M.burstKind, t:M.t});
+    headK:M.headK, child:M.child, girl:M.girl, bare:M.bare, strain:M.strain, burst:M.burst, burstKind:M.burstKind, t:M.t, noFloorCloth:M.noFloorCloth});
   MAN_DRAWS++;
   if(DS<=1) for(const k of [bk,fr]){ const g=k.getContext('2d'); g.setTransform(1,0,0,1,0,0); const im=g.getImageData(0,0,BW,BH), d=im.data;
     for(let i=3;i<d.length;i+=4) d[i]= d[i]>=110? 255 : 0; g.putImageData(im,0,0); }
@@ -37145,7 +37149,13 @@ function tryPoolInvite(){
   const pcd=G.day-(G.lastPoolDay===undefined?-9:G.lastPoolDay);
   if(pcd<1){ toast('“Twice in one day? The neighbours ALREADY talk.” (tomorrow)',2400); return; }
   if(!spouseWilling()){ toast('“In that water? With you? Not tonight.” — win the heart first.',2400); return; }
-  G.lastPoolDay=G.day; DM.scene={kind:'poolwife',t:0}; saveQuiet();
+  /* 🛁 THE POOL IS THE POOL. This played a scene inside the hall — the room darkened and two shadows moved behind
+     steam — so a woohoo "in the pool" looked like one in the house. It goes to the pool now: her people's own bath or
+     lagoon, the prelude at the water's edge, and the positions that belong there (the rim, the steps, the daybed). */
+  if(typeof loveLeft==='function' && loveLeft(bedLen)<=0){ toast('“AGAIN?!” — no '+bedLen+' sessions left today.',2200); return; }
+  G.lastPoolDay=G.day; G.hygiene=100;
+  try{ spendLove(bedLen); }catch(e){}
+  saveQuiet(); DM=null; startBedScene('fun', bedLen, 'pool');
 }
 function tryWardrobe(){
   const wo=(typeof roomOccupant==='function')? roomOccupant('wardrobe') : null;
@@ -89126,7 +89136,130 @@ function eyeLengthFx(c, x, y, r, t){
 function drawEyeFxT(c, kind, x, y, r, t){ return drawEyeFx(c, kind, x, y, r, t); }
 
 /* ⟦/V98EYELEN⟧ */
-window.__SS = { ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+/* ⟦V98PRE⟧ */
+/* =====================================================================
+   🌹 V98 — ONE PRELUDE, ALL THE WAY: THE CLOTHES COME OFF HERE, AND ONLY HERE
+   The prelude walked him in, kissed her, took her wrap and his belt — and stopped, both of them still dressed, and the
+   positions then started a SECOND undressing of their own, in a room with no bed. Now there is one prelude and it is
+   longer, and it is the whole of it:
+     she waits by the bed, fixes her hair, glances at the door · he comes in, stops, and you can watch the sight of her
+     work on him under the tunic · she crosses to him · they kiss · the wrap, the belt, the sandals · SHE lifts his tunic
+     up over his head — and her face says what she thinks of what is under it · her clasps, and the stola slides down her
+     and pools, and she steps out of it · she takes his hand and leads him to the bed, sits on the edge and draws him in.
+   Then the first position, with nothing left to take off.
+   ===================================================================== */
+const PRE_END=900;
+function preludePlan(T){
+  const hx = -18 + preSS(14,236,T)*230 + preSS(684,762,T)*84;                       // in from the dark; later, after her to the bed
+  const wx = 306 - preSS(196,262,T)*66 + preSS(332,350,T)*4 + preSS(548,568,T)*7 + preSS(672,742,T)*79;
+  const seat = preSS(746,778,T);
+  const kiss = preSS(262,284,T)*(1-preSS(326,342,T)) + 0.6*preSS(800,822,T)*(1-preSS(848,868,T));
+  const hug  = preSS(256,280,T)*(1-preSS(392,412,T));
+  const wrapOff = T>=352, beltOff = T>=362;
+  const hU = preSS(434,522,T);                                                       // his tunic: hem up, over his head, off
+  const wU = preSS(576,642,T);                                                       // her stola: clasps, then down
+  const aro = Math.min(1.06, 0.04 + preSS(120,250,T)*0.30 + preSS(280,340,T)*0.22 + preSS(420,500,T)*0.32 + preSS(560,640,T)*0.18);
+  return {hx, wx, seat, kiss, hug, wrapOff, beltOff, aro, hU, wU,
+    hWalk: (T>14 && T<236) || (T>684 && T<762), wWalk: (T>196 && T<262) || (T>672 && T<742) || (T>548 && T<568), wBack: (T>672 && T<746)};
+}
+function preHer(c, x, T, P, G0, opt){
+  const her=(G&&G.isFemale)? playerLook() : ((G&&G.wife)||{});
+  const fy=PRE_FY, face=opt.face||-1;
+  c.save(); c.translate(x,fy); c.scale(face>0? PRE_K : -PRE_K, PRE_K); c.translate(-x,-fy);
+  const breathe=Math.sin(T*0.045)*0.35, shift=Math.sin(T*0.018)*0.6;
+  let hip=[x+shift*0.4, fy-33.4+breathe*0.3], ankles={near:[x+1.5+shift*0.5, fy-2.2], far:[x+4.2, fy-2.6]}, kb=-1;
+  if(opt.walk){ const ph=opt.walkPh||0, st=(o)=>[x+Math.sin(ph+o)*5.6, fy-2.2-Math.max(0,Math.cos(ph+o))*2.2]; ankles={near:st(0), far:st(Math.PI)}; hip=[x+Math.sin(ph)*0.3, fy-33.6-Math.abs(Math.sin(ph))*0.6]; }
+  if(opt.seat>0){ const low=['wa','steppe','ice','rkrai'].includes(G0.fam) || (BC && (BC.place==='pool'||BC.place==='bath')), sd=opt.seat, seatH=low? 12/PRE_K+1.5 : (fy-PRE_BED.top)/PRE_K+2.5;
+    hip=[x-2*sd, fy-33.4+sd*(33.4-seatH)]; ankles={near:[x+7*sd+1.5, fy-2.2], far:[x+9*sd+4, fy-2.6]}; }
+  c.save(); c.globalAlpha=0.26; c.fillStyle='#120b08'; c.beginPath(); c.ellipse(x, fy-1, 11, 2.4, 0,0,7); c.fill(); c.restore();
+  const wu=(opt.wU===undefined? 0 : opt.wU);
+  const dress= wu>=0.999? null : {col:hexOf((her&&her.dress)||'#8a2f5a'), cut:'stola', u:wu, trim:G0.ht, noble:!!(her&&her.tier&&her.tier!=='common')};   // (once it is off, it is on the floor — not following her)
+  const F=Object.assign({look:her, floor:fy, hip, lean:opt.lean||0.04, headAng:opt.headAng||0, expr:opt.expr||'pleased', blush:opt.blush||0.3, t:T, rock:shift*0.3,
+    ankles, kneeBend:kb, hands:opt.hands||{near:[hip[0]+3, hip[1]-6], far:[hip[0]-1, hip[1]-5]}}, (opt.wrap? {wrap:opt.wrap} : {}));
+  if(dress) F.dress=dress;
+  drawFemFig(c, c, F);
+  c.restore();
+}
+function preHim(c, x, T, P, G0, opt){
+  const him=(typeof pairHimLook==='function')? pairHimLook() : playerLook();
+  c.save(); c.globalAlpha=(opt.alpha===undefined? 1 : opt.alpha);
+  c.globalAlpha*=0.26; c.fillStyle='#120b08'; c.beginPath(); c.ellipse(x, PRE_FY-1, 12, 2.4, 0,0,7); c.fill(); c.globalAlpha=(opt.alpha===undefined? 1 : opt.alpha);
+  const hu=(P.hU===undefined? 0 : P.hU), u= hu<=0? 0 : 0.28+hu*0.70;                // the tunic's own way off: hem up the thighs, over the head, gone
+  drawManProfile(c, x, PRE_FY, him, {u, aro:P.aro, walk:opt.walk? 1 : 0, walkPh:opt.walkPh||0, lean:opt.lean||0.04, headAng:opt.headAng, face:opt.face||HARD_FACES.grin,
+    cloth:(G&&G.tunic)||'#7a2f22', k:PRE_K, near:opt.near, far:opt.far, noFloorCloth:true, strain:(hu<=0? clamp((P.aro-0.7)/0.3,0,1) : 0), t:T}, 1);
+  c.restore();
+}
+function drawPrelude2(s, T){
+  const G0=preGarb(), P=preludePlan(T);
+  const wet=(s.place==='pool'||s.place==='bath');
+  try{ if(wet) poolCultureRoom(ctx, W, H, s, T); else bedCultureRoom(ctx, W, H, s, T); }catch(e){ px(-4,-4,W+8,H+8,'#1a100a'); }
+  if(!wet) preludeBed(ctx, T, G0);
+  if(!s.wineTaken) preludeJar(ctx, G0.fam, wet? 452 : 462, PRE_FY+2, T);
+  else { const deck={roman:'#d8ccb0', han:'#8a6a4a', wa:'#7a6a50', steppe:'#6a5a3a', india:'#d8b888', persian:'#e8d080', celt:'#5a5040', rkrai:'#5e4830', egyptian:'#d8c098', ice:'#d8e0e8'}[G0.fam]||'#c8b898';
+    const g=ctx.createLinearGradient(0,PRE_FY-8,0,PRE_FY+10); g.addColorStop(0,mixHex(deck,'#ffffff',0.18)); g.addColorStop(1,mixHex(deck,'#000000',0.35)); ctx.fillStyle=g; ctx.fillRect(0,PRE_FY-8,W,18); }
+  { const a=preSS(4,40,T)*(1-preSS(260,320,T)); if(a>0){ const g=ctx.createLinearGradient(0,0,70,0); g.addColorStop(0,'rgba(255,190,110,'+(0.30*a)+')'); g.addColorStop(1,'rgba(255,190,110,0)'); ctx.fillStyle=g; ctx.fillRect(0,60,70,H-60); } }
+  for(const p of s.props) if(p.v2 && p.landed && p.behind) drawGarment2(ctx, p);
+  for(const p of s.props) if(p.v2 && p.landed && !p.behind && p.floorBack) drawGarment2(ctx, p);
+  const big=(typeof hisSecretV==='function')? hisSecretV() : 7;
+  const reveal=(typeof wantFaceFor==='function')? wantFaceFor(big) : 'smitten';
+  /* ---- her ---- */
+  const hip0=[P.wx, PRE_FY-33.4];
+  const wph=(306-P.wx)*Math.PI/(2*5.6*PRE_K);
+  const herExpr = T>522 && T<600? reveal : P.kiss>0.4? 'flush' : (T>600 && T<700)? 'smug' : T>760? 'pleased' : T>230? 'pleased' : 'smug';
+  const herOpt={walk:P.wWalk && P.seat<0.05, walkPh:wph, seat:P.seat, face: P.wBack? 1 : -1, wrap: P.wrapOff? null : G0.hc, wU:P.wU,
+    expr:herExpr, blush: 0.25+P.hug*0.45+P.seat*0.2+(T>522? 0.2 : 0), lean: 0.03+P.kiss*0.10, headAng: -P.kiss*0.22 + (P.seat>0? 0.05 : 0) + ((T>40 && T<140)? Math.sin(T*0.05)*0.12 : 0)};
+  if(T>60 && T<120){ const k=preSS(60,72,T)*(1-preSS(108,120,T)); herOpt.hands={near:[hip0[0]+1, hip0[1]-30+(1-k)*24], far:[hip0[0]-1, hip0[1]-6]}; }   // her hand goes to her hair
+  if(P.hug>0.05){ const tx=P.hx+6, ty=PRE_FY-60, mx=(x)=>2*P.wx-x; herOpt.hands={near:[mx(tx), ty+(1-P.hug)*20], far:[mx(tx+3), ty+3+(1-P.hug)*18]}; }
+  if(T>336 && T<362){ const k=preSS(336,350,T); herOpt.hands={near:[hip0[0]+2-k*1, hip0[1]-24], far:[hip0[0]-2, hip0[1]-25]}; }
+  if(T>424 && T<526){ const mx=(x)=>2*P.wx-x, k=preSS(434,500,T);                                                   // her hands at his hem, then up over his head with it
+    herOpt.hands={near:[mx(P.hx+5), PRE_FY-18-k*44], far:[mx(P.hx+3), PRE_FY-16-k*42]}; herOpt.lean=0.08; }
+  if(T>548 && T<646){ const k=preSS(560,580,T); herOpt.hands= T<590? {near:[hip0[0]+1.5, hip0[1]-25+k*1], far:[hip0[0]-1.5, hip0[1]-25]}       // the clasps at her shoulders
+                                                       : {near:[hip0[0]+3, hip0[1]-6+preSS(590,640,T)*4], far:[hip0[0]-2, hip0[1]-5+preSS(590,640,T)*4]}; }   // and her hands follow it down
+  if(P.wBack){ herOpt.hands={near:[hip0[0]-6, hip0[1]-6], far:[hip0[0]+2, hip0[1]-5]}; }
+  if(P.seat>0.5 && T>790){ const mx=(x)=>2*P.wx-x; herOpt.hands={near:[mx(P.hx+4), PRE_FY-44], far:[hip0[0]-3, hip0[1]-2]}; }   // and draws him in
+  /* ---- him ---- */
+  const hph=(P.hx+18)*Math.PI/(2*5.2*PRE_K);
+  const himOpt={walk:P.hWalk, walkPh:hph, alpha:preSS(0,26,T), lean:0.04+P.kiss*0.08+(T>800? 0.08 : 0), headAng: 0.1+P.kiss*0.2,
+    face: P.kiss>0.3? Object.assign({},HARD_FACES.grin,{shut:1,open:0}) : (T>580 && T<660)? (HARD_FACES.intent||HARD_FACES.grin) : HARD_FACES.grin};
+  if(P.hug>0.05){ himOpt.near=[ (P.wx-P.hx)/PRE_K-4, -4-(1-P.hug)*6 ]; himOpt.far=[ (P.wx-P.hx)/PRE_K-7, -2 ]; }
+  if(T>354 && T<372){ const k=preSS(354,366,T); himOpt.near=[4, 2-k*2]; himOpt.far=[1, 3]; }
+  if(T>440 && T<520){ himOpt.near=[2, -40]; himOpt.far=[0, -41]; }                                                   // arms up: it is coming over his head
+  if(P.wBack && P.hug<0.05){ himOpt.near=[ (P.wx-P.hx)/PRE_K-8, -6 ]; }
+  preHim(ctx, P.hx, T, P, G0, himOpt);
+  preHer(ctx, P.wx, T, P, G0, herOpt);
+  for(const p of s.props) if(p.v2 && !(p.landed && (p.behind||p.floorBack))) drawGarment2(ctx, p);
+  /* ---- the moment, named softly ---- */
+  ctx.save(); ctx.textAlign='center';
+  const who=(G&&G.wife&&G.wife.name)? G.wife.name.split(' ')[0] : 'she', fem=!!(G&&G.isFemale);
+  const line = T<150? (fem? 'you wait for him' : who+' is waiting') : T<262? (fem? 'he comes in, and stops when he sees you' : 'you come in, and stop when you see her')
+             : T<345? (s.line||'“Come here…”') : T<420? 'the first things come off' : T<528? (fem? 'you lift his tunic up over his head' : 'she lifts your tunic up over your head')
+             : T<600? (fem? 'and there is all of him' : '…and her face, when she sees all of you') : T<662? (fem? 'your clasps go, and the stola slides down' : 'her clasps go, and the stola slides down her')
+             : T<760? (fem? 'you take his hand' : (wet? 'she takes your hand, and leads you to the water' : 'she takes your hand, and leads you to the bed'))
+             : (wet? (fem? 'and you sit on the edge, and pull him in' : 'she sits on the edge, and pulls you in') : (fem? 'and you pull him down to you' : 'and she pulls you down to her'));
+  const a=preSS(6,30,T)*(1-preSS(PRE_END-26,PRE_END,T)); ctx.globalAlpha=a*0.9; pixelText(line, W/2, 30, '#ffd6e6', 0.9);
+  ctx.restore();
+  if(P.kiss>0.5 && (T|0)%26<1.2) s.hearts.push({x:(P.hx+P.wx)/2+rnd(-6,6), y:PRE_FY-96, vy:0.45, life:56, c:pick(['#ff6a9a','#ffb0d0'])});
+  if(T>522 && T<560 && (T|0)%9<1.2) s.hearts.push({x:P.wx+rnd(-5,5), y:PRE_FY-96, vy:0.5, life:50, c:'#ff8ad0'});
+  { const f=preSS(PRE_END-40,PRE_END,T); if(f>0){ ctx.save(); ctx.globalAlpha=f*0.55; ctx.fillStyle='#1a0a10'; ctx.fillRect(-4,-4,W+8,H+8); ctx.restore(); } }   // and into the first position
+}
+function prelude2Props(s, T){
+  if(!prelude2On(s)) return;
+  const G0=preGarb(), P=preludePlan(T), at=(t)=> T>=t && T<t+1.05 && !(s._p2||{})[t];
+  const mark=(t)=>{ (s._p2||(s._p2={}))[t]=1; };
+  const wet=(s.place==='pool'||s.place==='bath'), her=(G&&G.isFemale)? playerLook() : ((G&&G.wife)||{});
+  if(at(352)){ mark(352); s.props.push({v2:true, kind:G0.her, col:G0.hc, trim:G0.ht, x:P.wx-2, y:PRE_FY-58, vx:1.9, vy:-2.6, r:-0.2, vr:0.05, landY: wet? PRE_FY+3 : PRE_BED.top-1, behind:!wet, skew:-1.5, age:0}); try{ sfx('swing'); }catch(e){} }
+  if(at(366)){ mark(366); s.props.push({v2:true, kind:'belt', col:G0.belt, trim:G0.buckle, x:P.hx+6, y:PRE_FY-46, vx:-1.6, vy:-2.0, r:0.3, vr:-0.12, landY:PRE_FY+4, age:0}); }
+  if(at(380)){ mark(380); s.props.push({v2:true, kind:'shoe', col:G0.shoe, x:P.hx-2, y:PRE_FY-3, vx:-1.2, vy:-1.6, r:0, vr:0.3, landY:PRE_FY+5, age:0}); }
+  if(at(392)){ mark(392); s.props.push({v2:true, kind:'shoe', col:G0.shoe, x:P.hx+3, y:PRE_FY-3, vx:-0.7, vy:-1.9, r:0, vr:-0.28, landY:PRE_FY+7, flip:true, age:0}); }
+  if(at(418) && G0.fam!=='egyptian'){ mark(418); s.props.push({v2:true, kind:'shoe', col:mixHex(G0.hc,'#3a2010',0.5), x:P.wx+2, y:PRE_FY-3, vx:0.8, vy:-1.5, r:0, vr:0.25, landY:PRE_FY+6, age:0}); }
+  if(at(418) && G0.fam==='egyptian'){ mark(418); s.props.push({v2:true, kind:'collar', col:G0.hc, trim:G0.ht, x:P.wx, y:PRE_FY-62, vx:1.4, vy:-2.0, r:0, vr:0.08, landY:PRE_BED.top, behind:true, age:0}); }
+  if(at(522)){ mark(522); s.props.push({v2:true, kind:'tunic', col:(G&&G.tunic)||'#7a2f22', trim:mixHex((G&&G.tunic)||'#7a2f22','#ffffff',0.3), x:P.hx+2, y:PRE_FY-74, vx:-2.2, vy:-1.6, r:0.2, vr:-0.1, landY:PRE_FY+5, floorBack:true, skew:1, age:0}); try{ sfx('swing'); }catch(e){} }   // his tunic, flung
+  if(at(644)){ mark(644); s.props.push({v2:true, kind:'stola', col:hexOf((her&&her.dress)||'#8a2f5a'), trim:G0.ht, x:P.wx, y:PRE_FY-6, vx:0.1, vy:-0.3, r:0, vr:0, landY:PRE_FY+4, floorBack:true, skew:-0.5, age:0}); }   // her stola, a pool where she stood
+  if(at(524)){ mark(524); try{ sfx('giggle'); }catch(e){} }
+}
+
+/* ⟦/V98PRE⟧ */
+window.__SS = { drawPrelude2:(...a)=>drawPrelude2(...a), preludePlan:(...a)=>preludePlan(...a), ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,

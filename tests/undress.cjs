@@ -30,13 +30,25 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   const src='('+SETUP.toString()+')';
 
   console.log('\n=== ✦ THE CLOTHES COME OFF, ON THE NEW BODIES ===');
+  /* (V98) ONE PRELUDE: where the room plays the prelude, the clothes come off IN it (his tunic over his head, her stola
+     down) and the running order starts with nothing left to take off — there is no second undressing. Where it does
+     not (the silhouette setting), the undress beat still opens the positions. */
   let R=await T((src)=>{ const S=window.__SS; const G=eval(src)('rome'); const got={};
+    S.setWH('done'); S.startBedScene('fun','long','bed'); got.p2=S.prelude2On(S.BC);
+    if(got.p2){ const a=S.preludePlan(300), b=S.preludePlan(700); got.a=[a.hU,a.wU]; got.b=[b.hU,b.wU];
+      S.setBCT(S.bedIntroFor? S.bedIntroFor(S.BC)+40 : 940); S.drawBed(); got.after=S.BEDPOSE_LAST&&S.BEDPOSE_LAST.kind; return got; }
     for(const ut of [10,110,200,250]){ S.setWH('done'); S.startBedScene('fun','long','bed'); S.setBCT(520+ut); S.drawBed();
       const L=S.BEDPOSE_LAST; got[ut]={kind:L&&L.kind, u:S.BC.undressU? [S.BC.undressU.him, S.BC.undressU.her] : null, name:S.BC.poseName}; }
     return got; }, src);
+  if(R.p2){
+    ok('the clothes come off in the prelude, before any position', !R.err && R.a[0]<0.05 && R.a[1]<0.05 && R.b[0]>0.99 && R.b[1]>0.99, R.err||JSON.stringify([R.a,R.b]));
+    ok('dressed at the start; by the end his tunic is off and her gown is down', !R.err && R.b[0]>0.99 && R.b[1]>0.99, R.err||JSON.stringify(R.b));
+    ok('and then the running order starts — with no second undressing', !R.err && R.after && R.after!=='undress', R.err||R.after);
+  } else {
   ok('the bedchamber opens on the two of them undressing, before any position', !R.err && R[10].kind==='undress' && R[110].kind==='undress', R.err||JSON.stringify(R[10]));
   ok('dressed at the start; by the end his tunic is off and her gown is down', !R.err && !!R[10].u && !!R[200].u && R[10].u[0]<0.05 && R[10].u[1]<0.05 && R[200].u[0]>0.99 && R[200].u[1]>0.99, R.err||JSON.stringify([R[10].u,R[200].u]));
   ok('and then the running order starts', !R.err && R[250].kind!=='undress', R.err||R[250].kind);
+  }
   R=await T((src)=>{ const S=window.__SS; const G=eval(src)('rk'); G.wife.traits.push('kanvek');
     S.setWH('done'); S.setMediumCensor(true); const KV=S.startRkReward; S.startBedScene('fun','quick','bed'); S.BC.kanvekOnly=true; S.setBCT(560); S.drawBed(); return {kind:S.BEDPOSE_LAST&&S.BEDPOSE_LAST.kind}; }, src);
   ok('her gift is its own thing — the Kanvek does not open with the undress', !R.err && R.kind==='kneel', R.err||R.kind);
