@@ -75,12 +75,13 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     const dist=(a,b)=>(a&&b)? Math.hypot(a[0]-b[0],a[1]-b[1]) : 999;
     const hold=at('hold',30,{bend:0.42,pt:20}), grab=at('grab',30,{bend:0.42,gp:0.9}), bend=at('bend',80,{bend:0.98,kind:'rode'});
     return { drew:hold.drew && grab.drew && bend.drew, k:bend.k, joined:dist(hold.R&&hold.R.hisHip, hold.R&&hold.R.join),
-      hairHand: dist(grab.R&&grab.R.hisHand, grab.R&&grab.R.head),
+      hairHand: dist(grab.R&&grab.R.hisHand, grab.R&&grab.R.head), lenC: X.lenC||6,
       bentLow: bend.R && bend.R.head && bend.R.seat ? bend.R.head[1] > bend.R.seat[1]-6 : false,
       dirOK: hold.R && hold.R.hisHip && hold.R.join ? hold.R.hisHip[0] < hold.R.join[0] : false }; }, setupSrc);
   ok('the clam is drawn by the pair, in profile — not from behind', R.drew===true, R.err);
   ok('when she bends for the two she owes, she BENDS — all the way', !R.err && R.k>=0.9 && R.bentLow===true, R.err||('k '+R.k));
-  ok('while she holds him, he is at her', !R.err && R.joined < 7, R.err||(R.joined.toFixed(1)+' px'));
+  /* (V98.7) what does not fit stays out where you see it — an impossible man stands back by exactly that much */
+  ok('while she holds him, he is at her (less what does not fit)', !R.err && R.joined < 7+Math.max(0,(R.lenC-8.5)*0.55), R.err||(R.joined.toFixed(1)+' px, allowed '+(7+Math.max(0,(R.lenC-8.5)*0.55)).toFixed(1)));
   ok('✊ the contest: his hand is in her hair', !R.err && R.hairHand < 9, R.err||(R.hairHand.toFixed(1)+' px from her head'));
   ok('and he is behind her, on the side he came from', R.dirOK===true);
 

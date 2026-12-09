@@ -69,13 +69,13 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   ok('bent over in the short coast cut, the lower curve of her seat is HER, not a cloth oval', !R.err && R.frac>0.35, R.err||(Math.round(R.frac*100)+'% of it is the same as bare, over '+R.n+' px'));
 
   console.log('\n=== 🛏 EVERY POSITION, ON THE NEW BODIES ===');
-  R=await T((src)=>{ const S=window.__SS; const G=eval(src)('rk'); G.hasPool=true; G.hasWardrobe=true; const res={}, errs=[];
+  R=await T((src)=>{ const S=window.__SS; const G=eval(src)('rk'); G.hasPool=true; G.hasWardrobe=true; const res={}, errs=[]; const posT=(BC,t)=>{ S.setBCT(1200); try{ S.drawBed(); }catch(e){} return ((BC&&BC.T0pos)||520)+(t-520); };   /* (V98.7) the positions start after the prelude, wherever that is */ 
     for(let vi=0; vi<=38; vi++){ const place=[8,9,10].includes(vi)? 'pool' : [11,12,13].includes(vi)? 'bath' : [14,15,16].includes(vi)? 'wardrobe' : 'bed';
       S.setWH('done'); S.startBedScene('fun','night',place); const BC=S.BC; if(!BC){ res[vi]='noBC'; continue; }
-      BC.forcePose=vi; S.setBCT(600+vi*7); const n0=S.BEDPOSE_DRAWS;
+      BC.forcePose=vi; S.setBCT(posT(BC,600+vi*7)); const n0=S.BEDPOSE_DRAWS;
       try{ S.drawBed(); }catch(e){ errs.push(vi+':'+e.message); }
       const L=S.BEDPOSE_LAST; res[vi]= (S.BEDPOSE_DRAWS>n0 && L && L.vi===vi && L.him && L.her && L.him.head && L.her.head)? 'ok' : 'old'; }
-    S.setMediumCensor(false); S.setWH('done'); S.startBedScene('fun','night','bed'); S.BC.forcePose=2; S.setBCT(700); const h0=S.BEDPOSE_DRAWS; S.drawBed(); const heavy=S.BEDPOSE_DRAWS>h0; S.setMediumCensor(true);
+    S.setMediumCensor(false); S.setWH('done'); S.startBedScene('fun','night','bed'); S.BC.forcePose=2; S.setBCT(posT(S.BC,700)); const h0=S.BEDPOSE_DRAWS; S.drawBed(); const heavy=S.BEDPOSE_DRAWS>h0; S.setMediumCensor(true);
     return {res, errs, heavy}; }, src);
   const bad=R.res? Object.entries(R.res).filter(([k,v])=>v!=='ok').map(([k])=>k) : ['?'];
   ok('all 39 positions (bed, lagoon, bath, wardrobe, the cultures, the coast, the tubs and the countries’ own) draw the two new figures', !R.err && bad.length===0 && R.errs.length===0, R.err||('not new: '+(bad.join(',')||'none')+(R.errs.length? ' · '+R.errs[0] : '')));
@@ -83,7 +83,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
 
   console.log('\n=== ✧ THE KANVEK ===');
   R=await T((src)=>{ const S=window.__SS; const G=eval(src)('rk'); G.wife.traits.push('kanvek');
-    S.setWH('done'); S.startBedScene('fun','quick','bed'); const BC=S.BC; BC.forcePose=22; S.setBCT(620); S.drawBed();
+    const posT=(BC,t)=>{ S.setBCT(1200); try{ S.drawBed(); }catch(e){} return ((BC&&BC.T0pos)||520)+(t-520); };   /* (V98.7) the positions start after the prelude, wherever that is */ S.setWH('done'); S.startBedScene('fun','quick','bed'); const BC=S.BC; BC.forcePose=22; S.setBCT(posT(BC,620)); S.drawBed();
     const L=S.BEDPOSE_LAST, him=L&&L.him, her=L&&L.her;
     const hand=him&&him.hand, head=her&&her.head, mouth=her&&her.mouth, tip=him&&him.tip;
     return {kind:L&&L.kind, handOnHead: hand&&head? Math.hypot(hand[0]-head[0], hand[1]-head[1]) : 99,
