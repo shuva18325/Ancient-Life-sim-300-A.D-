@@ -2206,6 +2206,22 @@ function worldOfRegion(id){
   if(typeof REGION_EAST_BY_ID!=='undefined' && REGION_EAST_BY_ID[id]) return 'east';
   return 'west';
 }
+/* (V98.28) A SAVE THAT THINKS IT IS SOMEWHERE ELSE. A Rkrai cheat used to flip the world flag to the coast without
+   moving you, and an Indian house that had been touched by one kept thinking it was a longhouse — Ulva's words on a
+   Tamil wife, Rkrai brides in the market, Leokanis seats on the house page. The cheats move you now; a save that is
+   already stuck that way is put right when it loads: if the region you stand in belongs to other sheets only, the flag
+   follows the region. */
+function healWorld(g){
+  try{ if(!g || !g.current) return g; const c=g.current, on=[];
+    if(typeof REGION_ICE_BY_ID!=='undefined' && REGION_ICE_BY_ID[c]) on.push('ice');
+    if(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[c]) on.push('rk');
+    if(typeof REGION_WA_BY_ID!=='undefined' && REGION_WA_BY_ID[c]) on.push('wa');
+    if(typeof REGION_EAST_BY_ID!=='undefined' && REGION_EAST_BY_ID[c]) on.push('east');
+    if(typeof REGION_BY_ID!=='undefined' && REGION_BY_ID[c]) on.push('west');
+    const cur=g.world || worldOfArch(g.arch);
+    if(on.length && on.indexOf(cur)<0) g.world=on[0]; }catch(e){}
+  return g;
+}
 function playerWorld(){
   if(typeof G==='undefined' || !G) return 'west';
   if(G.world) return G.world;
@@ -7783,10 +7799,19 @@ function highBornLabel(){
        : w==='east' ? 'RESERVED FOR THE GREAT CLANS AND THE IMPERIAL HOUSE'
        :              'RESERVED FOR ELITE HOUSES AND THE IMPERIAL LINE';
 }
+/* (V98.28) the eastern sheet is not all Han: India, the steppe and Iran each get their own words for who owns a house */
+function eastFlavor(){ let c='han'; try{ c=(localCulture()||{}).id||'han'; }catch(e){}
+  return (c==='kushan'||c==='tamil')? 'india' : (c==='steppe')? 'steppe' : (c==='persian'||c==='parthian')? 'persia' : 'han'; }
 function highBornNote(){
   const w=(typeof playerWorld==='function')? playerWorld() : 'west';
   return w==='wa'
     ? 'A house with a name and a crest already owns one of these — it is not sold, and no amount of koku here buys it. Take a province, marry into a treaty, or begin your next life born to it.'
+    : (w==='east' && eastFlavor()==='india')
+    ? 'A house with a lineage and a king’s land-grant behind it already owns one — it is not sold, and no amount of cash here buys it. Rise in the king’s service, win a grant on a copper plate, or begin your next life born to it.'
+    : (w==='east' && eastFlavor()==='steppe')
+    ? 'A clan with its own brand on its horses already owns one — it is not sold, and no amount of cash here buys it. Win a chief’s favour, take a herd in war, or begin your next life born to it.'
+    : (w==='east' && eastFlavor()==='persia')
+    ? 'A house of the azatan, the free nobles, already owns one — it is not sold, and no amount of cash here buys it. Win the King of Kings’ notice, take a fief, or begin your next life born to it.'
     : w==='east'
     ? 'A clan with a seal and a commandery behind it already owns one — it is not sold, and no amount of cash here buys it. Rise through the offices, take a commandery, or begin your next life born to it.'
     : w==='ice'
@@ -13836,6 +13861,12 @@ function courtAccess(id){
   const money = bought>0? ' (your money is carrying '+bought+' rung'+(bought>1?'s':'')+' of that)' : '';
   const richWhy = w==='wa'
     ? 'A merchant house in this country weighs you in koku and in silver, and finds you light. Win a name in the field, take a rank, or come back with money — here, money counts.'
+    : (w==='east' && eastFlavor()==='india')
+    ? 'A house with its lineage cut into a copper plate does not open its door to a man with no name in it. Earn a name, take a rank, or arrive rich enough that the question stops being asked.'
+    : (w==='east' && eastFlavor()==='steppe')
+    ? 'A clan that counts its wealth in horses does not open its tent to a man who has none. Earn a name, take a herd, or arrive rich enough that the question stops being asked.'
+    : (w==='east' && eastFlavor()==='persia')
+    ? 'A house of the azatan does not open its door to a man with no rank at the King’s court. Earn a name, take a rank, or arrive rich enough that the question stops being asked.'
     : w==='east'
     ? 'A house with a seal on a ribbon does not open its door to a man with no register entry. Earn a name, take a rank, or arrive rich enough that the question stops being asked.'
     : 'A merchant house will not open the door to a nobody. Win some fame in the arena (glory + renown \u2265 400), or become a citizen.';
@@ -15324,7 +15355,7 @@ function migrate(g){ const d={stamina:3,escCoolDay:-1,escSlowDay:-1,escSlow:0,es
   return g; }
 function saveGame(){ if(BOT_SANDBOX) return; try{ slotThumbTake(); }catch(e){} try{ localStorage.setItem(slotKey(saveSlot), JSON.stringify(G)); toast('Saved to slot '+saveSlot+'.'); }catch(e){ toast('⚠ Could not save — browser storage is blocked or full.',3200); } }
 function hasSave(n){ try{ return !!localStorage.getItem(slotKey(n||saveSlot)); }catch(e){ return false; } }
-function loadGame(n){ try{ if(n) setSlot(n); G=migrate(JSON.parse(localStorage.getItem(slotKey(saveSlot)))); return !!G; }catch(e){ return false; } }
+function loadGame(n){ try{ if(n) setSlot(n); G=migrate(JSON.parse(localStorage.getItem(slotKey(saveSlot)))); try{ healWorld(G); }catch(e){} return !!G; }catch(e){ return false; } }
 
 /* =====================================================================
    MATURE-CONTENT GATE
@@ -15344,8 +15375,8 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
    like a fix that did not work. */
 /* ✦ THE MENU SAYS WHICH UPDATE THIS IS, IN ONE LINE. Every update's notes used to pile onto this one string and the title
    screen printed all of it. The stamp is the version and its headline; the old notes are kept below, not shown. */
-const BUILD_STAMP='V98.27b · THE PREVIEW AND THE PLAN';
-const BUILD_WHATSNEW='🍑 A NEW ASK FROM HER — A PREVIEW OF DINNER, and it is the whole picture: she stands in the doorway with her back to you — psst — lifts the hem halfway (not yet…), then all the way up over her seat, holds it there while the view moves in close, gives it a little shake, lets it drop and walks off through the door: “the rest is served after dark.” Drawn on her own body from behind, the tunic between her and her arms. ⭕ A NEW ASK FROM HIM — THE PLAN (when your seat is big): he draws your seat in the air with both hands — the small of the back, out round the hips, the full round of each cheek, the crease under it, a line down the middle — and it lights up. He slaps it — SMACK — and then it is step two: the front of his tunic stands up, it comes out, and he goes at the drawing with his hips. “Any questions?” 🧪 TEST MENU → 💞 ASKS → 🆕 THE NEWEST ASKS: one click each, and it sets up the right couple for you (a wife for her preview, a husband and a big seat for his plan — try seat 7, 10 and 12), plus the wine and the kottabos; ↩ puts your own house back. They are in ⭐ QUICK too.';
+const BUILD_STAMP='V98.28 · COME UPSTAIRS';
+const BUILD_WHATSNEW='🔧 FIXED: an Indian (or any Asian) house that had been touched by a Rkrai cheat kept thinking it was on the Rkrai coast — Ulva’s words on a Tamil wife, Rkrai brides in the market, Leokanis seats on the house page, longhouses up the street. Where you stand now decides which world you are in, any save stuck that way heals itself, and the Rkrai cheats really take you to the coast. India, the steppe and Iran also stop using Han words (seals, commanderies, register entries) about who owns a house. 🔧 FIXED: the Test Menu no longer swaps who you are or who you married. The newest asks play with your own spouse when your house fits, and otherwise open a viewing with a stand-in — your house untouched. 🍑 HER PREVIEW now has an ending instead of looping: after the drop she walks to the stairs, climbs, turns round at the top and beckons you up — “Well? Come up.” — and stays there. ⭕ HIS PLAN now has an aftermath: the last thrust flashes, the drawing of your seat bursts into sparks and hearts, his handprint is the last thing to fade, he softens back under the tunic, sweating and puffing, and holds out a hand — STEP THREE: UPSTAIRS. “Any questions?” Click either picture to play it again.';
 const BUILD_HISTORY='V98.7 · ⚱ GET HARD BY SIZE — eight stages on a ladder under the medallion (STIRRING, A BULGE, RISING, THE ROD, TIGHT, STRAINING, then his size\'s own), every press throbs, every new stage flashes, and each size finishes its own way: a modest man HOLDS (a proud tent), a long one PEEKS out under the hem, a huge one SLIDES FREE, an immense one SNAPS THE BELT and POPS, an impossible one SPLITS THE SEAM, snaps the belt and BURSTS. The medallion is cast in his size\'s metal — copper, bronze, silver, black iron with the forge in its veins, and STAR-IRON for the impossible — and its length is his own: a modest one sits small in it, and an immense or impossible one stands out past the rim with the tunic stretched over it — almost gone on the impossible, held on by one last thread — and a stud on the rim for every uncia, his measure in Roman numerals under it. · 👕 AN IMPOSSIBLE MAN\'S TUNIC WILL NOT LIE FLAT — even at rest a soft heavy line down the front of it and the hem nudged forward. · 🐚 THE CLENCH SHOWS HIM — the kilt drops, her dress lifts, and what does not fit stays out where you can see it. · 🍑 Played as the wife, the bend no longer crashes when he slaps. · V98.6 · ◇ URVAAK, ITS OWN — LET IT OUT has its own charm (a little sealed parka, a popped toggle, steam) at your waist in the hall and on the tablet; she walks over her own way on her own body (drops the bowl and runs, shuts the door first, puts the tally down, looks at the door and decides); a close look at her face with the one word she says; and her own pose: URVAAK AT THE HEARTH POST, the ulvik hung on its peg. · 🍑 RHUNA\'S BIG SEATS — young Rhuna\'s dress no longer turns a big seat into a sail (the hem ends under her and the cloth goes round the curve), and in the woohoos a man stays behind a colossal seat instead of standing half inside it. · 👕 GET HARD ON HIS BODY — his tunic stops being a red spike: a soft mound, then the rod under the cloth, then the cloth pulled tight round it with the head showing through, drag folds and the hem riding up his thighs, then straining stitches — and with nobody watching a big one pops out and springs (a smaller one slides). In front of the household it holds. The medallion moves off him; Settings picks REACTIVE or the old PENDULUM charm. · 🖥 THE LIFE OF RHUNA IN HD — every figure was painted on a coarse side layer and blown up; the layers now carry the game canvas\'s own grain, so the story is sharp. THE ONE NIGHT no longer wraps her seat in a cone. 🔗 THE HOLD is a bronze chain that heats and breaks as he weakens, with a heart that beats faster — press ON the beat and it counts twice — and a wax tally tablet. 👁 THE GAZE is an eye on a painted frieze, his gaze drawn in the room, three laurels and one slip forgiven. 〰 THE BEND reads her shake as a ripple and a wax seal. 🍑 Rhuna\'s woohoos: his words in a proper speech bubble, the forty as a constellation, and a close medallion on her face at the height of it. Body map: 🧍 REAL · 🏛 STATUE · 🌡 HEAT MAP side by side, and GET HARD works on a husband too. 👁 Real eyes on every body-map face, in each person\'s own colour; 🍑 what he sees in the bend is HER now, shaded, in a thought over his head; 🔔 GET HARD is HIM now, cast in bronze in a gold medallion over his head: soft, dull and green with patina across the hall, rising, polishing and showing its veins with every step toward her, all the way up and throbbing at her side — at his own size; and the medallion is a patch of HIS OWN TUNIC — woven, stitched round the hem — so a long one strains at his clothes: the hem bulges and throbs where he pushes, the folds all drag toward that one point, the stitches pop, threads snap and fly, and for the biggest the cloth tears. 🍑 HER SIDE: shaking it is a hip pendulum — shake at the end of the swing for a PERFECT one, worth half again, and chain them — and his scroll is the meter (it sinks, tilts, blurs, shakes, and ends upside down); reaching for what you dropped is your hand on a mosaic strip with his sandal prints coming along the floor, and a look over your shoulder works harder the closer he has crept. The same on the body map\'s button (it rises with him) and the touch button';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP+' — '+BUILD_WHATSNEW; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP+' — '+BUILD_WHATSNEW; }catch(e){}
@@ -24122,7 +24153,7 @@ function openCheats(){
         toast('✧ '+RK_KANVEK.word+' — '+RK_KANVEK.claim_ok,4600); });
     tb('✧ “COME HERE” — NOW','She calls you over and says what it is for. Opens the longhouse with her already asking.',
       ()=>{ if(!G.wife){ toast('Wed someone first.',1800); return; }
-        G.world='rk'; G.wife.traits=G.wife.traits||[];
+        G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; G.wife.traits=G.wife.traits||[];
         if(G.wife.traits.indexOf('kanvek')<0) G.wife.traits.push('kanvek');
         G.wife._sexFixed=true; G.rkRewardDay=-99; G.rkRewardForce=true;
         const st0=state; setTimeout(()=>{ if(state===st0) openDomus(); },120); }, true);
@@ -24137,10 +24168,10 @@ function openCheats(){
         toast('◈ The count is nothing, against a figure of '+((typeof slapExpect==='function')?slapExpect():0)+'. She will mention it.',4000); });
     tb('✎ SOMETHING CAME FOR YOU','She sends it herself — no artist ever sees her. Arrives immediately.',
       ()=>{ if(!G.wife){ toast('Wed someone first.',1800); return; }
-        G.world='rk'; if(typeof selvskarArrive==='function') selvskarArrive(Math.random()<0.5?'over':'focus', 4); });
+        G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; if(typeof selvskarArrive==='function') selvskarArrive(Math.random()<0.5?'over':'focus', 4); });
     tb('◇ LET IT OUT — NOW','The urvaak: the parka is sealed for weather and a sealed parka over a long man cooks. Needs a Long.',
       ()=>{ if(!G.wife){ toast('Wed someone first.',1800); return; }
-        G.world='rk'; G.body=G.body||{};
+        G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; G.body=G.body||{};
         if((G.body.secret===undefined?5:G.body.secret)<RK_LETOUT.need) G.body.secret=9;
         G.letoutDay=-99; G.letoutCount=0;
         setTimeout(()=>{ try{ if(state!=='domus') openDomus(); }catch(e){}
@@ -24158,12 +24189,12 @@ function openCheats(){
         toast('◇ '+SECRET_PART.tiers[4]+'. The room will not have to be told twice.',3600); });
     tb('❦ BUILD A SIVRAK','Puts one on both of them without asking — an afternoon of southern leaf, and it has a switch.',
       ()=>{ if(!G.wife){ toast('Wed someone first.',1800); return; }
-        G.world='rk'; rkSivrakWear('both'); if(G.rkSivrak) G.rkSivrak.off=false;
+        G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; rkSivrakWear('both'); if(G.rkSivrak) G.rkSivrak.off=false;
         toast('❦ Built, and on. The evening is worth a third again while it is.',4200); });
     tb('◈ THE SEATING','The six senior Masteries, her number against each criterion.',
-      ()=>{ G.world='rk'; if(typeof openSeating==='function') openSeating(); }, true);
+      ()=>{ G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; if(typeof openSeating==='function') openSeating(); }, true);
     tb('⛵ THE UVRAAK','The crossing to the far shore: seven holds, four windows, and the criers.',
-      ()=>{ G.world='rk'; if(typeof openUvraak==='function') openUvraak(); }, true);
+      ()=>{ G.world='rk'; if(!(typeof REGION_RK_BY_ID!=='undefined' && REGION_RK_BY_ID[G.current])) G.current='Leokanis'; if(typeof openUvraak==='function') openUvraak(); }, true);
     c3.appendChild(r3); b.appendChild(c3); }
   /* ---- ⚭ THE SPOUSE'S TRAITS, one button each ----
      Several traits belong to one sex — Tempting is a wife's, Priapic is a
@@ -93701,19 +93732,22 @@ function openTestMenu(){
     btn(r, '🌅 THE MORNING AFTER', ()=>{ ready(); G.lastLoveDay=(G.day|0)-1; return 'loved last night — the morning ask is open'; });
     btn(r, '🌸 JUMP TO A FEAST DAY', ()=>{ ready(); G.day=testNextFeastDay(); return 'day '+G.day+': '+(festivalToday()||'a feast'); });
     btn(r, '👪 A FULL HOUSE', ()=>{ testEnsureSpouse(); testKid(10); testKid(16); testKid(26); return 'three children: 10, 16, 26'; });
-    if(ADULT && typeof A2_ASKS!=='undefined'){ btn(r, '🍑 HER PREVIEW (NEW)', ()=>{ tmA2Couple(false); const A=SPOUSE_ASKS.find(a=>a.id==='preview'); ready(); testForce([A], ()=>openSpouseAsk('preview')); return 'go'; });
-      btn(r, '⭕ HIS PLAN (NEW)', ()=>{ tmA2Couple(true); G.body.booty=Math.max(G.body.booty||6, 9); const A=SPOUSE_ASKS.find(a=>a.id==='plan'); ready(); testForce([A], ()=>openSpouseAsk('plan')); return 'go'; }); }
+    if(ADULT && typeof A2_ASKS!=='undefined'){
+      btn(r, '🍑 HER PREVIEW (NEW)', ()=>{ if(!G.isFemale && G.wife && !G.wife.male){ const A=SPOUSE_ASKS.find(a=>a.id==='preview'); ready(); testForce([A], ()=>openSpouseAsk('preview')); return 'go'; } a2Demo('preview'); return 'a viewing — your house is untouched'; });
+      btn(r, '⭕ HIS PLAN (NEW)', ()=>{ if(G.isFemale && G.wife && G.wife.male){ const A=SPOUSE_ASKS.find(a=>a.id==='plan'); ready(); testForce([A], ()=>openSpouseAsk('plan')); return 'go'; } a2Demo('plan'); return 'a viewing — your house is untouched'; }); }
     btn(r, '♻ A NEW SPOUSE', ()=>{ const male=!!G.isFemale; G.wife=makeBride('roman', true, 9, {male}); G.wife.male=male; G.married=true; G.wifeRel=80; G.wifePhys=70; return 'a new '+(male? 'husband' : 'wife')+': '+G.wife.name; }); }
 
-  // ---- 🆕 the newest asks, each with the right couple set up for it ----
-  if(ADULT && typeof A2_ASKS!=='undefined'){ const r=card('asks', '🆕 THE NEWEST ASKS', 'one click: the right couple is set up for you and the ask opens'+(TM_A2_SAVE? ' · (a test couple is in place — ↩ puts your own house back)' : ''), '#ffd27a');
+  // ---- 🆕 the newest asks — your own spouse plays them if your house fits; otherwise a viewing (nobody in your house is swapped) ----
+  if(ADULT && typeof A2_ASKS!=='undefined'){
+    const herFits=!G.isFemale && G.wife && !G.wife.male, himFits=!!G.isFemale && G.wife && G.wife.male;
+    const r=card('asks', '🆕 THE NEWEST ASKS', 'your own '+(G.wife? (G.wife.male? 'husband' : 'wife') : 'spouse')+' plays them when your house fits; otherwise you get a viewing — nobody in your house is changed'+(TM_A2_SAVE? ' · (an earlier test swapped your house — ↩ puts it back)' : ''), '#ffd27a');
     const go=(id)=>{ const A=SPOUSE_ASKS.find(a=>a.id===id); if(!A) throw new Error('That ask is not in this build.'); G.loveDay=-1; G.loveQuick=G.loveLong=G.loveNight=G.loveVigil=0;
       if(!testForce([A], ()=>openSpouseAsk(id))) throw new Error('That one could not open here.'); return 'go'; };
-    btn(r, '🍑 SHE LIFTS HER TUNIC — A PREVIEW OF DINNER', ()=>{ tmA2Couple(false); return go('preview'); }, {title:'You play the husband; your wife gives you a preview'});
-    btn(r, '⭕ HE PRESENTS HIS PLAN', ()=>{ tmA2Couple(true); G.body.booty=Math.max(G.body.booty||6, 9); return go('plan'); }, {title:'You play the wife (with a big seat); your husband draws it in the air'});
-    for(const n of [7, 10, 12]) btn(r, '⭕ his plan · your seat '+n, ()=>{ tmA2Couple(true); G.body.booty=n; return go('plan'); }, {title:'The drawing is as big as your seat'});
+    btn(r, '🍑 SHE LIFTS HER TUNIC — A PREVIEW OF DINNER'+(herFits? ' · '+String(G.wife.name||'').split(' ')[0] : ' · 👁 viewing'), ()=>{ if(herFits) return go('preview'); a2Demo('preview'); return 'a viewing — your house is untouched'; }, {title: herFits? 'Your wife asks, for real' : 'You are not a husband with a wife right now, so this is a viewing with a stand-in'});
+    btn(r, '⭕ HE PRESENTS HIS PLAN'+(himFits? ' · '+String(G.wife.name||'').split(' ')[0] : ' · 👁 viewing'), ()=>{ if(himFits) return go('plan'); a2Demo('plan'); return 'a viewing — your house is untouched'; }, {title: himFits? 'Your husband asks, for real (it is drawn as big as your seat)' : 'You are not a wife with a husband right now, so this is a viewing with a stand-in'});
+    for(const n of [7, 10, 12]) btn(r, '👁 his plan · a seat of '+n, ()=>{ a2Demo('plan', n); return 'a viewing, seat '+n; }, {title:'A viewing: the drawing is as big as the seat'});
     for(const [id, lab] of [['winewrite','🍷 WRITES “TONIGHT” IN THE WINE'],['kottabos','🏺 PLAYS KOTTABOS FOR YOU']]) if(SPOUSE_ASKS.find(a=>a.id===id)) btn(r, lab, ()=>{ testEnsureSpouse(); return go(id); }, {title:'Works with a wife or a husband'});
-    if(TM_A2_SAVE) btn(r, '↩ BACK TO YOUR OWN HOUSE', ()=>{ tmA2Restore(); return 'your own spouse and body are back'; }); }
+    if(TM_A2_SAVE) btn(r, '↩ PUT MY OWN HOUSE BACK', ()=>{ tmA2Restore(); return 'your own spouse and body are back'; }); }
   // ---- 💞 which ask ----
   { const r=card('asks', '💞 CHOOSE WHAT '+(sp&&sp.male? 'HE' : 'SHE')+' ASKS', '✓ = would come up on its own right now · ⚡ = forced through', '#ff9ac8');
     for(const A of SPOUSE_ASKS){ if(A.id==='preview' || A.id==='plan') continue; const t=(sp&&sp.male&&A.titleM)? A.titleM : (typeof A.title==='string'? A.title : A.id);
@@ -94781,7 +94815,8 @@ function nfSceneEl(kind, w){
 const A2E=(x)=>x<=0? 0 : x>=1? 1 : x*x*(3-2*x);
 const A2P=(T, per)=>((T%per)+per)%per/per;
 const A2_PLAN_PER=330, A2_PREV_PER=500;
-function a2HerBooty(){ try{ const h=G.isFemale? playerLook() : (G.wife && !G.wife.male? G.wife : null); return ((h&&h.body)||{}).booty||5; }catch(e){ return 5; } }
+let A2_DEMO_BOOTY=null;
+function a2HerBooty(){ if(A2_DEMO_BOOTY) return A2_DEMO_BOOTY; try{ const h=G.isFemale? playerLook() : (G.wife && !G.wife.male? G.wife : null); return ((h&&h.body)||{}).booty||5; }catch(e){ return 5; } }
 function a2Cloth(w){ let c=null; try{ c=(portraitDressInfo(w)||{}).cloth; }catch(e){} return (typeof c==='string' && /^#[0-9a-f]{6}$/i.test(c))? c : '#d9a441'; }
 
 /* ---------------- HER: THE HEM, LIFTED ---------------- */
@@ -94846,66 +94881,96 @@ function a2Tunic(c, M, G0, u, col, T){
     c.strokeStyle=rgbA(dp,0.5); c.lineWidth=0.2; c.stroke(); c.restore(); }
 }
 /* the scene: a Pompeian red wall, a lamp, and her from the shoulders to the knee */
-/* the scene: her house, the doorway she is going to walk through, and her — the tease, the lift, a closer look, the shake, the drop, and off she goes */
-function a2PrevTimeline(p){
-  const u= p<0.07? 0 : p<0.17? 0.45*A2E((p-0.07)/0.10) : p<0.21? 0.45-0.20*A2E((p-0.17)/0.04) : p<0.31? 0.25+0.75*A2E((p-0.21)/0.10) : p<0.70? 1 : p<0.76? 1-A2E((p-0.70)/0.06) : 0;
+/* the scene: her house, and the stairs up to the bedroom — the tease, the lift, a closer look, the shake, the drop;
+   then she walks to the stairs, climbs, stops at the top, turns round and beckons you up. It plays once and stays there. */
+const A2_PREV_DROP=380, A2_PREV_CLIMB0=405, A2_PREV_TOP=565, A2_PREV_TURN=600;
+function a2PrevTimeline(T){
+  const p=Math.min(T, A2_PREV_DROP)/500;
+  const u= p<0.07? 0 : p<0.17? 0.45*A2E((p-0.07)/0.10) : p<0.21? 0.45-0.20*A2E((p-0.17)/0.04) : p<0.31? 0.25+0.75*A2E((p-0.21)/0.10) : p<0.70? 1 : 1-A2E((p-0.70)/0.06);
   let jig=0, sway=0;
   if(p>=0.30 && p<0.40){ const q=(p-0.30)/0.10; jig=Math.sin(q*Math.PI*5)*(1-q)*1.4; }
   if(p>=0.40 && p<0.56){ const q=(p-0.40)/0.16; sway=Math.sin(q*Math.PI*3)*0.03; jig=Math.sin(q*Math.PI*3+0.8)*0.5; }
   if(p>=0.56 && p<0.64){ const q=(p-0.56)/0.08; jig=Math.sin(q*Math.PI*12)*2.4*(1-0.4*q); sway=Math.sin(q*Math.PI*12)*0.045*(1-0.3*q); }
   const z= p<0.33? 1 : p<0.43? 1+0.55*A2E((p-0.33)/0.10) : p<0.64? 1.55 : p<0.70? 1.55-0.55*A2E((p-0.64)/0.06) : 1;
-  const wq= p>=0.76? (p-0.76)/0.24 : -1;
-  return {u, jig, sway, z, wq};
+  const pull= T<A2_PREV_DROP? 0 : A2E((T-A2_PREV_DROP)/(A2_PREV_CLIMB0-A2_PREV_DROP));     /* the view pulls back to the whole room */
+  const climb= T<A2_PREV_CLIMB0? 0 : clamp((T-A2_PREV_CLIMB0)/(A2_PREV_TOP-A2_PREV_CLIMB0), 0, 1);
+  const turn= T<A2_PREV_TOP? 0 : A2E((T-A2_PREV_TOP)/(A2_PREV_TURN-A2_PREV_TOP));
+  return {p, u, jig, sway, z, pull, climb, turn};
 }
+/* the stairs, up the right-hand wall to a landing and the bedroom door — where her feet are, at x */
+function a2StairY(W, H, x){ const x0=W*0.52, x1=W*0.86; return x<=x0? H*0.985 : x>=x1? H*0.34 : H*0.985-(x-x0)/(x1-x0)*(H*0.645); }
 function a2PreviewScene(cv, st, her){
   const c=cv.getContext('2d'), W=cv.width, H=cv.height, T=st.t, u=H/100;
-  const per=A2_PREV_PER, p=A2P(T, per), TL=a2PrevTimeline(p);
-  c.setTransform(1,0,0,1,0,0);
-  /* the room: a Pompeian red wall in panels, a black dado, a dark doorway with its curtain, a lamp, the floor */
+  const TL=a2PrevTimeline(T), p=TL.p;
+  c.setTransform(1,0,0,1,0,0); c.fillStyle='#1a0806'; c.fillRect(0,0,W,H);
+  /* when she turns at the top, the view goes up the stairs to her */
+  const camZ=1+0.95*TL.turn; if(camZ>1){ const px=W*0.86, py=H*0.24, tx=px+(W*0.62-px)*TL.turn, ty=py+(H*0.60-py)*TL.turn; c.translate(tx, ty); c.scale(camZ, camZ); c.translate(-px, -py); }
+  /* the room: a Pompeian red wall in panels, a black dado, the lamp — and the stairs to the bedroom on the right */
   { const g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#7a1c16'); g.addColorStop(1,'#4a0e0a'); c.fillStyle=g; c.fillRect(0,0,W,H);
     c.fillStyle='#160806'; c.fillRect(0, H*0.70, W, H*0.30); c.fillStyle='rgba(232,195,74,.45)'; c.fillRect(0, H*0.70, W, u*0.5);
-    for(const x0 of [0.04, 0.70]){ c.strokeStyle='rgba(232,195,74,.35)'; c.lineWidth=u*0.5; c.strokeRect(W*x0, H*0.08, W*0.26, H*0.52);
-      c.strokeStyle='rgba(20,6,4,.45)'; c.lineWidth=u*0.35; c.strokeRect(W*x0+u*1.6, H*0.08+u*1.6, W*0.26-u*3.2, H*0.52-u*3.2);
-      c.fillStyle='rgba(232,195,74,.22)'; c.beginPath(); c.arc(W*(x0+0.13), H*0.34, u*2.6, 0, 7); c.fill(); }
-    /* the doorway behind her, and its curtain pulled to one side */
-    const dx0=W*0.36, dx1=W*0.64; c.fillStyle='#120605'; c.fillRect(dx0, H*0.10, dx1-dx0, H*0.70);
-    const dg=c.createLinearGradient(0,H*0.1,0,H*0.8); dg.addColorStop(0,'rgba(255,180,100,.10)'); dg.addColorStop(1,'rgba(255,180,100,0)'); c.fillStyle=dg; c.fillRect(dx0, H*0.10, dx1-dx0, H*0.70);
-    c.fillStyle='#e8d2a0'; c.fillRect(dx0-u*1.6, H*0.08, dx1-dx0+u*3.2, u*2.2); c.fillRect(dx0-u*1.6, H*0.08, u*1.6, H*0.72); c.fillRect(dx1, H*0.08, u*1.6, H*0.72);
-    const cg=c.createLinearGradient(dx1-W*0.08,0,dx1,0); cg.addColorStop(0,'#5a1a3a'); cg.addColorStop(0.5,'#8a2a5a'); cg.addColorStop(1,'#4a1030'); c.fillStyle=cg;
-    c.beginPath(); c.moveTo(dx1, H*0.10); c.lineTo(dx1-W*0.09, H*0.10); c.quadraticCurveTo(dx1-W*0.02+Math.sin(T*0.03)*u, H*0.45, dx1-W*0.05, H*0.80); c.lineTo(dx1, H*0.80); c.closePath(); c.fill();
+    for(const x0 of [0.04, 0.30]){ c.strokeStyle='rgba(232,195,74,.35)'; c.lineWidth=u*0.5; c.strokeRect(W*x0, H*0.08, W*0.22, H*0.52);
+      c.strokeStyle='rgba(20,6,4,.45)'; c.lineWidth=u*0.35; c.strokeRect(W*x0+u*1.6, H*0.08+u*1.6, W*0.22-u*3.2, H*0.52-u*3.2);
+      c.fillStyle='rgba(232,195,74,.22)'; c.beginPath(); c.arc(W*(x0+0.11), H*0.34, u*2.6, 0, 7); c.fill(); }
+    /* the landing and the bedroom door at the top, lamplit */
+    const lx0=W*0.80; c.fillStyle='#2a0e0a'; c.fillRect(lx0, H*0.02, W-lx0, H*0.32);
+    const dg=c.createRadialGradient(W*0.92, H*0.20, u*2, W*0.92, H*0.20, W*0.16); dg.addColorStop(0,'rgba(255,200,120,.85)'); dg.addColorStop(1,'rgba(255,160,90,0)');
+    c.fillStyle='#3a1208'; c.fillRect(W*0.86, H*0.05, W*0.12, H*0.29); c.fillStyle=dg; c.fillRect(W*0.82, H*0.02, W*0.18, H*0.32);
+    c.fillStyle='#e8d2a0'; c.fillRect(W*0.855, H*0.04, u*1.4, H*0.30); c.fillRect(W*0.855, H*0.04, W*0.13, u*1.4);
+    /* the stairs: treads and risers rising to the landing, a wall-stripe beside them */
+    c.fillStyle='#2a140c'; c.beginPath(); c.moveTo(W*0.52, H); c.lineTo(W*0.86, H*0.34); c.lineTo(W, H*0.34); c.lineTo(W, H); c.closePath(); c.fill();
+    const n=11; for(let i=0;i<n;i++){ const xa=W*0.52+(W*0.34)*i/n, xb=W*0.52+(W*0.34)*(i+1)/n, ya=a2StairY(W,H,xa), yb=a2StairY(W,H,xb);
+      c.fillStyle= i%2? '#c8b08a' : '#d4bc94'; c.fillRect(xa, yb, W-xa, u*0.9);
+      c.fillStyle='rgba(40,20,10,.55)'; c.fillRect(xa, yb+u*0.9, W-xa, ya-yb-u*0.9); }
+    c.strokeStyle='#8a6a3a'; c.lineWidth=u*0.9; c.beginPath(); c.moveTo(W*0.50, H*0.80); c.lineTo(W*0.84, H*0.15); c.lineTo(W, H*0.15); c.stroke();
+    for(let i=0;i<=8;i++){ const x=W*0.50+(W*0.34)*i/8, y0=H*0.80-(H*0.65)*i/8; c.lineWidth=u*0.45; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, a2StairY(W,H,x)); c.stroke(); }
     /* the lamp on its stand, and its light */
-    const lx=W*0.12, ly=H*0.30; c.strokeStyle='#8a6a2a'; c.lineWidth=u*0.8; c.beginPath(); c.moveTo(lx, ly+u*3); c.lineTo(lx, H*1.02); c.stroke();
-    c.fillStyle='#c8a050'; c.beginPath(); c.ellipse(lx, ly+u*2.4, u*3, u*1, 0, 0, 7); c.fill();
-    const fl=1+0.08*Math.sin(T*0.37)+0.05*Math.sin(T*0.91); c.fillStyle='#fff0b0'; c.beginPath(); c.ellipse(lx+u*1.6, ly-u*0.2, u*0.9*fl, u*2.0*fl, 0.2, 0, 7); c.fill();
-    const lg=c.createRadialGradient(lx, ly, u*2, lx+W*0.18, ly+H*0.1, W*0.62); lg.addColorStop(0,'rgba(255,200,120,'+(0.40*fl)+')'); lg.addColorStop(1,'rgba(255,200,120,0)'); c.fillStyle=lg; c.fillRect(0,0,W,H); }
+    const lxp=W*0.10, ly=H*0.30; c.strokeStyle='#8a6a2a'; c.lineWidth=u*0.8; c.beginPath(); c.moveTo(lxp, ly+u*3); c.lineTo(lxp, H*1.02); c.stroke();
+    c.fillStyle='#c8a050'; c.beginPath(); c.ellipse(lxp, ly+u*2.4, u*3, u*1, 0, 0, 7); c.fill();
+    const fl=1+0.08*Math.sin(T*0.37)+0.05*Math.sin(T*0.91); c.fillStyle='#fff0b0'; c.beginPath(); c.ellipse(lxp+u*1.6, ly-u*0.2, u*0.9*fl, u*2.0*fl, 0.2, 0, 7); c.fill();
+    const lg=c.createRadialGradient(lxp, ly, u*2, lxp+W*0.18, ly+H*0.1, W*0.62); lg.addColorStop(0,'rgba(255,200,120,'+(0.40*fl)+')'); lg.addColorStop(1,'rgba(255,200,120,0)'); c.fillStyle=lg; c.fillRect(0,0,W,H); }
   const M=chartLandmarks(her), top=M.shY-3.4, bot=M.hipY+13.5, k=H/(bot-top), col=a2Cloth(her);
   const J0=(typeof SLAPJ!=='undefined')? SLAPJ.x : 0;
-  c.save();
-  /* the camera: closer in on her seat while she holds it up; then she walks away from you, into the doorway */
+  /* two framings, and the move between them: close on her (the preview) and the whole room (the stairs) */
   const F=[0, M.hipY-1.6], Fs0=[W/2, (F[1]-top)*k], zt=(TL.z-1)/0.55, Fs=[W/2, Fs0[1]+(H*0.52-Fs0[1])*zt];
-  c.translate(Fs[0], Fs[1]); c.scale(k*TL.z, k*TL.z); c.translate(-F[0], -F[1]);
-  let walkPh;
-  if(TL.wq>=0){ const sc=1-0.40*A2E(TL.wq), vy=top+(bot-top)*0.18; c.translate(0, vy); c.scale(sc, sc); c.translate(0, -vy); walkPh=TL.wq*Math.PI*5; }
-  { c.save(); c.globalAlpha=0.35; const sg=c.createRadialGradient(0, M.hipY+2, 2, 0, M.hipY+2, M.hipW*1.6); sg.addColorStop(0,'rgba(0,0,0,.6)'); sg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=sg; c.fillRect(-M.hipW*2, M.hipY-12, M.hipW*4, 30); c.restore(); }
-  c.translate(0, M.hipY+12); c.rotate(TL.sway); c.translate(0, -(M.hipY+12));
-  try{ if(typeof SLAPJ!=='undefined') SLAPJ.x=TL.jig;
-    const o={extras:false, beforeArms:(cc, G0)=>a2Tunic(cc, M, G0, TL.u, col, T)};
-    if(walkPh===undefined){ o.pose='hemlift'; o.backPose=true; o.t=TL.u; }
-    drawRealFig(c, her, 'back', walkPh, o); }
-  catch(e){} finally{ if(typeof SLAPJ!=='undefined') SLAPJ.x=J0; }
-  c.restore();
+  const kz=k*TL.z, O1=[Fs[0]-F[0]*kz, Fs[1]-F[1]*kz];                                    /* where her feet are, close up */
+  const kc=H*0.50/72, xs=W*(0.40+0.46*A2E(TL.climb)), O2=[xs, a2StairY(W,H,xs)], kS=kc*(1-0.28*A2E(TL.climb));   /* and on the stairs */
+  const e=TL.pull, Ox=O1[0]+(O2[0]-O1[0])*e, Oy=O1[1]+(O2[1]-O1[1])*e, Kx=kz+(kS-kz)*e;
+  const walking=(TL.climb>0 && TL.climb<1), walkPh= walking? TL.climb*Math.PI*9 : undefined;
+  const drawBack=(alpha)=>{ c.save(); c.globalAlpha=alpha; c.translate(Ox, Oy); c.scale(Kx, Kx);
+    if(e<0.5){ c.save(); c.globalAlpha=0.35*alpha; const sg=c.createRadialGradient(0, M.hipY+2, 2, 0, M.hipY+2, M.hipW*1.6); sg.addColorStop(0,'rgba(0,0,0,.6)'); sg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=sg; c.fillRect(-M.hipW*2, M.hipY-12, M.hipW*4, 30); c.restore(); }
+    c.translate(0, M.hipY+12); c.rotate(TL.sway); c.translate(0, -(M.hipY+12));
+    try{ if(typeof SLAPJ!=='undefined') SLAPJ.x=TL.jig;
+      const o={extras:false, beforeArms:(cc, G0)=>a2Tunic(cc, M, G0, TL.u, col, T)};
+      if(!walking && TL.climb<=0){ o.pose='hemlift'; o.backPose=true; o.t=TL.u; }
+      drawRealFig(c, her, 'back', walkPh, o); }
+    catch(err){} finally{ if(typeof SLAPJ!=='undefined') SLAPJ.x=J0; }
+    c.restore(); };
+  if(TL.turn<1) drawBack(1-TL.turn);
+  /* at the top she turns round, and beckons: her own living portrait, standing behind the banister */
+  if(TL.turn>0){ try{ const dpr=W/300, ow=Math.round(150*dpr), oh=Math.round(190*dpr);
+      if(!st.oc || st.oc.width!==ow){ st.oc=document.createElement('canvas'); st.oc.width=ow; st.oc.height=oh; }
+      const oc=st.oc.getContext('2d'); oc.setTransform(1,0,0,1,0,0); oc.clearRect(0,0,ow,oh);
+      const R=lpDrawAdult(oc, ow, oh, her, {pose:'beckon', face: TL.turn>=1 && (Math.floor(T/90)%3===2)? 'bite' : 'smug', t:T});
+      const kp=R.k, oyP=R.head[1]-(M.headY-M.headH*0.52)*kp, s=Kx/kp;
+      c.save(); c.globalAlpha=TL.turn; c.drawImage(st.oc, O2[0]-(ow/2)*s, Oy-oyP*s, ow*s, oh*s); c.restore(); }catch(err){} }
+  /* the banister at the landing, in front of her */
+  if(TL.climb>0.6){ c.save(); c.globalAlpha=clamp((TL.climb-0.6)/0.2,0,1); c.fillStyle='#6a4a24'; c.fillRect(W*0.76, H*0.27, W*0.24, u*1.4);
+    for(let i=0;i<7;i++){ const x=W*0.77+i*W*0.035; c.fillStyle='#8a6a3a'; c.fillRect(x, H*0.27, u*1.0, H*0.075); } c.fillStyle='#5a3a18'; c.fillRect(W*0.76, H*0.335, W*0.24, u*1.0); c.restore(); }
   /* the words, one beat at a time */
+  c.setTransform(1,0,0,1,0,0);
   c.save(); c.textAlign='center'; c.lineWidth=u*1.1; c.strokeStyle='#2a0604';
   const fin=(a,b)=>clamp(Math.min((p-a)/0.025, (b-p)/0.025), 0, 1);
-  const say=(txt, y, sz, a, colr, bold)=>{ if(a<=0) return; c.globalAlpha=a; c.font='italic '+(bold? 'bold ' : '')+Math.round(u*sz)+'px Georgia,serif'; c.strokeText(txt, W/2, y); c.fillStyle=colr||'#ffd27a'; c.fillText(txt, W/2, y); };
-  say('psst.', H*0.10, 7.5, fin(0.005, 0.07), '#ffe8d0');
-  say('not yet…', H*0.10, 7.5, fin(0.10, 0.21), '#ffe8d0');
-  { const a=fin(0.31, 0.56); say('A PREVIEW', H*0.11, 10.5, a, '#ffd27a', true); say('of tonight’s dinner', H*0.19, 7.2, a, '#ffe8d0');
-    if(a>0) for(let i=0;i<5;i++){ const ph=((T*0.02)+i/5)%1, x=W*(0.18+((i*0.37)%0.64)), y=H*(0.62-ph*0.40); c.save(); c.globalAlpha=a*Math.sin(ph*Math.PI)*0.85; lpHeartTiny(c, x, y, u*(2.0+i%2)); c.restore(); } }
-  say('…with a little shake', H*0.11, 7.8, fin(0.56, 0.66), '#ffd6e0', true);
-  say('…the rest is served after dark.', H*0.93, 7.0, fin(0.79, 0.99), '#ffd6e0');
+  const say=(txt, x, y, sz, a, colr, bold)=>{ if(a<=0) return; c.globalAlpha=a; c.font='italic '+(bold? 'bold ' : '')+Math.round(u*sz)+'px Georgia,serif'; c.strokeText(txt, x, y); c.fillStyle=colr||'#ffd27a'; c.fillText(txt, x, y); };
+  if(T<A2_PREV_DROP){
+    say('psst.', W/2, H*0.10, 7.5, fin(0.005, 0.07), '#ffe8d0');
+    say('not yet…', W/2, H*0.10, 7.5, fin(0.10, 0.21), '#ffe8d0');
+    { const a=fin(0.31, 0.56); say('A PREVIEW', W/2, H*0.11, 10.5, a, '#ffd27a', true); say('of tonight’s dinner', W/2, H*0.19, 7.2, a, '#ffe8d0');
+      if(a>0) for(let i=0;i<5;i++){ const ph=((T*0.02)+i/5)%1, x=W*(0.18+((i*0.37)%0.64)), y=H*(0.62-ph*0.40); c.save(); c.globalAlpha=a*Math.sin(ph*Math.PI)*0.85; lpHeartTiny(c, x, y, u*(2.0+i%2)); c.restore(); } }
+    say('…with a little shake', W/2, H*0.11, 7.8, fin(0.56, 0.66), '#ffd6e0', true); }
+  else if(TL.turn<=0){ say('…the rest is served upstairs.', W*0.36, H*0.12, 7.0, clamp((T-A2_PREV_DROP-20)/20, 0, 1), '#ffd6e0'); }
+  else { const a=TL.turn; say('“Well? Come up.”', W*0.26, H*0.14, 9.0, a, '#ffd27a', true); say('she is not going to ask twice', W*0.26, H*0.22, 5.6, a*0.9, '#ffe8d0');
+    for(let i=0;i<5;i++){ const ph=((T*0.015)+i/5)%1, x=W*(0.50+((i*0.31)%0.34)), y=H*(0.62-ph*0.50); c.save(); c.globalAlpha=a*Math.sin(ph*Math.PI)*0.9; lpHeartTiny(c, x, y, u*(1.8+i%2)); c.restore(); } }
   c.restore();
-  if(p>0.95){ c.fillStyle='rgba(0,0,0,'+((p-0.95)/0.05)+')'; c.fillRect(0,0,W,H); }
   { const v=c.createRadialGradient(W/2, H*0.5, H*0.45, W/2, H*0.5, W*0.75); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.5)'); c.fillStyle=v; c.fillRect(0,0,W,H); }
 }
 function lpHeartTiny(c, x, y, r){ c.save(); c.translate(x,y); c.fillStyle='#ff6a9a'; c.beginPath(); c.moveTo(0, r*0.9); c.bezierCurveTo(-r*1.3, -r*0.1, -r*0.5, -r*1.0, 0, -r*0.35); c.bezierCurveTo(r*0.5, -r*1.0, r*1.3, -r*0.1, 0, r*0.9); c.fill(); c.restore(); }
@@ -94920,17 +94985,21 @@ function a2Thrust(p){
   return {thr, wob, n, f};
 }
 function a2PlanState(T){
-  const p=A2P(T, A2_PLAN_PER), TH=a2Thrust(p);
+  const p=Math.max(0,T)/A2_PLAN_PER, TH= p<0.92? a2Thrust(p) : {thr:0, wob:0, n:-1};
+  const aq= p<0.92? 0 : clamp((T-0.92*A2_PLAN_PER)/130, 0, 1);                    /* the aftermath: 0 → 1, then it stays */
   const swob= p>=0.645? Math.exp(-(p-0.645)*26)*Math.sin((p-0.645)*120) : 0;
-  return { p, TH,
+  const bwob= aq>0? Math.exp(-aq*9)*Math.sin(aq*60)*1.2 : 0;
+  return { p, TH, aq,
     prog: p<0.06? 0 : A2E((p-0.06)/0.36),
     line: p<0.47? 0 : A2E((p-0.47)/0.07),
     slap: (p>=0.62 && p<0.645)? (p-0.62)/0.025 : p>=0.645? 1 : 0,
     hitQ: p>=0.645? (p-0.645)/0.10 : -1,
-    wob: swob+TH.wob,
-    alpha: p<0.92? 1 : Math.max(0, 1-(p-0.92)/0.06),
-    aro: p<0.655? 0.12 : 0.12+0.88*A2E((p-0.655)/0.05),
-    pop: p<0.70? 0 : A2E((p-0.70)/0.03) };
+    wob: swob+TH.wob+bwob,
+    burst: aq>0 && aq<0.25? aq/0.25 : -1,
+    dissolve: A2E((aq-0.10)/0.50),
+    alpha: 1,
+    aro: p<0.655? 0.12 : aq<=0? 0.12+0.88*A2E((p-0.655)/0.05) : 1-0.88*A2E((aq-0.25)/0.55),
+    pop: p<0.70? 0 : aq<=0? A2E((p-0.70)/0.03) : 1-A2E((aq-0.30)/0.30) };
 }
 function a2PlanR(g){ const be=a2HerBooty(); return clamp(g.SW+0.6+(be-6)*0.75, g.SW-1.2, g.SW+5.2); }
 /* his arms, front on: both hands round the circle, the right one down the middle, back, and — SMACK — into it */
@@ -94960,6 +95029,7 @@ LP_ARMS.circle=(s,g)=>{ const S=a2PlanState(g.t||0), p=S.p, Rr=a2PlanR(g), cy0=(
   let hx, hy;
   if(p<0.06){ const t=A2E(p/0.06); hx=L(hip.hx, s*top[0]*Rr, t); hy=L(hip.hy, cy0+top[1]*Rr, t); }
   else if(p<0.42){ const q=a2SeatAt(be, S.prog); hx=s*q[0]*Rr; hy=cy0+q[1]*Rr; }
+  else if(p>=0.92 && S.aq>0.30){ const t=A2E((S.aq-0.30)/0.25), H2=LP_HIP(s,g), O=(s>0? LP_ARMS.beckon(s,g) : null)||H2; return {ex:L(H2.ex, O.ex, t), ey:L(H2.ey, O.ey, t), hx:L(H2.hx, O.hx, t), hy:L(H2.hy, O.hy, t)}; }
   else if(s<0 || p>=0.74){ const t=A2E(Math.min(1,(p-(s<0? 0.42 : 0.74))/0.07)); const fx=(s<0)? -bot[0]*Rr : A2_SLAP[0]*Rr, fy=(s<0)? cy0+bot[1]*Rr : cy0+A2_SLAP[1]*Rr; hx=L(fx, hip.hx, t); hy=L(fy, hip.hy, t);
     const H2=LP_HIP(s,g), E0=a2Elbow(s, g, hx, hy); return {ex:L(E0[0], H2.ex, t), ey:L(E0[1], H2.ey, t), hx, hy}; }
   else if(p<0.47){ const t=A2E((p-0.42)/0.05); hx=L(bot[0]*Rr, 0.3, t); hy=L(cy0+bot[1]*Rr, cy0-Rr*0.52, t); }
@@ -94974,24 +95044,46 @@ let A2_TENT=null;
 { const _lda=lpDrawAdult; lpDrawAdult=function(c, CW, CH, w, o){
     if(!o || o.pose!=='circle') return _lda.apply(this, arguments);
     const S=a2PlanState(o.t||0), M=chartLandmarks(w);
-    const o2=Object.assign({}, o, {hard: (w.male && ADULT && S.p>=0.655)? Math.max(0.01, (S.aro-0.12)/0.88) : 0});
-    if(typeof o.face==='string' && o.face.indexOf('_lpblink_')<0) o2.face= S.p>=0.66 && S.p<0.95? 'hungry' : 'smug';
+    const hd=(S.aro-0.12)/0.88, o2=Object.assign({}, o, {hard: (w.male && ADULT && S.p>=0.655 && hd>0.04)? hd : 0});
+    if(typeof o.face==='string' && o.face.indexOf('_lpblink_')<0) o2.face= S.aq>0.35? 'pleased' : (S.p>=0.66? 'hungry' : 'smug');
     A2_TENT=o2.hard; A2_CIRC=null; let R; const tk=1+0.06*S.TH.thr; c.save(); if(tk>1){ c.translate(CW/2, CH*0.84); c.scale(tk, tk); c.translate(-CW/2, -CH*0.84); } try{ R=_lda.call(this, c, CW, CH, w, o2); } finally{ A2_TENT=null; c.restore(); }
     try{ const k=R.k, ox=R.head[0], oy=R.head[1]-(M.headY-M.headH*0.52)*k;
       if(!A2_CIRC) throw 0; const Rr=A2_CIRC.Rr, cy0=A2_CIRC.cy0;   /* the same circle the arms traced */
-      c.save(); c.translate(ox, oy); c.scale(k, k); a2DrawCircle(c, 0, cy0, Rr, S, 1/k*1.0, o.t||0); c.restore(); }catch(e){}
+      c.save(); c.translate(ox, oy); c.scale(k, k); a2DrawCircle(c, 0, cy0, Rr, S, 1/k*1.0, o.t||0); c.restore();
+      if(S.aq>0.05) a2Sweat(c, R.head[0], R.head[1], R.headR, o.t||0, Math.min(1, S.aq*3)); }catch(e){}
     return R; }; }
 { const _lt=lpTent; lpTent=function(c, M, w, T, H){
     if(A2_TENT===null || A2_TENT>=1) return _lt.apply(this, arguments);
     const g=A2E(A2_TENT), y0=M.hipY-0.6; c.save(); c.translate(0, y0); c.scale(0.30+0.70*g, 0.18+0.82*g); c.translate(0, -y0);
     try{ return _lt.apply(this, arguments); } finally{ c.restore(); } }; }
 /* the drawn circle: traced in light from the top down both sides, a line down the middle (now it is a seat), slapped, wobbling */
+/* the drawing coming apart: its outline turned into sparks that float up and go out, and a few hearts */
+function a2Sparks(c, cx, cy, r, P, d, T, lw){
+  c.save(); const n=P.length;
+  for(let i=0;i<n;i+=3) for(const sg of [-1,1]){ const k0=(i*7919+(sg>0? 13 : 0))%97/97, x=cx+sg*P[i][0]*r*(1+d*0.25), y=cy+P[i][1]*r-d*r*(0.35+0.6*k0)+Math.sin(T*0.05+i)*r*0.03*d;
+    const a=Math.max(0, (1-d)*1.2)*(0.6+0.4*Math.sin(T*0.3+i)); if(a<=0.01) continue;
+    c.globalAlpha=a; c.fillStyle= (i/3)%4===0? '#ffffff' : '#ffe2a0'; c.beginPath(); c.arc(x, y, lw*(0.7+k0*0.9), 0, 7); c.fill(); }
+  for(let i=0;i<4;i++){ const ph=((T*0.012)+i/4)%1; c.globalAlpha=Math.sin(ph*Math.PI)*0.9*Math.min(1, d*2); lpHeartTiny(c, cx+(i-1.5)*r*0.45, cy+r*0.4-ph*r*1.4, r*(0.07+0.02*(i%2))); }
+  c.restore();
+}
+/* his brow after it: drops running down and a breath going out of him */
+function a2Sweat(c, hx, hy, hr, T, a){
+  c.save(); c.globalAlpha=a;
+  for(let i=0;i<3;i++){ const ph=((T*0.018)+i/3)%1, x=hx+(i-1)*hr*0.62+(i===1? hr*0.9 : 0), y=hy-hr*0.55+ph*hr*1.3, s=hr*(0.10+0.02*i);
+    c.globalAlpha=a*(1-ph); c.fillStyle='#bfe6ff'; c.beginPath(); c.moveTo(x, y-s*1.6); c.quadraticCurveTo(x+s, y, x, y+s); c.quadraticCurveTo(x-s, y, x, y-s*1.6); c.fill();
+    c.fillStyle='rgba(255,255,255,.8)'; c.beginPath(); c.arc(x-s*0.25, y-s*0.1, s*0.25, 0, 7); c.fill(); }
+  const ph=(T*0.025)%1; c.globalAlpha=a*(1-ph)*0.8; c.fillStyle='#f4f0ec'; const bx=hx+hr*1.15+ph*hr*0.9, by=hy+hr*0.35-ph*hr*0.4, br=hr*(0.16+ph*0.22);
+  c.beginPath(); c.arc(bx, by, br, 0, 7); c.arc(bx+br*0.8, by+br*0.2, br*0.7, 0, 7); c.fill();
+  c.restore();
+}
 function a2DrawCircle(c, cx, cy, r, S, px, T, opt){
   opt=opt||{}; if(S.alpha<=0 || S.prog<=0) return;
-  const lw=(opt.lw||0.55), wob=S.wob, P=a2SeatPts(a2HerBooty());
+  const lw=(opt.lw||0.55), wob=S.wob, P=a2SeatPts(a2HerBooty()), dis=S.dissolve||0;
+  if(dis>=1){ if(S.hitQ>=0){ const q=[cx+A2_SLAP[0]*r, cy+A2_SLAP[1]*r]; c.save(); c.globalAlpha=0.45+0.15*Math.sin(T*0.08); try{ bbPrint(c, [q[0], q[1]-r*0.16], [0,1], r*0.115*(opt.hand||1), 0.75); }catch(e){} c.restore(); }
+    a2Sparks(c, cx, cy, r, P, 1, T, lw); return; }
   /* the jiggle when it is slapped or hit: the lower curves bounce, the sides shiver */
   const J=(x, y)=>{ const low=clamp((y+0.2)/1.1, 0, 1); return [cx+(x*(1+0.05*wob*Math.sin(T*0.7)))*r, cy+(y+wob*0.075*low*Math.sin(T*0.9+Math.abs(x)*2.4))*r]; };
-  c.save(); c.globalAlpha=S.alpha; c.lineCap='round'; c.lineJoin='round';
+  c.save(); c.globalAlpha=S.alpha*(1-dis); c.lineCap='round'; c.lineJoin='round';
   const n=Math.max(1, Math.round(S.prog*(P.length-1)));
   const half=(sg, m)=>{ c.beginPath(); for(let i=0;i<=m;i++){ const q=J(sg*P[i][0], P[i][1]); i? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } };
   /* once it is all drawn, it fills: a glow, and the round of each cheek lit like skin in lamplight */
@@ -95019,7 +95111,11 @@ function a2DrawCircle(c, cx, cy, r, S, px, T, opt){
   /* sparks at the leading ends while it is being drawn */
   if(S.prog<1){ for(const sg of [-1,1]){ const q=J(sg*P[n][0], P[n][1]), x=q[0], y=q[1]; c.fillStyle='#ffffff'; c.beginPath(); c.arc(x, y, lw*1.6, 0, 7); c.fill();
       c.strokeStyle='rgba(255,230,160,.8)'; c.lineWidth=lw*0.5; for(let i=0;i<4;i++){ const b=i*Math.PI/2+T*0.3; c.beginPath(); c.moveTo(x+Math.cos(b)*lw*2, y+Math.sin(b)*lw*2); c.lineTo(x+Math.cos(b)*lw*4.2, y+Math.sin(b)*lw*4.2); c.stroke(); } } }
-  /* the slap: the print it leaves, glowing red, and the crack of it */
+  /* the last thrust: a flash of light from it */
+  if(S.burst>=0){ c.save(); c.globalAlpha=(1-S.burst)*0.85; const g=c.createRadialGradient(cx, cy, r*0.1, cx, cy, r*(1.0+S.burst*0.8)); g.addColorStop(0,'rgba(255,245,210,.95)'); g.addColorStop(1,'rgba(255,200,120,0)'); c.fillStyle=g; c.beginPath(); c.arc(cx, cy, r*(1.0+S.burst*0.8), 0, 7); c.fill(); c.restore(); }
+  c.restore(); c.save(); c.globalAlpha=S.alpha;
+  if(dis>0) a2Sparks(c, cx, cy, r, P, dis, T, lw);
+  /* the slap: the print it leaves, glowing red, and the crack of it — the print is the last thing to go */
   if(S.hitQ>=0){ const q=J(A2_SLAP[0], A2_SLAP[1]);
     try{ bbPrint(c, [q[0], q[1]-r*0.16], [0,1], r*0.115*(opt.hand||1), Math.min(1, 0.4+S.hitQ*3)*(opt.printA||0.55)); }catch(e){}
     if(S.hitQ<1) bbHit(c, q[0], q[1], r*0.36, S.hitQ, opt.word===false? null : 'SMACK!'); }
@@ -95106,6 +95202,7 @@ function a2PlanScene(cv, st, him){
     if(p>=0.60 && p<0.645){ c.save(); c.strokeStyle='rgba(255,240,210,.5)'; c.lineWidth=u*0.5; for(let i=0;i<3;i++){ c.beginPath(); c.moveTo(Pn[0]-dd[0]*u*(10+i*3)+i*u*2, Pn[1]-dd[1]*u*(10+i*3)); c.lineTo(Pn[0]-dd[0]*u*(18+i*3)+i*u*2, Pn[1]-dd[1]*u*(18+i*3)); c.stroke(); } c.restore(); }
     if(p>=0.645 && !st.slapped){ st.slapped=true; try{ sfx('slap'); }catch(e){} } }
   if(p<0.1) st.slapped=false;
+  if(S.aq>0.05) a2Sweat(c, W*0.80, H*0.07, u*8, T, Math.min(1, S.aq*3));
   /* the words */
   c.save(); c.textAlign='center'; c.lineWidth=u*1.2; c.strokeStyle='#1a0804';
   const say=(txt, x, y, sz, a, colr)=>{ if(a<=0) return; c.globalAlpha=a; c.font='italic bold '+Math.round(u*sz)+'px Georgia,serif'; c.strokeText(txt, x, y); c.fillStyle=colr||'#ffd27a'; c.fillText(txt, x, y); };
@@ -95113,7 +95210,8 @@ function a2PlanScene(cv, st, him){
   say('THE PLAN', W*0.30, H*0.10, 8.4, fin(0.04, 0.58));
   if(r>0.26*W) say('(it barely fits)', W*0.30, H*0.92, 5.6, fin(0.30, 0.58), '#ffe8d0');
   say('STEP TWO', W*0.30, H*0.10, 8.4, fin(0.71, 0.93));
-  say('“Any questions?”', W*0.42, H*0.95, 6.4, fin(0.86, 0.99), '#ffd6e0');
+  if(S.aq>0.2) say('STEP THREE: UPSTAIRS', W*0.38, H*0.10, 6.4, clamp((S.aq-0.2)/0.1, 0, 1));
+  if(S.aq>0.5) say('“Any questions?”', W*0.40, H*0.95, 6.6, clamp((S.aq-0.5)/0.1, 0, 1), '#ffd6e0');
   c.restore();
   { const v=c.createRadialGradient(W/2, H*0.5, W*0.35, W/2, H*0.5, W*0.8); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.5)'); c.fillStyle=v; c.fillRect(0,0,W,H); }
 }
@@ -95153,7 +95251,37 @@ function a2SceneEl(kind, w){
   const loop=(now)=>{ if(!cv.isConnected){ if(now-st.t0>8000) return; requestAnimationFrame(loop); return; }
     if(cv.offsetParent===null){ requestAnimationFrame(loop); return; }
     if(now-last>=40){ last=now; st.t=(now-st.t0)/16.67; draw(st); } requestAnimationFrame(loop); };
+  cv.a2Replay=()=>{ st.t0=performance.now(); st.t=0; st.oc=null; st.slapped=false;
+    try{ const pv=cv.previousElementSibling; if(pv && pv.__lp){ pv.__lp.t0=performance.now(); pv.__lp.t=0; } }catch(e){} };
+  cv.style.cursor='pointer'; cv.title='Click to play it again'; cv.addEventListener('click', ()=>cv.a2Replay());
   draw(st); requestAnimationFrame(loop); return cv;
+}
+/* (V98.28) A VIEWING: the Test Menu shows either ask without touching your house. Your own spouse plays it if they can;
+   otherwise a stand-in does — the same stand-in every time — and nobody in your house is swapped. */
+const A2_DEMO_P={};
+function a2DemoPerson(male){ const k=male? 'him' : 'her'; if(!A2_DEMO_P[k]){ const q=makeBride('roman', true, 9, {male}); q.male=male; q.quirks=[]; if(!male && q.body) q.body.booty=Math.max(q.body.booty||6, 8); A2_DEMO_P[k]=q; } return A2_DEMO_P[k]; }
+function a2Demo(kind, booty){
+  const old=document.getElementById('a2-demo'); if(old){ try{ old.__close(); }catch(e){ old.remove(); } }
+  A2_DEMO_BOOTY=booty||null;
+  const A=SPOUSE_ASKS.find(a=>a.id===kind)||{};
+  const ov=document.createElement('div'); ov.id='a2-demo'; ov.style.cssText='position:fixed;inset:0;z-index:85;background:rgba(6,2,8,.90);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto';
+  const box=document.createElement('div'); box.className='shopcard'; box.style.cssText='max-width:520px;width:100%;border-color:#ffd27a;background:#17121c';
+  const who= kind==='plan'? ((G.wife && G.wife.male)? G.wife : a2DemoPerson(true)) : ((G.wife && !G.wife.male)? G.wife : a2DemoPerson(false));
+  const own=(who===G.wife);
+  box.innerHTML='<div><b style="color:#ffd27a">'+(A.icon||'')+' '+(kind==='plan'? (A.titleM||A.title) : A.title)+'</b></div>'
+    +'<div class="small muted" style="margin-top:2px">👁 A viewing — nothing in your house changes. '+(own? 'Played by your own '+(who.male? 'husband' : 'wife')+', '+String(who.name||'').split(' ')[0]+'.' : 'Played by a stand-in (you are not '+(kind==='plan'? 'a wife with a husband' : 'a husband with a wife')+' right now).')
+    +(booty? ' Seat: '+booty+'.' : '')+' Click the picture to play it again.</div>';
+  const row=document.createElement('div'); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px'; box.appendChild(row);
+  let pv=null; if(kind==='plan'){ pv=livePortrait({kind:'adult', person:who, gesture:'circle', face:'smug', fx:['sparkle'], accent:'#ffd27a', w:132, h:168}); row.appendChild(pv); }
+  const sc=a2SceneEl(kind, who); row.appendChild(sc);
+  const br=document.createElement('div'); br.className='row gap6'; br.style.cssText='margin-top:8px;justify-content:center';
+  const b1=document.createElement('button'); b1.className='btn gold'; b1.textContent='↻ PLAY AGAIN'; b1.onclick=()=>sc.a2Replay();
+  const b2=document.createElement('button'); b2.className='btn'; b2.textContent='✕ CLOSE'; br.appendChild(b1); br.appendChild(b2); box.appendChild(br);
+  ov.__close=()=>{ A2_DEMO_BOOTY=null; try{ pv && pv.lpStop && pv.lpStop(); }catch(e){} ov.remove(); };
+  b2.onclick=()=>ov.__close(); ov.addEventListener('click', (ev)=>{ if(ev.target===ov) ov.__close(); });
+  ov.appendChild(box); document.body.appendChild(ov);
+  try{ if(pv && pv.__lp) pv.__lp.t0=performance.now(); }catch(e){}
+  return own;
 }
 { const _dsa2=lpDressSpouseAsk; lpDressSpouseAsk=function(id){ const r=_dsa2.apply(this, arguments);
     try{ if(id==='preview' || id==='plan'){ const b=$('villa-body'), cv=b && b.querySelector('.lp-portrait');
@@ -95166,7 +95294,7 @@ function a2SceneEl(kind, w){
     return r; }; }
 
 /* ⟦/V98ASKS2⟧ */
-window.__SS = { a2SceneEl:(...a)=>a2SceneEl(...a), a2PlanScene:(...a)=>a2PlanScene(...a), a2HerBooty:(...a)=>a2HerBooty(...a), lpRender:(...a)=>lpRender(...a), a2PlanState:(...a)=>a2PlanState(...a), a2Tunic:(...a)=>a2Tunic(...a), a2PreviewScene:(...a)=>a2PreviewScene(...a), nfSoftChance:(...a)=>nfSoftChance(...a), lpProp:(...a)=>lpProp(...a), nfSoftNight:(...a)=>nfSoftNight(...a), pressLine:(...a)=>pressLine(...a), bbHim:(...a)=>bbHim(...a), bbLen:(...a)=>bbLen(...a), bbPts:(...a)=>bbPts(...a), bbCard:(...a)=>bbCard(...a), bbRankIdx:(...a)=>bbRankIdx(...a), bbBadgeEl:(...a)=>bbBadgeEl(...a), bbPromo:(...a)=>bbPromo(...a), bbAdd:(...a)=>bbAdd(...a), bbDrawBadge:(...a)=>bbDrawBadge(...a), morningBanter:(...a)=>morningBanter(...a), pickBeast:(...a)=>pickBeast(...a), startFight:(...a)=>startFight(...a), showResult:(...a)=>showResult(...a), fightReactCard:(...a)=>fightReactCard(...a), morningLight:(...a)=>morningLight(...a), pregFrontBump:(...a)=>pregFrontBump(...a), openTestMenu:(...a)=>openTestMenu(...a), setHbFast:(...a)=>setHbFast(...a), placeAccess:(...a)=>placeAccess(...a), openVilla:(...a)=>openVilla(...a), openFamilyEvent:(...a)=>openFamilyEvent(...a), openSpouseAsk:(...a)=>openSpouseAsk(...a), portraitPop:(...a)=>portraitPop(...a), livePortrait:(...a)=>livePortrait(...a), placesFor:(...a)=>placesFor(...a), placeDef:(...a)=>placeDef(...a), preStyleAuto:(...a)=>preStyleAuto(...a), preStyleOpts:(...a)=>preStyleOpts(...a), ghAmulet:(...a)=>ghAmulet(...a), rsCamOf:(...a)=>rsCamOf(...a), poolSurf:(...a)=>poolSurf(...a), preCam:(...a)=>preCam(...a), ghAroOf:(...a)=>ghAroOf(...a), ghTouchHim:(...a)=>ghTouchHim(...a), ghTouchPose:(...a)=>ghTouchPose(...a), ghTouchFx:(...a)=>ghTouchFx(...a), ghRoman:(...a)=>ghRoman(...a), ghStageOf:(...a)=>ghStageOf(...a), mfBelt:(...a)=>mfBelt(...a), mfSeamTear:(...a)=>mfSeamTear(...a), ghTierOf:(...a)=>ghTierOf(...a), ghMetalOf:(...a)=>ghMetalOf(...a),  mfRestBulge:(...a)=> mfRestBulge(...a), mfRestK:(...a)=>mfRestK(...a), tabletFire:(...a)=>tabletFire(...a), startClam:(...a)=>startClam(...a), drawPrelude2:(...a)=>drawPrelude2(...a), preludePlan:(...a)=>preludePlan(...a), ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
+window.__SS = { a2Demo:(...a)=>a2Demo(...a), a2SceneEl:(...a)=>a2SceneEl(...a), a2PlanScene:(...a)=>a2PlanScene(...a), a2HerBooty:(...a)=>a2HerBooty(...a), lpRender:(...a)=>lpRender(...a), a2PlanState:(...a)=>a2PlanState(...a), a2Tunic:(...a)=>a2Tunic(...a), a2PreviewScene:(...a)=>a2PreviewScene(...a), nfSoftChance:(...a)=>nfSoftChance(...a), lpProp:(...a)=>lpProp(...a), nfSoftNight:(...a)=>nfSoftNight(...a), pressLine:(...a)=>pressLine(...a), bbHim:(...a)=>bbHim(...a), bbLen:(...a)=>bbLen(...a), bbPts:(...a)=>bbPts(...a), bbCard:(...a)=>bbCard(...a), bbRankIdx:(...a)=>bbRankIdx(...a), bbBadgeEl:(...a)=>bbBadgeEl(...a), bbPromo:(...a)=>bbPromo(...a), bbAdd:(...a)=>bbAdd(...a), bbDrawBadge:(...a)=>bbDrawBadge(...a), morningBanter:(...a)=>morningBanter(...a), pickBeast:(...a)=>pickBeast(...a), startFight:(...a)=>startFight(...a), showResult:(...a)=>showResult(...a), fightReactCard:(...a)=>fightReactCard(...a), morningLight:(...a)=>morningLight(...a), pregFrontBump:(...a)=>pregFrontBump(...a), openTestMenu:(...a)=>openTestMenu(...a), setHbFast:(...a)=>setHbFast(...a), placeAccess:(...a)=>placeAccess(...a), openVilla:(...a)=>openVilla(...a), openFamilyEvent:(...a)=>openFamilyEvent(...a), openSpouseAsk:(...a)=>openSpouseAsk(...a), portraitPop:(...a)=>portraitPop(...a), livePortrait:(...a)=>livePortrait(...a), placesFor:(...a)=>placesFor(...a), placeDef:(...a)=>placeDef(...a), preStyleAuto:(...a)=>preStyleAuto(...a), preStyleOpts:(...a)=>preStyleOpts(...a), ghAmulet:(...a)=>ghAmulet(...a), rsCamOf:(...a)=>rsCamOf(...a), poolSurf:(...a)=>poolSurf(...a), preCam:(...a)=>preCam(...a), ghAroOf:(...a)=>ghAroOf(...a), ghTouchHim:(...a)=>ghTouchHim(...a), ghTouchPose:(...a)=>ghTouchPose(...a), ghTouchFx:(...a)=>ghTouchFx(...a), ghRoman:(...a)=>ghRoman(...a), ghStageOf:(...a)=>ghStageOf(...a), mfBelt:(...a)=>mfBelt(...a), mfSeamTear:(...a)=>mfSeamTear(...a), ghTierOf:(...a)=>ghTierOf(...a), ghMetalOf:(...a)=>ghMetalOf(...a),  mfRestBulge:(...a)=> mfRestBulge(...a), mfRestK:(...a)=>mfRestK(...a), tabletFire:(...a)=>tabletFire(...a), startClam:(...a)=>startClam(...a), drawPrelude2:(...a)=>drawPrelude2(...a), preludePlan:(...a)=>preludePlan(...a), ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v;}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
   WPN_ART, WPN_RANGED, drawRangedIcon, BOWS, wpnStamp, wpnIcon, drawHeldBow, drawHeldPilum, drawHeldBomb, get WPN_DRAWS(){ return WPN_DRAWS; }, setOUTL:(v)=>{ OUTL=!!v; }, drawWeapon2Old,
