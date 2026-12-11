@@ -30,11 +30,11 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
   await start('rome','roman','roman');
   await pg.waitForTimeout(400);
   const b0=await bar();
-  ok('in the doorway the bar already offers SKIP TO IT and TO THE MORNING', !b0.hide && /SKIP TO IT/.test(b0.txt) && /TO THE MORNING/.test(b0.txt), b0.txt);
+  ok('in the doorway the bar already offers SKIP AHEAD and TO THE MORNING', !b0.hide && /SKIP AHEAD/.test(b0.txt) && /TO THE MORNING/.test(b0.txt), b0.txt);
   const t0=await pg.evaluate(()=>window.__SS.getBC().t);
   await pg.keyboard.press('Space'); await pg.waitForTimeout(250);
   const t1=await pg.evaluate(()=>window.__SS.getBC().t);
-  ok('SPACE in the doorway skips it', t0<520 && t1>520, t0.toFixed(0)+' → '+t1.toFixed(0));
+  ok('SPACE in the doorway skips ahead (to the next beat of the prelude, since V98.11)', t0<520 && t1>t0+40, t0.toFixed(0)+' → '+t1.toFixed(0));
   await pg.evaluate(()=>{ const B=window.__SS.getBC(); B.t=1500; B.forcePose=2; B.dur=99999; }); await pg.waitForTimeout(300);
   const b1=await bar();
   ok('in a position: POSITION, SLAP, TO THE MORNING', /POSITION/.test(b1.txt) && /SLAP/.test(b1.txt) && /TO THE MORNING/.test(b1.txt), b1.txt);

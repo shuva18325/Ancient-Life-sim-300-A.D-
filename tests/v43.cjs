@@ -94,12 +94,12 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     out.pick={ destroyer:K('rk','destroyer'), destroyer2:K('rk','destroyer2'), queen:K('rk','queen'), satRome:K('rome','satisfier'), satRk:K('rk','satisfier'),
       common:K('rome','common'), plain:K('rk','plain'), matron:K('rome','matron'), hand:K('rk','hand'), destroyed:K('rk','destroyed',true), venusHouse:K('rome','venus',true), venusHer:K('rome','venus') };
     out.kinds=kinds.length; return out; });
-  ok('every name — his, hers and the house’s, in Rome and on the coast, the plain ones too — has its own picture, no two alike', !R.err && R.missing.length===0 && R.names===43 && R.unique===43, R.err||JSON.stringify([R.missing,R.names,R.unique]));
+  ok('every name — his, hers and the house’s, in Rome and on the coast, the plain ones too — has its own picture, no two alike', !R.err && R.missing.length===0 && R.names===45 && R.unique===45, R.err||JSON.stringify([R.missing,R.names,R.unique]));
   ok('the Destroyer is the length going in and the one measured twice harder still; the Queen a crowned peach; the Satisfier a heart in Rome, a stamp on the coast',
     !R.err && R.pick.destroyer==='destroyer' && R.pick.destroyer2==='obliterate' && R.pick.queen==='crownpeach' && R.pick.satRome==='hearts' && R.pick.satRk==='stamp' && R.pick.destroyed==='destroyed' && R.pick.venusHouse==='twohearts' && R.pick.venusHer==='shell', R.err||JSON.stringify(R.pick));
   ok('and the plain names move too: the village still thinking, a gull on the post, the matron’s distaff, a hand waving from the shore',
     !R.err && R.pick.common==='mull' && R.pick.plain==='gullpost' && R.pick.matron==='distaff' && R.pick.hand==='wave', R.err||JSON.stringify(R.pick));
-  ok('all '+(R.kinds||'')+' pictures draw, and every one of them moves', !R.err && R.kinds===43 && R.blank.length===0 && R.still.length===0 && R.errs.length===0, R.err||JSON.stringify([R.blank,R.still,R.errs]));
+  ok('all '+(R.kinds||'')+' pictures draw, and every one of them moves', !R.err && R.kinds===45 && R.blank.length===0 && R.still.length===0 && R.errs.length===0, R.err||JSON.stringify([R.blank,R.still,R.errs]));
   ok('a fading name fades its picture evenly, all in one piece, and the alpha is handed back as it was', !R.err && R.fadeMax>0 && R.fadeMax<=0.3*255+2 && Math.abs(R.alphaAfter-0.3)<1e-6, R.err||JSON.stringify([R.fadeMax,R.alphaAfter]));
 
   console.log('\n=== 🖼 ON EVERY PAGE THE NAME IS WRITTEN ===');
@@ -163,7 +163,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     out.rim=rim;
     out.run=S.nameRun('~ “So THAT is why they call you THE BOOTY DESTROYER.” ~', {name:'THE BOOTY DESTROYER'});
     return out; });
-  ok('every one of the 43 pictures has a way its title moves — '+(R.styles||'?')+' of them: shake, heartbeat, glow, hop, shiver, hush, ink, march, wobble, rise, vibrate, stretch, click',
+  ok('every one of the 45 pictures has a way its title moves — '+(R.styles||'?')+' of them: shake, heartbeat, glow, hop, shiver, hush, ink, march, wobble, rise, vibrate, stretch, click',
     !R.err && R.noFx.length===0 && R.styles>=13, R.err||JSON.stringify(R));
   ok('and every one of those actually moves the letters, frame to frame', !R.err && R.still.length===0 && R.blank.length===0, R.err||JSON.stringify([R.still,R.blank]));
   ok('the Long Post stretches and the key’s house clicks shut — the title gets wider and narrower', !R.err && R.stretch>2 && R.click>2, R.err||JSON.stringify([R.stretch,R.click]));
