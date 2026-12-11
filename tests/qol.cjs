@@ -12,7 +12,7 @@ const {chromium}=require('playwright');
    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); o.closed=document.getElementById('gal-ov').style.display==='none';
    return o; });
  ok(r.scales===10 && r.mus===true, 'ten peoples have their own music, and the player runs');
- ok(r.gal===2 && r.galCards===39 && r.galOpen===2, 'the gallery lists all 39 positions with the two reached open to replay');
+ ok(r.gal===2 && r.galCards===47 && r.galOpen===2, 'the gallery lists all 47 positions (the morning’s three included) with the two reached open to replay');
  ok(r.thumb, 'saving takes a picture for the slot');
  ok(r.closed, 'Esc closes a panel');
  // the slot screen shows the picture
