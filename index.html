@@ -101216,7 +101216,7 @@ function bh2V(){ const w=(typeof playerWorld==='function')? playerWorld() : 'wes
     bz:{scrape:'bronze scraper', wine:'wine', snack:'figs and honey cakes', seller:'the cake-seller', masseur:'the oil-man', masseuse:'the oil-woman', plucker:'the plucker', hot:'the steam room', cold:'the cold basin', ball:'the ball game', god:'the Lady of the house'} };
   return V[w]||V.west; }
 function bh2Cost(n){ return (typeof coinWord==='function')? coinWord(n) : n+'d'; }
-function bh2Pay(n){ if((G.coin||0)<n) return false; G.coin-=n; return true; }
+function bh2Pay(n){ if(G && G.bathInfinite) return true; if((G.coin||0)<n) return false; G.coin-=n; return true; }
 
 /* ---------------- 4. THE PICTURE ---------------- */
 function bh2Emote(c, k, x, y, q){ /* drawn, not typed: a heart, a bead of sweat, an angry cross, a mark, a note, sleep, a coin, a spark */
@@ -101518,11 +101518,11 @@ function bh2Regulars(male){
   if(G.bhRegList.length>6) G.bhRegList=G.bhRegList.slice(-6);
   return out; }
 openBathhouse=function(){
-  if(G.coin<15){ toast('🛁 The bath costs 15. You do not have it.', 2400); return; }
-  G.coin-=15; G.lastBathDay=G.day; G.hygiene=100; try{ refreshStatbar(); saveQuiet(); }catch(e){}
+  if(!G.bathInfinite){ if(G.coin<15){ toast('🛁 The bath costs 15. You do not have it.', 2400); return; } G.coin-=15; }
+  G.lastBathDay=G.day; G.hygiene=100; try{ refreshStatbar(); saveQuiet(); }catch(e){}
   const male=!G.isFemale, npcs=bh2Regulars(male);
   npcs.forEach((n,i)=>{ n.x=215+i*95; n.depth=84; n.idle=['rim','cross','behind'][i%3]; });
-  BH={t0:performance.now(), me:playerLook(), npcs, log:[], turns:8, flex:0, stand:0, fx:[], wine:false};
+  BH={t0:performance.now(), me:playerLook(), npcs, log:[], turns:G.bathInfinite? Infinity : 8, flex:0, stand:0, fx:[], wine:false};
   BH.meP={p:BH.me, x:110, depth:78, face:'smug', idle:'rim'};
   const old=document.getElementById('bh-ov'); if(old) old.remove();
   const ov=document.createElement('div'); ov.id='bh-ov'; ov.style.cssText='position:fixed;inset:0;z-index:70;background:radial-gradient(ellipse at center, rgba(14,30,36,.94), rgba(4,6,8,.97));overflow:auto;display:flex;justify-content:center;padding:10px';
@@ -101554,7 +101554,7 @@ openBathhouse=function(){
   };
   const TABS=[['talk','💬 TALK'],['show','💪 SHOW OFF'],['play','🎲 PLAY'],['pamper','🧖 PAMPER'],['spouse', sp? (sp.male? '💞 YOUR HUSBAND' : '💞 YOUR WIFE') : '💞 SPOUSE']];
   let tab='talk'; const btns=[];
-  const refresh=()=>{ if(!BH) return; left.innerHTML=BH.turns>0? 'Time in the water: <b style="color:#7ad0e0">'+BH.turns+'</b> more' : 'The water is going cold. Time to get out.'; btns.forEach(b=>b.disabled=BH.turns<=0 || !!BH.busy || b._dis); paintStrip(); };
+  const refresh=()=>{ if(!BH) return; left.innerHTML=!isFinite(BH.turns)? 'Time in the water: <b style="color:#7ad0e0">∞</b> — the ENDLESS BATH cheat is on: stay as long as you like, and everything in here is on the house' : BH.turns>0? 'Time in the water: <b style="color:#7ad0e0">'+BH.turns+'</b> more' : 'The water is going cold. Time to get out.'; btns.forEach(b=>b.disabled=BH.turns<=0 || !!BH.busy || b._dis); paintStrip(); };
   const paintTabs=()=>{ tabs.innerHTML=''; for(const [k,l] of TABS){ if(k==='spouse' && !sp) continue; const t=document.createElement('button'); t.className='btn sm'+(k===tab? ' gold' : ''); t.textContent=l; t.onclick=()=>{ tab=k; paintTabs(); paintRow(); }; tabs.appendChild(t); } };
   const paintRow=()=>{ row.innerHTML=''; btns.length=0;
     for(const [lab, fn, ok, myFace, myPose] of ACT[tab]){ if(!ok) continue; const b=document.createElement('button'); b.className='btn sm'; b.textContent=lab;
@@ -101575,6 +101575,21 @@ openBathhouse=function(){
 };
 /* old faces and poses get the new variety without rewriting the old lines */
 { const _brag=bhBrag; bhBrag=function(){ const r=_brag.apply(this, arguments); bh2React('hypnotized', null, 2800); return r; }; }
+
+/* ♾ THE ENDLESS BATH (cheat): free to get in, no clock on the water, every round and rub-down on the house */
+{ const _w2=bhWine; bhWine=function(){ if(G && G.bathInfinite) G.coin=(G.coin||0)+5; return _w2.apply(this, arguments); }; }
+{ const _os2=openShop; openShop=function(){ const r=_os2.apply(this, arguments);
+    try{ if(G && G.bathInfinite) document.querySelectorAll('.bh-door').forEach(b=>{ b.disabled=false; b.textContent='🗣 STAY AND TALK (♾ FREE)'; }); }catch(e){}
+    return r; }; }
+{ const _oc2=openCheats; openCheats=function(){ _oc2.apply(this, arguments);
+    try{ const b=$('cheats-body'); if(!b || b.querySelector('.bh-cheat')) return;
+      const c=document.createElement('div'); c.className='shopcard bh-cheat'; c.style.borderColor='#7ad0e0';
+      c.innerHTML='<div><b style="color:#7ad0e0">♾ THE ENDLESS BATH</b> <span class="tag" style="background:'+(G.bathInfinite? '#1d5a4a;color:#dff">ON' : '#3a2a2a;color:#caa">OFF')+'</span></div>'
+        +'<div class="small muted" style="line-height:1.45">The bathhouse is free to get into, the water never goes cold (no limit on what you do in there), and every round of wine, rub-down, plucking, snack, perfume and the private room is on the house. Find it on the bath card in any market.</div>';
+      const x=document.createElement('button'); x.className='btn'; x.style.cssText='margin-top:4px;border-color:#7ad0e0;color:#7ad0e0';
+      x.textContent=G.bathInfinite? '♾ ENDLESS BATH: ON (turn off)' : '♾ TURN ON THE ENDLESS BATH';
+      x.onclick=()=>{ G.bathInfinite=!G.bathInfinite; try{ saveQuiet(); }catch(e){} toast(G.bathInfinite? '♾ The bath-keeper waves you in. Stay as long as you like. Everything is on the house.' : '♾ Back to paying like everybody else.', 3200); openCheats(); };
+      c.appendChild(x); const pv=b.querySelector('.pv-cheats'); if(pv) pv.insertAdjacentElement('afterend', c); else b.insertBefore(c, b.children[1]||null); }catch(e){ console.warn(e); } }; }
 
 /* ⟦/V99BATH2⟧ */
 /* ⟦V99BUST⟧ */
@@ -101777,7 +101792,7 @@ function a3Demo(kind){
   box.innerHTML='<div><b style="color:#ffd27a">'+A.icon+' '+A.title+'</b></div><div class="small muted" style="margin-top:2px">👁 A viewing — nothing in your house changes. Click the picture to play it again.</div>';
   const row=document.createElement('div'); row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px'; box.appendChild(row);
   const him=a3HimOf(), her=a3HerOf();
-  try{ const pv=livePortrait({kind:'adult', person: kind==='tear'? him : her, gesture: kind==='tear'? 'cantwait' : 'bust', face: kind==='tear'? 'hungry' : 'smug', fx: kind==='tear'? ['glow'] : ['hearts','jiggle'], accent:'#ff7ab8', w:132, h:206}); row.appendChild(pv); }catch(e){}
+  try{ const pv=livePortrait({kind:'adult', person: kind==='tear'? him : her, gesture: kind==='tear'? 'cantwait' : 'holdthem', face: kind==='tear'? 'hungry' : 'smug', fx: kind==='tear'? ['glow'] : ['hearts','jiggle'], accent:'#ff7ab8', w:132, h:206}); row.appendChild(pv); }catch(e){}
   const sc=a3SceneEl(kind, him, her); row.appendChild(sc);
   const ln=document.createElement('div'); ln.className='small'; ln.style.cssText='margin-top:6px;font-style:italic;color:#e8dcc2;line-height:1.5'; ln.textContent=A.line(); box.appendChild(ln);
   const br=document.createElement('div'); br.className='row gap6'; br.style.cssText='margin-top:8px;justify-content:center';
@@ -101833,7 +101848,7 @@ function a3TearOverlay(c, R, w, M, S, T, CW){
     const o2=Object.assign({}, o, {hard});
     if(typeof o.face==='string' && o.face.indexOf('_lpblink_')<0) o2.face= S.s<4.2? 'hungry' : S.s<9.8? (S.thr>0.55? 'overwhelmed' : 'hungry') : 'smug';
     const tk=1+0.06*S.thr; let R; c.save(); c.translate(CW/2, CH*0.03); c.scale(0.86, 0.86); c.translate(-CW/2, -CH*0.03); if(tk>1){ c.translate(CW/2, CH*0.86); c.scale(tk, tk); c.translate(-CW/2, -CH*0.86+S.thr*CH*0.01); }
-    try{ R=_lda.call(this, c, CW, CH, w, o2); if(R && S.burst>0) a3TearOverlay(c, R, w, M, S, o.t||0, CW); }finally{ c.restore(); }
+    try{ R=_lda.call(this, c, CW, CH, w, o2); if(R && S.burst>0 && !(o._tearPass && ADULT && w.male)) a3TearOverlay(c, R, w, M, S, o.t||0, CW); }finally{ c.restore(); }
     try{ if(R && S.strain>0.2 && typeof a2Sweat==='function') a2Sweat(c, R.head[0], R.head[1], R.headR, o.t||0, Math.min(1, S.strain)); }catch(e){}
     try{ if(R && S.hit>=0){ const w8=['THUMP!','BUMP!','THUD!','THUMP!','SLAM!'][S.beat%5]; a3Pop(c, w8, CW*0.5, CH*0.62, CW*0.12, S.hit, '#ffe0f0'); } }catch(e){}
     return R; }; }
@@ -101842,6 +101857,67 @@ function a3TearOverlay(c, R, w, M, S, T, CW){
 { const _se=a3SceneEl; a3SceneEl=function(kind, him, her){ const sc=_se.apply(this, arguments);
     const sync=()=>{ try{ const pv=sc.previousElementSibling; if(pv && pv.__lp){ const t0=performance.now(); pv.__lp.t0=t0; sc.__a3t0=t0; if(sc.__a3st) sc.__a3st.t0=t0; } }catch(e){} };
     const rp=sc.a3Replay; sc.a3Replay=()=>{ rp(); sync(); }; setTimeout(sync, 0); return sc; }; }
+/* =====================================================================
+   (V99.10) AND WHEN IT TEARS, IT COMES OUT. The split used to open on
+   nothing. Now the opening shows him through it — the skin, and the
+   length coming out of the torn front while the tent falls in behind it.
+   And her portrait plays HER film the same way: she lifts them, presses
+   them, and the dress slides down — in the portrait as well.
+   ===================================================================== */
+function a3TearReveal(c, R, w, M, S, T){
+  const k=R.k, ox=R.chin[0], oy=R.chin[1]-M.headY*k, open=A3E(Math.min(1, S.burst*1.3));
+  if(open<=0.02) return;
+  const y0=M.waistY+1.0, yHem=M.hipY+8.5;
+  c.save(); c.translate(ox, oy); c.scale(k, k);
+  /* the opening: narrow at the belt, wide where it gave way */
+  c.beginPath(); const N=10;
+  for(let i=0;i<=N;i++){ const q=i/N, y=yHem-(yHem-y0)*q, ww=(0.5+2.9*(1-q*0.85))*open+Math.sin(i*5.1)*0.18; if(i) c.lineTo(-ww, y); else c.moveTo(-ww, y); }
+  for(let i=N;i>=0;i--){ const q=i/N, y=yHem-(yHem-y0)*q, ww=(0.5+2.9*(1-q*0.85))*open+Math.sin(i*3.7)*0.18; c.lineTo(ww, y); }
+  c.closePath();
+  /* and wherever the freed length reaches, it shows — over the cloth too */
+  c.moveTo(4.2, M.hipY-1); c.ellipse(0, M.hipY-1.5, 4.2*open, 9.5*open, 0, 0, Math.PI*2);
+  c.clip();
+  const f0=CHART_FACE;
+  try{ drawRealFig(c, w, 'front', undefined, {dressed:false, portrait:true, showLen:true, aro:Math.min(1.02, 0.7+0.32*open), pose:'cantwait', t:T, extras:false, noArms:true}); }catch(e){}
+  CHART_FACE=f0; c.restore();
+}
+{ const _lda3=lpDrawAdult; lpDrawAdult=function(c, CW, CH, w, o){
+    if(!o || o.pose!=='cantwait' || !w || !w.male || !ADULT) return _lda3.apply(this, arguments);
+    /* run the earlier wrapper (tent, tear edges, belt), then put him in the opening and redraw the torn edges on top */
+    const S=a3TearState(o.t||0), M=chartLandmarks(w);
+    if(S.burst<=0) return _lda3.apply(this, arguments);
+    const o3=Object.assign({}, o, {_tearPass:true}); let R;
+    R=_lda3.call(this, c, CW, CH, w, o3);
+    try{ if(R){ c.save(); c.translate(CW/2, CH*0.03); c.scale(0.86, 0.86); c.translate(-CW/2, -CH*0.03); const tk=1+0.06*S.thr; if(tk>1){ c.translate(CW/2, CH*0.86); c.scale(tk, tk); c.translate(-CW/2, -CH*0.86+S.thr*CH*0.01); }
+        const R0={k:R.k, chin:R.chin}; a3TearReveal(c, R0, w, M, S, o.t||0); a3TearOverlay(c, R0, w, M, Object.assign({}, S, {burst:Math.min(1, S.burst)}), o.t||0, CW); c.restore(); } }catch(e){ console.warn(e); }
+    return R; }; }
+/* the tent falls in once it is out: patch the earlier wrapper's hardness through a hook it reads */
+{ const _lt3=lpTent; lpTent=function(c, M, w, T, H){ try{ if(A3_TENT_K!==null) H=H*A3_TENT_K; }catch(e){} return _lt3.call(this, c, M, w, T, H); }; }
+let A3_TENT_K=null;
+{ const _lda4=lpDrawAdult; lpDrawAdult=function(c, CW, CH, w, o){
+    if(!o || o.pose!=='cantwait') return _lda4.apply(this, arguments);
+    const S=a3TearState(o.t||0); A3_TENT_K= S.burst>0? Math.max(0.25, 1-0.75*A3E(S.burst)) : null;
+    try{ return _lda4.apply(this, arguments); } finally{ A3_TENT_K=null; } }; }
+
+/* ---- HER portrait, her film ---- */
+try{ LP_ARMS.holdthem=(s,g)=>LP_ARMS.bust(s,g); }catch(e){}
+function a3HoldState(T){ const s=(T/60)%A3_BUST_LEN; return {s, reveal: ADULT? A3E((s-3.4)/1.1) : 0}; }
+{ const _ldh=lpDrawAdult; lpDrawAdult=function(c, CW, CH, w, o){
+    if(!o || o.pose!=='holdthem' || !w || w.male) return _ldh.apply(this, arguments);
+    const H=a3HoldState(o.t||0), o2=Object.assign({}, o, {pose:'bust'});
+    if(typeof o.face==='string' && o.face.indexOf('_lpblink_')<0) o2.face= H.s<1.2? 'smug' : H.s<3.4? 'bite' : H.s<4.6? 'wink' : 'hungry';
+    if(H.reveal<=0.001) return _ldh.call(this, c, CW, CH, w, o2);
+    /* the same framing the portrait uses, to draw her bare underneath */
+    const M=chartLandmarks(w), up=3.2, top=M.headY-M.headH-5.0-up, to=-17.5, k=(CH*0.985-8)/(to-top), bob=Math.sin((o.t||0)*0.045)*0.35*k, ox=CW/2+(o.dx||0), oy=5-top*k+(o.dy||0)+bob;
+    const f0=CHART_FACE; CHART_FACE=o2.face;
+    c.save(); c.translate(ox, oy); c.scale(k, k); try{ drawRealFig(c, w, 'front', undefined, {dressed:false, portrait:true, pose:'bust', t:o.t||0, extras:false}); }catch(e){} c.restore(); CHART_FACE=f0;
+    if(H.reveal>=0.999){ /* fully bare: the portrait's own pass would dress her again, so only its result geometry is wanted */
+      return {k, head:[ox, oy+(M.headY-M.headH*0.52)*k], headR:M.headH*0.5*k, top:[ox, oy+(M.headY-M.headH)*k], chin:[ox, oy+M.headY*k], hands:{}}; }
+    const yCut=oy+((M.shY-2)+(M.waistY-M.shY+4)*H.reveal)*k;
+    c.save(); c.beginPath(); c.rect(0, yCut, CW, CH); c.clip(); let R; try{ R=_ldh.call(this, c, CW, CH, w, o2); }finally{ c.restore(); }
+    c.save(); c.strokeStyle='rgba(255,230,200,.65)'; c.lineWidth=Math.max(1, k*0.35); c.beginPath(); c.moveTo(ox-M.shW*1.1*k, yCut); c.quadraticCurveTo(ox, yCut+1.2*k, ox+M.shW*1.1*k, yCut); c.stroke(); c.restore();
+    return R||{k, head:[ox, oy+(M.headY-M.headH*0.52)*k], headR:M.headH*0.5*k, top:[ox, oy+(M.headY-M.headH)*k], chin:[ox, oy+M.headY*k], hands:{}}; }; }
+{ const _act3=lpAskAct; lpAskAct=function(id, w){ if(id==='holdthem') return {gesture:'holdthem', face:'smug', fx:['hearts','jiggle','glow'], accent:'#ff5aa6', say:'“Heavy. Feel.”'}; return _act3.apply(this, arguments); }; }
 
 /* ⟦/V99ASKS3⟧ */
 window.__SS = { a3SceneEl:(...a)=>a3SceneEl(...a), a3Demo:(...a)=>a3Demo(...a), bustPressQ:(...a)=>bustPressQ(...a), bhClap:(...a)=>bhClap(...a), bhGetHard:(...a)=>bhGetHard(...a), bhJoke:(...a)=>bhJoke(...a), bhTheirs:(...a)=>bhTheirs(...a), hh2Styles:(...a)=>hh2Styles(...a), shieldTake:(...a)=>shieldTake(...a), shieldLeft:(...a)=>shieldLeft(...a), pvGate:(...a)=>pvGate(...a), pvTier:(...a)=>pvTier(...a), pvRegion:(...a)=>pvRegion(...a), pvSuperHuman:(...a)=>pvSuperHuman(...a), shieldWear:(...a)=>shieldWear(...a), shieldBash:(...a)=>shieldBash(...a), beastZone:(...a)=>beastZone(...a), rankWords:(...a)=>rankWords(...a), hrRoom:(...a)=>hrRoom(...a), hhPaint:(...a)=>hhPaint(...a), bhDraw:(...a)=>bhDraw(...a), openBathhouse:(...a)=>openBathhouse(...a), rkViewer:(...a)=>rkViewer(...a), wooDrawBadge:(...a)=>wooDrawBadge(...a), bzLegacySet:(...a)=>bzLegacySet(...a), bzHouseSetId:(...a)=>bzHouseSetId(...a), drawFemFigT:(...a)=>drawFemFigT(...a), bbDrawBadgeF:(...a)=>bbDrawBadgeF(...a), bbHerPromo:(...a)=>bbHerPromo(...a), wooPromo:(...a)=>wooPromo(...a), wooCard:(...a)=>wooCard(...a), bbHerCard:(...a)=>bbHerCard(...a), rankSheet:(...a)=>rankSheet(...a), bzVeilCard:(...a)=>bzVeilCard(...a), bzKusataCard:(...a)=>bzKusataCard(...a), bzRoomSheet:(...a)=>bzRoomSheet(...a), bzAskSceneT:(...a)=>bzAskSceneT(...a), bzLoreOf:(...a)=>bzLoreOf(...a), bzAskSceneEl:(...a)=>bzAskSceneEl(...a), bzCollapseDue:(...a)=>bzCollapseDue(...a), bzCollapseShow:(...a)=>bzCollapseShow(...a), bzColCard:(...a)=>bzColCard(...a), bzVecProbe2:(...a)=>bzVecProbe2(...a), bzVecProbe:(...a)=>bzVecProbe(...a), bzPeopleProbe:(...a)=>bzPeopleProbe(...a), playerWorld:(...a)=>playerWorld(...a), makeBride:(...a)=>makeBride(...a), openShop:(...a)=>openShop(...a), mapZoomTo:(...a)=>mapZoomTo(...a), bzDebug:(...a)=>bzDebug(...a), bzPinLayout:(...a)=>bzPinLayout(...a), drawMapCanvasBz:(...a)=>drawMapCanvasBz(...a), bzYearBC:(...a)=>bzYearBC(...a), bzEra:(...a)=>bzEra(...a), bzPolAt:(...a)=>bzPolAt(...a), bzTerritory:(...a)=>bzTerritory(...a), bzStatic:(...a)=>bzStatic(...a), a2Demo:(...a)=>a2Demo(...a), a2SceneEl:(...a)=>a2SceneEl(...a), a2PlanScene:(...a)=>a2PlanScene(...a), a2HerBooty:(...a)=>a2HerBooty(...a), lpRender:(...a)=>lpRender(...a), a2PlanState:(...a)=>a2PlanState(...a), a2Tunic:(...a)=>a2Tunic(...a), a2PreviewScene:(...a)=>a2PreviewScene(...a), nfSoftChance:(...a)=>nfSoftChance(...a), lpProp:(...a)=>lpProp(...a), nfSoftNight:(...a)=>nfSoftNight(...a), pressLine:(...a)=>pressLine(...a), bbHim:(...a)=>bbHim(...a), bbLen:(...a)=>bbLen(...a), bbPts:(...a)=>bbPts(...a), bbCard:(...a)=>bbCard(...a), bbRankIdx:(...a)=>bbRankIdx(...a), bbBadgeEl:(...a)=>bbBadgeEl(...a), bbPromo:(...a)=>bbPromo(...a), bbAdd:(...a)=>bbAdd(...a), bbDrawBadge:(...a)=>bbDrawBadge(...a), morningBanter:(...a)=>morningBanter(...a), pickBeast:(...a)=>pickBeast(...a), startFight:(...a)=>startFight(...a), showResult:(...a)=>showResult(...a), fightReactCard:(...a)=>fightReactCard(...a), morningLight:(...a)=>morningLight(...a), pregFrontBump:(...a)=>pregFrontBump(...a), openTestMenu:(...a)=>openTestMenu(...a), setHbFast:(...a)=>setHbFast(...a), placeAccess:(...a)=>placeAccess(...a), openVilla:(...a)=>openVilla(...a), openFamilyEvent:(...a)=>openFamilyEvent(...a), openSpouseAsk:(...a)=>openSpouseAsk(...a), portraitPop:(...a)=>portraitPop(...a), livePortrait:(...a)=>livePortrait(...a), placesFor:(...a)=>placesFor(...a), placeDef:(...a)=>placeDef(...a), preStyleAuto:(...a)=>preStyleAuto(...a), preStyleOpts:(...a)=>preStyleOpts(...a), ghAmulet:(...a)=>ghAmulet(...a), rsCamOf:(...a)=>rsCamOf(...a), poolSurf:(...a)=>poolSurf(...a), preCam:(...a)=>preCam(...a), ghAroOf:(...a)=>ghAroOf(...a), ghTouchHim:(...a)=>ghTouchHim(...a), ghTouchPose:(...a)=>ghTouchPose(...a), ghTouchFx:(...a)=>ghTouchFx(...a), ghRoman:(...a)=>ghRoman(...a), ghStageOf:(...a)=>ghStageOf(...a), mfBelt:(...a)=>mfBelt(...a), mfSeamTear:(...a)=>mfSeamTear(...a), ghTierOf:(...a)=>ghTierOf(...a), ghMetalOf:(...a)=>ghMetalOf(...a),  mfRestBulge:(...a)=> mfRestBulge(...a), mfRestK:(...a)=>mfRestK(...a), tabletFire:(...a)=>tabletFire(...a), startClam:(...a)=>startClam(...a), drawPrelude2:(...a)=>drawPrelude2(...a), preludePlan:(...a)=>preludePlan(...a), ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
