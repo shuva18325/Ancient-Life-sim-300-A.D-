@@ -8,14 +8,14 @@ const {chromium}=require('playwright');
    G.day=0; S.heroDayTick(); o.y0=S.heroYear();
    const alive=(id,day)=>{ G.day=day; return S.HEROES.find(h=>h.id===id); };
    G.day=0; o.lubuLegend=S.HEROES.find(h=>h.id==='lubu').kind==='legend';
-   G.day=3; S.heroDayTick(); o.log3=(G.heroLog||[]).map(e=>e.t.slice(0,30));
+   G.day=20; S.heroDayTick(); o.log3=(G.heroLog||[]).map(e=>e.t.slice(0,30));
    o.guanyuNeedsLiuBei=S.heroCanRecruit('guanyu').ok===false;
    for(let i=0;i<5;i++){ G.day=3+i*2; S.heroAudience('liubei'); }
    o.liuFavor=G.heroes.liubei.favor; o.guanyuNow=S.heroCanRecruit('guanyu').ok;
    G.day=3; o.zhugeNotYet=S.heroCanRecruit('zhugeliang').why;
    // serve, then history takes him
    G.generals.push(S.heroGeneral('guanyu')); o.guanPower=G.generals[0].power;
-   G.day=Math.ceil((220-200)*2.4)+1; S.heroDayTick(); o.guanGone=!G.generals.some(g=>g.hero==='guanyu'); o.caoDead=(G.heroLog||[]).some(e=>/Cao Cao dies/.test(e.t));
+   G.day=Math.ceil((220.9-200)*36)+1;   /* one calendar since V99.8: 36 days a year */ S.heroDayTick(); o.guanGone=!G.generals.some(g=>g.hero==='guanyu'); o.caoDead=(G.heroLog||[]).some(e=>/Cao Cao dies/.test(e.t));
    o.year=S.heroYear(); S.enterMap(); o.btn=!!document.getElementById('btn-heroes'); S.openHeroes(); o.cards=document.querySelectorAll('#heroes-ov canvas[data-p]').length;
    // a portrait actually drew something
    o.portrait=[...document.querySelectorAll('#heroes-ov canvas[data-p]')].some(cv=>{ const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; for(let i=3;i<d.length;i+=16) if(d[i]>0) return true; return false; });
