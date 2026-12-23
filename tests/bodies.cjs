@@ -72,7 +72,7 @@ const ok=(name,cond,note)=>{ if(cond){pass++; console.log('  PASS  '+name+(note?
     // the tip colour of a bare bust: mixHex(skin,'#b0605a',0.45) ≈ (208,146,121) — counted inside the bust only
     const tipHits=(kit)=>{ c.clearRect(0,0,120,120); const O=S.drawFemFig(c,c,Object.assign({look:w, hip:[60,60], floor:104}, kit? {kit:{C, loin:'#2040ff', band:'#2040ff'}} : {}));
       const d=c.getImageData(0,0,120,120).data; let hits=0;
-      for(const b of [O.bust,O.bustFar]) if(b) for(let y=Math.floor(b[1]-7);y<=b[1]+7;y++) for(let x=Math.floor(b[0]-7);x<=b[0]+7;x++){ const i=(y*120+x)*4;
+      for(const b of [O.bust,O.bustFar]) if(b) for(let y=Math.floor(b[1]-7);y<=b[1]+7;y++) for(let x=Math.floor(b[0]-3);x<=b[0]+8;x++){ const i=(y*120+x)*4;   // the bust's front half, where a tip is drawn (not the arm behind it)
         if(d[i+3]>200 && Math.abs(d[i]-208)<12 && Math.abs(d[i+1]-146)<12 && Math.abs(d[i+2]-121)<12) hits++; }
       return hits; };
     return {tip, hits:tipHits(true), bare:tipHits(false)}; });

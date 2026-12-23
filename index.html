@@ -10361,7 +10361,7 @@ function drawRealFig(c, w, view, ph, opt){
                 : (()=>{ const g=c.createLinearGradient(-SW-3,0,SW+3,0);
                      g.addColorStop(0,HPr.lit); g.addColorStop(0.38,skin); g.addColorStop(0.78,mixHex(skin,HPr.sh,0.55)); g.addColorStop(1,HPr.sh); return g; })();
   const fillPts=(pts, fs, closed)=>{ c.beginPath(); smoothPath(c,pts,closed!==false); c.fillStyle=fs; c.fill(); };
-  const edge=(pts, a2)=>{ c.beginPath(); smoothPath(c,pts,true); c.strokeStyle=rgbA(HPr.line,(a2||0.34)*1.35); c.lineWidth=lw; c.stroke(); };
+  const edge=(pts, a2)=>{ c.beginPath(); smoothPath(c,pts,true); c.strokeStyle=rgbA(HPr.line,(a2||0.34)*0.85); c.lineWidth=lw; c.stroke(); };
   /* a limb gets the body's light AND its own roundness: lit down the near
      edge, shadowed down the far one, clipped to itself */
   const limb=(pts, dark)=>{
@@ -10375,12 +10375,15 @@ function drawRealFig(c, w, view, ph, opt){
     c.fillStyle=g; c.fillRect(xmin-1,ymin-1,xmax-xmin+2,ymax-ymin+2);
     if(dark){ c.fillStyle='rgba(20,8,4,'+dark+')'; c.fillRect(xmin-1,ymin-1,xmax-xmin+2,ymax-ymin+2); }
     c.restore(); edge(O, 0.30);
+    try{ const lp=hbSmooth(O); hbSkinTex(c, lp, HPr, 1);                                     // 🧬 (V100) the skin's grain, and the sheen down the lit edge
+      if(!dark) hbSheen(c, lp, xmin+(xmax-xmin)*0.26, (ymin+ymax)/2, (ymax-ymin)*0.36, Math.max(0.3,(xmax-xmin)*0.12), Math.PI/2, HPr, 0.8); }catch(e){}
     return O;
   };
   const ball=(x,y,rx,ry,col,rot)=>{ const cc=hexOf(col), BP=hbPal(cc);
     const g=c.createRadialGradient(x-rx*0.38,y-ry*0.42,Math.min(rx,ry)*0.06, x,y,Math.max(rx,ry)*1.10);
     g.addColorStop(0,BP.hi); g.addColorStop(0.22,mixHex(cc,BP.lit,0.6)); g.addColorStop(0.52,cc); g.addColorStop(0.72,mixHex(cc,BP.ss,0.18)); g.addColorStop(0.90,mixHex(cc,BP.sh,0.75)); g.addColorStop(1,BP.deep);
-    c.fillStyle=g; c.beginPath(); c.ellipse(x,y,Math.max(0.2,rx),Math.max(0.2,ry),rot||0,0,7); c.fill(); };
+    c.fillStyle=g; c.beginPath(); c.ellipse(x,y,Math.max(0.2,rx),Math.max(0.2,ry),rot||0,0,7); c.fill();
+    if(cc===hexOf(skin)){ try{ const ep=new Path2D(); ep.ellipse(x,y,Math.max(0.2,rx),Math.max(0.2,ry),rot||0,0,7); hbSkinTex(c, ep, BP, 1); hbSheen(c, ep, x-rx*0.32, y-ry*0.40, rx*0.42, ry*0.24, -0.4, BP, 1); }catch(e){} } };
   const crease=(x0,y0,qx,qy,x1,y1,al,wd)=>{ c.strokeStyle=rgbA(sDeep,al===undefined?0.40:al); c.lineWidth=wd||lw;
     c.beginPath(); c.moveTo(x0,y0); c.quadraticCurveTo(qx,qy,x1,y1); c.stroke(); };
   const soft=(x,y,r,col,al)=>{ const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,rgbA(col,al)); g.addColorStop(1,rgbA(col,0));
@@ -10505,6 +10508,13 @@ function drawRealFig(c, w, view, ph, opt){
     { const g=c.createLinearGradient(-SW,0,SW,0);
       g.addColorStop(0,rgbA(sLit,0.22)); g.addColorStop(0.35,'rgba(0,0,0,0)'); g.addColorStop(0.80,'rgba(0,0,0,0)'); g.addColorStop(1,rgbA(sDeep,0.30));
       c.fillStyle=g; c.fillRect(-SW-3, ny, SW*2+6, -ny+hy+6); }
+    try{ const tp=hbSmooth(T); c.restore(); hbSkinTex(c, tp, HPr, 1);                       // 🧬 (V100) the trunk's skin, its sheen on the shoulders and the belly
+      hbSheen(c, tp, -SW*0.62, sy+2.2, SW*0.30, 1.0, 0.2, HPr, 0.8); hbSheen(c, tp, -WW*0.30, wy-1.0, 1.6, 2.6, 0, HPr, 0.6);
+      if(male && !back){ const kM=hbMuscleK(w), def=0.35+0.65*kM, abK=clamp((wa-3)/6,0,1.2)*def;
+        for(const q of [-1,1]) hbPlate(c, [[q*0.7,sy+1.6],[q*CW*0.92,sy+2.0],[q*CW*1.0,cy+3.0],[q*CW*0.74,cy+4.9],[q*0.7,cy+4.5]], HPr, 0.7*def, {clip:tp});
+        const rows=3, y0=cy+6.6, y1=wy+1.6, h=(y1-y0)/rows;
+        for(let r=0;r<rows;r++) for(const q of [-1,1]) hbPlate(c, [[q*0.35,y0+r*h+0.25],[q*WW*0.60,y0+r*h+0.15],[q*WW*0.58,y0+(r+1)*h-0.35],[q*0.35,y0+(r+1)*h-0.25]], HPr, 0.55*abK, {clip:tp, sheen:r===0}); }
+      c.save(); c.beginPath(); smoothPath(c,T,true); c.clip(); }catch(e){}
     if(!back){
       // collarbones, the pit of the throat, the ribs' edge, the navel
       crease(-NW*1.3,sy-0.6, -SW*0.45,sy+0.2, -SW*0.82,sy-0.1, 0.30);
@@ -10691,7 +10701,7 @@ function drawRealFig(c, w, view, ph, opt){
       // the hand: a palm, a thumb, fingers suggested
       const hX=hx+s*0.05, hY=hyy+sw*0.3+1.9;
       c.beginPath(); smoothPath(c,[[hX-r3*1.05,hY-1.6],[hX+r3*1.05,hY-1.6],[hX+r3*1.22,hY+0.2],[hX+r3*1.0,hY+2.2],[hX+r3*0.40,hY+2.95],[hX-r3*0.40,hY+2.95],[hX-r3*1.0,hY+2.2],[hX-r3*1.22,hY+0.2]],true);   // 🧬 (V98) a hand, with its fingers
-      c.fillStyle=G; c.fill(); c.strokeStyle=rgbA(HPr.line,0.42); c.lineWidth=lw; c.stroke();
+      c.fillStyle=G; c.fill(); c.strokeStyle=rgbA(HPr.line,0.26); c.lineWidth=lw; c.stroke();
       c.strokeStyle=rgbA(HPr.sh,0.40); c.lineWidth=lw*0.75;
       for(let t=-1;t<=1;t++){ c.beginPath(); c.moveTo(hX+t*r3*0.52,hY+0.7); c.lineTo(hX+t*r3*0.58,hY+2.75); c.stroke(); }
       c.fillStyle=rgbA(HPr.hi,0.45); for(let t=-1.5;t<=1.5;t+=1){ c.beginPath(); c.arc(hX+t*r3*0.52, hY+2.55, r3*0.13, 0, 7); c.fill(); }
@@ -15569,8 +15579,8 @@ const SETTINGS_KEY='SANDSTEEL_SETTINGS';
    like a fix that did not work. */
 /* ✦ THE MENU SAYS WHICH UPDATE THIS IS, IN ONE LINE. Every update's notes used to pile onto this one string and the title
    screen printed all of it. The stamp is the version and its headline; the old notes are kept below, not shown. */
-const BUILD_STAMP='V99.26 · YOUR SOUNDS, STRUCK-BRONZE BODY COINS, A FILTHY BATH';
-const BUILD_WHATSNEW='🔊 YOUR SOUND REWORK IS THE GAME NOW — every sound pack plays from lossless files beside the page, the same cut and the same cues. 🪙 THE CUSTOM BODY SLIDERS ARE STRUCK COINS — every part (face, hair, bust, waist, booty, legs, his chest, abs, shoulders, curls and his measure) is a bronze relief on a gold coin with a beaded rim, lit like real metal, and it is struck in rose gold when you push it to IMPOSSIBLE. 🍢 THE BATH GOT FILTHY — eat in the baths and the thought cloud asks STRAIGHT TO MY ASS? or MORE?! TO MY DICK?!, strangers in the public bath talk about your bed (“That fat ass took two seats. Who pounds it at home?”), and in the private bath your friends go all the way (“Your wife told mine you nearly broke the bed.” “Nearly? I broke it.”). Every other pamper moment — the scraper, the wine, the rub-down, the plucker, the hot room, the cold plunge, the nap, the rose oil — has its own blunt lines too. (V99.25: custom body sliders in the cheats.)';
+const BUILD_STAMP='V100 · THE BODY REWORK — REAL SKIN, FLESH THAT MOVES, FACES THAT LIVE, A DIRECTOR IN THE BED';
+const BUILD_WHATSNEW='🧬 THE BODIES ARE REBUILT — real skin with grain, warm blood under it and an oily sheen that comes up as the night heats; every limb lit round its own bone. 💪 ANATOMY BY YOUR STATS — pecs, abs, obliques, the Apollo belt, veins on a muscular arm; collarbones, ribs on a lean woman, a navel, the crease of a hip. 🍑 FLESH THAT MOVES — bust, seat and thighs swing and settle with real weight, kicked by every thrust and every slap; she breathes, faster as it gets hot. 👁 FACES THAT LIVE — they blink, glance about, pant and flush; every face is its own (nose, chin, jaw, brow) with the eye colour it was born with. 🕰 AGE AND MARKS — grey at the temples, lines that deepen, the scars you took in the arena, a tan line from the sand, stretch marks after children. 🎥 A DIRECTOR IN THE BED — the camera pushes in, cuts to her face, to his, to her seat, to his hands, and punches in on a slap (V toggles it). 🤲 THEY ANSWER EACH OTHER — her toes curl, her fingers dig into the sheet, his grip stays on her hips and fades, her hair comes down wet and sticks to her face. 🏠 THE HOUSE ANSWERS TOO — the bed walks across the floor on the hard beats, the lamps gutter, the neighbour bangs the wall and shouts in his own people’s words, and a servant outside drops the tray. CLANG.';
 const BUILD_HISTORY='V98.7 · ⚱ GET HARD BY SIZE — eight stages on a ladder under the medallion (STIRRING, A BULGE, RISING, THE ROD, TIGHT, STRAINING, then his size\'s own), every press throbs, every new stage flashes, and each size finishes its own way: a modest man HOLDS (a proud tent), a long one PEEKS out under the hem, a huge one SLIDES FREE, an immense one SNAPS THE BELT and POPS, an impossible one SPLITS THE SEAM, snaps the belt and BURSTS. The medallion is cast in his size\'s metal — copper, bronze, silver, black iron with the forge in its veins, and STAR-IRON for the impossible — and its length is his own: a modest one sits small in it, and an immense or impossible one stands out past the rim with the tunic stretched over it — almost gone on the impossible, held on by one last thread — and a stud on the rim for every uncia, his measure in Roman numerals under it. · 👕 AN IMPOSSIBLE MAN\'S TUNIC WILL NOT LIE FLAT — even at rest a soft heavy line down the front of it and the hem nudged forward. · 🐚 THE CLENCH SHOWS HIM — the kilt drops, her dress lifts, and what does not fit stays out where you can see it. · 🍑 Played as the wife, the bend no longer crashes when he slaps. · V98.6 · ◇ URVAAK, ITS OWN — LET IT OUT has its own charm (a little sealed parka, a popped toggle, steam) at your waist in the hall and on the tablet; she walks over her own way on her own body (drops the bowl and runs, shuts the door first, puts the tally down, looks at the door and decides); a close look at her face with the one word she says; and her own pose: URVAAK AT THE HEARTH POST, the ulvik hung on its peg. · 🍑 RHUNA\'S BIG SEATS — young Rhuna\'s dress no longer turns a big seat into a sail (the hem ends under her and the cloth goes round the curve), and in the woohoos a man stays behind a colossal seat instead of standing half inside it. · 👕 GET HARD ON HIS BODY — his tunic stops being a red spike: a soft mound, then the rod under the cloth, then the cloth pulled tight round it with the head showing through, drag folds and the hem riding up his thighs, then straining stitches — and with nobody watching a big one pops out and springs (a smaller one slides). In front of the household it holds. The medallion moves off him; Settings picks REACTIVE or the old PENDULUM charm. · 🖥 THE LIFE OF RHUNA IN HD — every figure was painted on a coarse side layer and blown up; the layers now carry the game canvas\'s own grain, so the story is sharp. THE ONE NIGHT no longer wraps her seat in a cone. 🔗 THE HOLD is a bronze chain that heats and breaks as he weakens, with a heart that beats faster — press ON the beat and it counts twice — and a wax tally tablet. 👁 THE GAZE is an eye on a painted frieze, his gaze drawn in the room, three laurels and one slip forgiven. 〰 THE BEND reads her shake as a ripple and a wax seal. 🍑 Rhuna\'s woohoos: his words in a proper speech bubble, the forty as a constellation, and a close medallion on her face at the height of it. Body map: 🧍 REAL · 🏛 STATUE · 🌡 HEAT MAP side by side, and GET HARD works on a husband too. 👁 Real eyes on every body-map face, in each person\'s own colour; 🍑 what he sees in the bend is HER now, shaded, in a thought over his head; 🔔 GET HARD is HIM now, cast in bronze in a gold medallion over his head: soft, dull and green with patina across the hall, rising, polishing and showing its veins with every step toward her, all the way up and throbbing at her side — at his own size; and the medallion is a patch of HIS OWN TUNIC — woven, stitched round the hem — so a long one strains at his clothes: the hem bulges and throbs where he pushes, the folds all drag toward that one point, the stitches pop, threads snap and fly, and for the biggest the cloth tears. 🍑 HER SIDE: shaking it is a hip pendulum — shake at the end of the swing for a PERFECT one, worth half again, and chain them — and his scroll is the meter (it sinks, tilts, blurs, shakes, and ends upside down); reaching for what you dropped is your hand on a mosaic strip with his sandal prints coming along the floor, and a look over your shoulder works harder the closer he has crept. The same on the body map\'s button (it rises with him) and the touch button';
 try{ document.addEventListener('DOMContentLoaded',()=>{ const e=document.getElementById('build-stamp'); if(e) e.textContent='build '+BUILD_STAMP+' — '+BUILD_WHATSNEW; });
      const e0=document.getElementById('build-stamp'); if(e0) e0.textContent='build '+BUILD_STAMP+' — '+BUILD_WHATSNEW; }catch(e){}
@@ -27400,7 +27410,7 @@ function drawShadowTheatre(s,T){
     if(KF) s.kanF = s.kanF? [s.kanF[0]+(KF[0]-s.kanF[0])*0.2, s.kanF[1]+(KF[1]-s.kanF[1])*0.2] : KF.slice();
     const kp=sstep(0,1,s.kanPush), ZK=2.55, F=s.kanF||[SX0,SY0-22];
     const Zc=Z+(ZK-Z)*kp, Ox=SX0+((F[0]-6)-SX0)*kp, Oy=(SY0-22)+((F[1]-14)-(SY0-22))*kp, Ay=CAMY+((CAMY-12)-CAMY)*kp;
-    s.camZ=Zc;
+    s.camZ=Zc; s._thM=[CX, Ay, Zc, Ox, Oy];                                  // (V100) where the stage sits on the screen — the director reads it
     ctx.save();
     { const k=bedSlapShake(s), bob=(typeof PLACES!=='undefined' && PLACES[s.place] && PLACES[s.place].boat)? Math.sin(T*0.035)*1.6 : 0; ctx.translate(CX+k[0],Ay+k[1]+bob); } ctx.scale(Zc,Zc); ctx.translate(-Ox,-Oy);   // (🛶 and on a boat, it rocks)   // (🖐 a slap kicks the camera)
     drawShadowPlay(s,T);
@@ -34741,6 +34751,7 @@ function drawMateFig(bk, fr, M){
   const at=(t,off)=>[Hp[0]+tB[0]*Ltor*t+nB[0]*off, Hp[1]+tB[1]*Ltor*t+nB[1]*off];
   const WK=1-0.18*CK;
   const bw=[4.9+shd*0.12, 3.9, 4.1, 4.9+ch*0.07, 4.2].map(v=>v*WK), fw=[3.8+(10-wa)*0.12, 3.4+(10-wa)*0.16, 3.8, 4.8+ch*0.15, 3.6].map(v=>v*WK);
+  { const br=(typeof hbBreath==='function')? hbBreath(L,M) : 0; bw[3]+=br*0.20; fw[3]+=br*0.34; fw[2]+=br*0.24; }   // 🫁 (V100) and so does he
   const HA=(M.headAng!==undefined && M.headAng!==null)? M.headAng : null;     // a head that follows the body round
   const S0=at(0.92,0.3), Nk= HA===null? add(at(1.0,-0.4), [Math.sin(aT*0.4)*2.6, -Math.cos(aT*0.4)*2.6])
                                       : add(at(1.0,-0.4), [Math.sin(HA)*2.6, -Math.cos(HA)*2.6]);
@@ -34804,7 +34815,7 @@ function drawMateFig(bk, fr, M){
       if(sc) hbSeat(oc, at(0.05,bw[0]*0.72), 3.3+shd*0.11, sdM, tB, bentM, hbPal(sc[0]), {});
       M._seatI= sc? null : {SC:at(0.05,bw[0]*0.50), rs:2.7+shd*0.08, sd:sdM, up:tB, bent:bentM, flat:0.72}; }
     const ts=[0,0.30,0.55,0.80,1], linT=(arr,t)=>{ if(t<=0) return arr[0]; for(let i=1;i<5;i++) if(t<=ts[i]){ const f=hbSm(ts[i-1],ts[i],t); return arr[i-1]+(arr[i]-arr[i-1])*f; } return arr[4]; };
-    const trunk=hbTrunk(oc, at, (t)=>linT(bw,t), (t)=>linT(fw,t), tB, HP, {seat:M._seatI, hipFade:2.6, thigh:LNm&&LNm.path});
+    const trunk=hbTrunk(oc, at, (t)=>linT(bw,t), (t)=>linT(fw,t), tB, HP, {seat:M._seatI, hipFade:4.8, thigh:LNm&&LNm.path});
     hbTrunkDetailM(oc, at, bw, fw, wa, HP); hbSweat(oc, trunk, at, (t)=>linT(bw,t), (t)=>linT(fw,t), HP, M.sweat, M.t, true);
     // ---- HIS LENGTH, at his inches, when there is nothing over it ----
     const R=add(at(0.0,-fw[0]+0.3),[0,1.3]);
@@ -34965,6 +34976,7 @@ function drawFemFig(bk, fr, F){
   const arch=0.8;
   const bw=[3.9+be*0.25, 2.6-arch*0.6, 2.4+(10-wa)*0.10, 3.0+bu*0.06, 2.8];
   const fw=[3.2+be*0.12, 2.5+(10-wa)*0.16, 2.3+(10-wa)*0.12, 2.9+bu*0.10, 2.4];
+  { const br=(typeof hbBreath==='function')? hbBreath(w,F) : 0; bw[3]+=br*0.22; fw[3]+=br*0.34; fw[2]+=br*0.20; }   // 🫁 (V100) she breathes
   const ts=[0.02,0.30,0.50,0.76,1.0];
   const g=[0,1];
   /* ❦ HER PREGNANCY, MONTH BY MONTH. The belly stands off her front a little
@@ -35032,7 +35044,7 @@ function drawFemFig(bk, fr, F){
     const lagS=hbSpring(w, 'seat', RK2, F.t||0, 0.085, 0.15), uS=nrm(sd), vS=[tB[0], tB[1]], kS=rs*0.16*clamp(be/8,0.4,1.3);
     const CT=hbContactFor(oc, SC, rs);
     const SEAT_I=LC? null : {SC, rs, sd, up:tB, bent, J:[(vS[0]*lagS*0.9+uS[0]*lagS*0.35)*kS, (vS[1]*lagS*0.9+uS[1]*lagS*0.35)*kS], sq:clamp(lagS*0.05,-0.05,0.06), cd:CT&&CT.cd, press:CT? CT.press : 0, lift:0.12};
-    const trunk=hbTrunk(oc, at, bwAt, fwAt, tB, HP, {seat:SEAT_I, sweat:F.sweat||0, hipFade:2.2, thigh:LNm&&LNm.path}); hbTrunkDetailF(oc, at, bwAt, fwAt, HP, bellyB>1.2); hbSweat(oc, trunk, at, bwAt, fwAt, HP, F.sweat, F.t, false);
+    const trunk=hbTrunk(oc, at, bwAt, fwAt, tB, HP, {seat:SEAT_I, sweat:F.sweat||0, hipFade:4.6, thigh:LNm&&LNm.path}); hbTrunkDetailF(oc, at, bwAt, fwAt, HP, bellyB>1.2); hbSweat(oc, trunk, at, bwAt, fwAt, HP, F.sweat, F.t, false);
     if(bellyB>1.2){ const bc=at(0.25,-fwAt(0.25)*0.62), br=2.2+bellyB*0.9;                          // the curve of it, lit
       oc.save(); oc.clip(trunk); const gg=oc.createRadialGradient(bc[0]-tB[0]*1.2+nF[0]*0.8, bc[1]-tB[1]*1.2+nF[1]*0.8, 0.2, bc[0], bc[1], br);
       gg.addColorStop(0,rgbA(mixHex(sLit,'#ffffff',0.2),0.75)); gg.addColorStop(1,rgbA(sLit,0)); oc.fillStyle=gg; oc.fillRect(bc[0]-br*2,bc[1]-br*2,br*4,br*4); oc.restore();
@@ -109015,6 +109027,997 @@ spTmAdd('🍷 DINNER — IMPOSSIBLE SIZE (the tunic gives way)', ()=>{ try{ test
 function supDev(code){ return eval(code); }
 
 /* ⟦/V99SUPPER⟧ */
+/* ⟦V100BODY⟧ */
+/* =====================================================================
+   🧬 V100 — THE LIVING BODY
+   ---------------------------------------------------------------------
+   The same skeleton, the same landmarks, the same painters every scene
+   calls (the bedchamber, the prelude, the villa, the supper, the arena,
+   the bath, the hall) — but the skin over them is redone so the bodies
+   stop reading as painted dolls:
+     · SKIN — a richer palette per people; the light turns through a warm
+       blood-red band (light passing through skin), the shadow side keeps
+       its form instead of going flat, the far side of the body is in
+       shade but still round; pores and a soft mottling under the paint;
+       an oily sheen on every curve that grows wetter with the heat of
+       the night; the outline only where the form turns away from the
+       lamp, so parts no longer show seams; a shadow under the bust and
+       where one part rests on another.
+   Everything here is drawn by the old painters' own geometry, so every
+   hit-point, every landmark and every pose stays exactly where it was.
+   ===================================================================== */
+
+/* the figure being drawn right now: who, how hot, how wet — every painter can ask */
+let HB_CUR=null;
+function hbCurHeat(){ const C=HB_CUR; return C? clamp(C.heat||0,0,1) : 0; }
+function hbCurSweat(){ const C=HB_CUR; return C? clamp(C.sweat||0,0,1) : 0; }
+{ const _f=drawFemFig; drawFemFig=function(bk, fr, F){
+    const prev=HB_CUR; let heat=0;
+    try{ heat=(F&&F.sweat)||0; if(typeof state!=='undefined' && state==='bed' && typeof BC!=='undefined' && BC) heat=Math.max(heat, clamp(BC.heat||0,0,1)); }catch(e){}
+    HB_CUR={w:(F&&F.look)||{}, male:false, F, heat, sweat:(F&&F.sweat)||heat*0.8, trunk:null, oil:0};
+    try{ return _f(bk, fr, F); } finally{ HB_CUR=prev; } }; }
+{ const _m=drawMateFig; drawMateFig=function(bk, fr, M){
+    const prev=HB_CUR; let heat=0;
+    try{ heat=(M&&M.sweat)||0; if(typeof state!=='undefined' && state==='bed' && typeof BC!=='undefined' && BC) heat=Math.max(heat, clamp(BC.heat||0,0,1)); }catch(e){}
+    HB_CUR={w:(M&&M.look)||{}, male:true, F:M, heat, sweat:(M&&M.sweat)||heat*0.8, trunk:null, oil:(M&&M.kit)? 0.45 : 0};   // a fighter in kit is oiled for the sand
+    try{ return _m(bk, fr, M); } finally{ HB_CUR=prev; } }; }
+
+/* ---- THE PALETTE: one skin, read off the person's own colour ---- */
+HB_PAL.clear();
+hbPal=function(hex){
+  let P=HB_PAL.get(hex); if(P) return P;
+  const b=hexOf(hex||'#e6bd94');
+  const lum=(()=>{ const n=parseInt(b.slice(1),16); return (((n>>16)&255)*0.3+((n>>8)&255)*0.59+(n&255)*0.11)/255; })();
+  const dark=clamp((0.62-lum)/0.4,0,1);                                    // deep skins keep their richness in the shade instead of going grey
+  P={ base:b,
+      lit:  mixHex(b,'#fff0dc',0.30),
+      hi:   mixHex(b,'#fffaf2',0.62),
+      sh:   mixHex(mixHex(b,'#8a3424',0.30+0.08*dark),'#1c0c08',0.16),
+      deep: mixHex(mixHex(b,'#5e1c12',0.26),'#100402',0.42-0.10*dark),
+      ss:   mixHex(b,'#ff4a2e',0.46),                                       // light passing through skin: a saturated warm red-orange
+      rim:  mixHex(b,'#ffe9d6',0.34),
+      line: mixHex(mixHex(b,'#3a0e06',0.55),'#120402',0.35),
+      far:  mixHex(mixHex(b,'#7a3020',0.20),'#1a0a06',0.13),                // the far side: in shade, never a flat cut-out
+      lip:  mixHex(b,'#c03648',0.58),
+      nip:  mixHex(b,'#a2483c',0.44),
+      warm: mixHex(b,'#e8584a',0.34),                                       // knees, elbows, knuckles, the ear: where blood shows
+      spec: mixHex(b,'#ffffff',0.86),
+      lum, dark };
+  HB_PAL.set(hex,P); return P; };
+
+/* ---- PORES AND MOTTLING: two small tiles laid over every part in soft light ---- */
+let HB_TEX=null;
+function hbTexInit(){
+  if(HB_TEX) return HB_TEX;
+  try{
+    const mk=(n, fn)=>{ const c=document.createElement('canvas'); c.width=n; c.height=n; const g=c.getContext('2d'); fn(g,n); return c; };
+    const grain=mk(128,(g,n)=>{ const im=g.createImageData(n,n), d=im.data; let s=0x2f6e2b1;
+      const rnd=()=>{ s^=s<<13; s^=s>>>17; s^=s<<5; return ((s>>>0)%1000)/1000; };
+      for(let i=0;i<n*n;i++){ const v=128+(rnd()-0.5)*44+(rnd()<0.035? -26 : 0); d[i*4]=v; d[i*4+1]=v; d[i*4+2]=v; d[i*4+3]=255; }
+      g.putImageData(im,0,0); });
+    const mottle=mk(128,(g,n)=>{ const t=document.createElement('canvas'); t.width=16; t.height=16; const tg=t.getContext('2d'), im=tg.createImageData(16,16), d=im.data; let s=0x51ed27;
+      const rnd=()=>{ s^=s<<13; s^=s>>>17; s^=s<<5; return ((s>>>0)%1000)/1000; };
+      for(let i=0;i<256;i++){ const v=128+(rnd()-0.5)*60; d[i*4]=v+8; d[i*4+1]=v-4; d[i*4+2]=v-6; d[i*4+3]=255; }
+      tg.putImageData(im,0,0); g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+      for(const [ox,oy] of [[0,0],[-n,0],[0,-n],[-n,-n],[n,0],[0,n],[n,n],[-n,n],[n,-n]]) g.drawImage(t, ox, oy, n, n);
+      g.filter='blur(3px)'; g.drawImage(g.canvas,0,0); g.filter='none'; });
+    HB_TEX={grain, mottle, pats:new WeakMap()};
+  }catch(e){ HB_TEX={grain:null, mottle:null, pats:new WeakMap()}; }
+  return HB_TEX; }
+function hbTexPat(oc, which){
+  const T=hbTexInit(), src=T[which]; if(!src) return null;
+  let M=T.pats.get(oc); if(!M){ M={}; T.pats.set(oc,M); }
+  if(!M[which]){ try{ M[which]=oc.createPattern(src,'repeat'); }catch(e){ M[which]=null; } }
+  return M[which]; }
+function hbSkinOK(){ return !(typeof HB_FAST!=='undefined' && HB_FAST) && !(typeof smoothLevel==='function' && smoothLevel()>=2); }
+/* lay the skin's own grain into a part that has just been painted */
+function hbSkinTex(oc, path, P, k){
+  if(!hbSkinOK() || !P || !P.spec) return;                                   // skin only — a bun of hair is not skin
+  const g=hbTexPat(oc,'grain'), m=hbTexPat(oc,'mottle'); if(!g) return;
+  k=(k===undefined)? 1 : k;
+  oc.save(); oc.clip(path);
+  try{
+    g.setTransform(new DOMMatrix([0.21,0,0,0.21,0,0])); oc.globalCompositeOperation='soft-light'; oc.globalAlpha=0.20*k; oc.fillStyle=g; oc.fillRect(-4000,-4000,8000,8000);
+    if(m){ m.setTransform(new DOMMatrix([0.55,0,0,0.55,0,0])); oc.globalAlpha=0.42*k; oc.fillStyle=m; oc.fillRect(-4000,-4000,8000,8000); }
+  }catch(e){}
+  oc.restore(); }
+/* the oily sheen on a curve: a soft highlight that sharpens and brightens as the skin gets wet */
+function hbSheen(oc, path, x, y, rx, ry, rot, P, k){
+  const wet=Math.max(hbCurSweat(), (HB_CUR&&HB_CUR.oil)||0), a=(0.15+0.36*wet)*(k===undefined? 1 : k);
+  if(a<0.02 || !(rx>0) || !(ry>0) || !P || !P.spec) return;
+  oc.save(); oc.clip(path); oc.translate(x,y); oc.rotate(rot||0); oc.scale(1, ry/rx);
+  const g=oc.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0, rgbA(P.spec, Math.min(0.72,a*1.1))); g.addColorStop(0.35+0.25*(1-wet), rgbA(P.spec, a*0.35)); g.addColorStop(1, rgbA(P.spec,0));
+  oc.fillStyle=g; oc.fillRect(-rx,-rx,rx*2,rx*2); oc.restore(); }
+
+/* ---- SHADING ROUND A FORM ---- the old gradient, with the warm turn, a richer core shadow, the grain and the sheen */
+hbShade=function(oc, path, c, ax, w, P, o){
+  o=o||{}; const dark=!!o.far, base=dark? P.far : P.base;
+  oc.fillStyle=base; oc.fill(path);
+  let n=hbRot(hbN(ax)); if(n[0]*HB_LIGHT[0]+n[1]*HB_LIGHT[1]>0) n=[-n[0],-n[1]];
+  const W=w*(o.spread||1.05), a=[c[0]-n[0]*W, c[1]-n[1]*W], b=[c[0]+n[0]*W, c[1]+n[1]*W];
+  const g=oc.createLinearGradient(a[0],a[1],b[0],b[1]), k=dark? 0.80 : 1;
+  g.addColorStop(0.00, rgbA(P.hi, 0.62*k));
+  g.addColorStop(0.14, rgbA(P.lit,0.58*k));
+  g.addColorStop(0.38, rgbA(P.lit,0.0));
+  g.addColorStop(0.54, rgbA(P.ss, 0.24*k));
+  g.addColorStop(0.68, rgbA(P.sh, 0.48));
+  g.addColorStop(0.86, rgbA(P.deep,0.58));
+  g.addColorStop(0.95, rgbA(P.deep,0.40));
+  g.addColorStop(1.00, rgbA(P.rim, dark? 0.14 : 0.34));
+  oc.save(); oc.clip(path); oc.fillStyle=g; oc.fillRect(c[0]-W*3-40, c[1]-W*3-40, W*6+80, W*6+80); oc.restore();
+  hbSkinTex(oc, path, P, dark? 0.7 : 1);
+  if(!dark) hbSheen(oc, path, c[0]-n[0]*W*0.55, c[1]-n[1]*W*0.55, W*0.9, W*0.32, Math.atan2(ax[1],ax[0]), P, 0.7); };
+hbShadeRound=function(oc, path, c, r, P, o){
+  o=o||{}; const dark=!!o.far, k=dark? 0.78 : 1;
+  oc.fillStyle=dark? P.far : P.base; oc.fill(path);
+  oc.save(); oc.clip(path);
+  const L=[c[0]+HB_LIGHT[0]*r*0.48+(o.dx||0), c[1]+HB_LIGHT[1]*r*0.48+(o.dy||0)];
+  const g=oc.createRadialGradient(L[0],L[1],r*0.04, c[0]-HB_LIGHT[0]*r*0.15, c[1]-HB_LIGHT[1]*r*0.15, r*1.20);
+  g.addColorStop(0.00, rgbA(P.hi, 0.80*k));
+  g.addColorStop(0.20, rgbA(P.lit,0.52*k));
+  g.addColorStop(0.46, rgbA(P.lit,0.0));
+  g.addColorStop(0.62, rgbA(P.ss, 0.22*k));
+  g.addColorStop(0.77, rgbA(P.sh, 0.58));
+  g.addColorStop(0.92, rgbA(P.deep,0.72));
+  g.addColorStop(1.00, rgbA(P.deep,0.50));
+  oc.fillStyle=g; oc.fillRect(c[0]-r*3, c[1]-r*3, r*6, r*6);
+  if(!dark){ const R=[c[0]-HB_LIGHT[0]*r*0.95, c[1]-HB_LIGHT[1]*r*0.95], g2=oc.createRadialGradient(R[0],R[1],0,R[0],R[1],r*0.50);   // the bounce off the sheet
+    g2.addColorStop(0, rgbA(P.rim,0.34)); g2.addColorStop(1, rgbA(P.rim,0)); oc.fillStyle=g2; oc.fillRect(R[0]-r, R[1]-r, r*2, r*2); }
+  oc.restore();
+  hbSkinTex(oc, path, P, dark? 0.7 : 1);
+  if(!dark){ const S=[c[0]+HB_LIGHT[0]*r*0.55+(o.dx||0)*1.1, c[1]+HB_LIGHT[1]*r*0.55+(o.dy||0)*1.1];
+    hbSheen(oc, path, S[0], S[1], r*0.40, r*0.24, Math.atan2(HB_LIGHT[1],HB_LIGHT[0])+Math.PI/2, P, 1); } };
+/* shade a limb: each bone lit round its own axis, a warm flush in the fold, and the sheen along its lit edge */
+hbShadeLimb=function(oc, Lm, A, J, E, w1, w2, P, o){
+  o=o||{}; const dark=!!o.far;
+  oc.fillStyle=dark? P.far : P.base; oc.fill(Lm.path);
+  const bis=hbN([Lm.d1[0]+Lm.d2[0], Lm.d1[1]+Lm.d2[1]]), cut=hbRot(bis);
+  for(const half of [0,1]){
+    oc.save(); oc.clip(Lm.path);
+    const far=60, s=half? 1 : -1, hp=new Path2D();
+    hp.moveTo(J[0]+cut[0]*far, J[1]+cut[1]*far); hp.lineTo(J[0]-cut[0]*far, J[1]-cut[1]*far);
+    hp.lineTo(J[0]-cut[0]*far+bis[0]*far*s, J[1]-cut[1]*far+bis[1]*far*s); hp.lineTo(J[0]+cut[0]*far+bis[0]*far*s, J[1]+cut[1]*far+bis[1]*far*s); hp.closePath();
+    oc.clip(hp);
+    const a=half? J : A, b=half? E : J, ax=half? Lm.d2 : Lm.d1, w=half? w2 : w1;
+    let n=hbRot(ax); if(n[0]*HB_LIGHT[0]+n[1]*HB_LIGHT[1]>0) n=[-n[0],-n[1]];
+    const m=hbLerp(a,b,0.5), W=w*1.12, g=oc.createLinearGradient(m[0]-n[0]*W, m[1]-n[1]*W, m[0]+n[0]*W, m[1]+n[1]*W), k=dark? 0.78 : 1;
+    g.addColorStop(0.00, rgbA(P.hi, 0.60*k)); g.addColorStop(0.15, rgbA(P.lit,0.56*k)); g.addColorStop(0.40, rgbA(P.lit,0));
+    g.addColorStop(0.55, rgbA(P.ss,0.26*k)); g.addColorStop(0.70, rgbA(P.sh,0.58)); g.addColorStop(0.87, rgbA(P.deep,0.68)); g.addColorStop(0.96, rgbA(P.deep,0.42)); g.addColorStop(1, rgbA(P.rim, dark? 0.12 : 0.32));
+    oc.fillStyle=g; oc.fillRect(m[0]-60, m[1]-60, 120, 120);
+    if(!dark){ const L=Math.hypot(b[0]-a[0],b[1]-a[1]), sc=hbAdd(m,n,-W*0.58);                       // the sheen runs along the lit edge of the bone
+      const wet=Math.max(hbCurSweat(), (HB_CUR&&HB_CUR.oil)||0), al=0.14+0.42*wet;
+      oc.translate(sc[0],sc[1]); oc.rotate(Math.atan2(ax[1],ax[0])); oc.scale(1, Math.max(0.12, (W*0.26)/(L*0.42||1)));
+      const gs=oc.createRadialGradient(0,0,0,0,0,L*0.42); gs.addColorStop(0,rgbA(P.spec,Math.min(0.85,al*1.1))); gs.addColorStop(0.5,rgbA(P.spec,al*0.3)); gs.addColorStop(1,rgbA(P.spec,0));
+      oc.fillStyle=gs; oc.fillRect(-L,-L,L*2,L*2); }
+    oc.restore(); }
+  /* the lamp is above: the far end of a limb (the foot, the hand) is a little further from it */
+  { oc.save(); oc.clip(Lm.path); const gf=oc.createLinearGradient(A[0],A[1],E[0],E[1]); gf.addColorStop(0,rgbA(P.sh,0)); gf.addColorStop(0.55,rgbA(P.sh,0.05)); gf.addColorStop(1,rgbA(P.sh,dark? 0.16 : 0.22));
+    oc.fillStyle=gf; oc.fillRect(Math.min(A[0],E[0])-20, Math.min(A[1],E[1])-20, Math.abs(E[0]-A[0])+40, Math.abs(E[1]-A[1])+40); oc.restore(); }
+  /* the joint: a warm flush where the skin is thin over the bone (knee, elbow), and the crease inside the fold */
+  { const r=Math.min(w1,w2)*1.25; oc.save(); oc.clip(Lm.path); const g=oc.createRadialGradient(J[0],J[1],0,J[0],J[1],r);
+    g.addColorStop(0,rgbA(P.warm, dark? 0.10 : 0.20)); g.addColorStop(1,rgbA(P.warm,0)); oc.fillStyle=g; oc.fillRect(J[0]-r,J[1]-r,r*2,r*2); oc.restore(); }
+  if(Lm.fold>0.5){ const J2=hbAdd(J, Lm.antFold? hbRot(bis) : [-hbRot(bis)[0],-hbRot(bis)[1]], Math.min(w1,w2)*0.55);
+    oc.save(); oc.clip(Lm.path); const g=oc.createRadialGradient(J2[0],J2[1],0,J2[0],J2[1],Math.min(w1,w2)*1.3); g.addColorStop(0,rgbA(P.deep,0.50*clamp((Lm.fold-0.5)/1.2,0,1))); g.addColorStop(1,rgbA(P.deep,0));
+      oc.fillStyle=g; oc.fillRect(J2[0]-10,J2[1]-10,20,20); oc.restore(); }
+  hbSkinTex(oc, Lm.path, P, dark? 0.7 : 1); };
+/* ---- THE OUTLINE ---- only where the form turns away from the lamp: the lit side of a limb barely has an edge */
+hbEdge=function(oc, path, P, w, a){ oc.strokeStyle=rgbA(P.line, (a===undefined? 0.55 : a)*0.62); oc.lineWidth=(w||0.30)*0.9; oc.lineJoin='round'; oc.stroke(path); };
+hbLimbEdge=function(oc, Lm, P, w, a){
+  const an=hbRot(Lm.d1), litF=(an[0]*HB_LIGHT[0]+an[1]*HB_LIGHT[1])>0;
+  oc.lineCap='round';
+  oc.strokeStyle=rgbA(P.line, a*(litF? 0.30 : 0.95)); oc.lineWidth=w*(litF? 0.75 : 1.0); oc.stroke(Lm.sideF);
+  oc.strokeStyle=rgbA(P.line, a*(litF? 0.95 : 0.30)); oc.lineWidth=w*(litF? 1.0 : 0.75); oc.stroke(Lm.sideB);
+  /* a thin warm rim just inside the shadowed edge: the room's light coming round behind the form */
+  if(a>0.4 && hbSkinOK()){ const side=litF? Lm.B : Lm.F, n=litF? -1 : 1, an=hbRot(Lm.d1), an2=hbRot(Lm.d2);
+    const pts=side.slice(2).map((q,i,arr)=>{ const nn=i<arr.length/2? an : an2; return [q[0]-nn[0]*n*0.34, q[1]-nn[1]*n*0.34]; });
+    if(pts.length>2){ oc.strokeStyle=rgbA(P.rim, 0.30); oc.lineWidth=w*0.9; oc.stroke(hbSmooth(pts, true)); } } };
+
+/* ---- THE TRUNK ---- the old skin, then its grain, the sheen on the shoulder and the hip, and it is remembered so the bust can shade it */
+{ const _t=hbTrunk; hbTrunk=function(oc, at, bwAt, fwAt, tB, P, o){
+    const p=_t(oc, at, bwAt, fwAt, tB, P, o);
+    if(o && o.hipFade===false) return p;                                                     // (an inner call of the layered version)
+    try{
+      if(HB_CUR && !HB_CUR.trunk) HB_CUR.trunk=p;
+      hbSkinTex(oc, p, P, 1);
+      const sh=at(0.88, -fwAt(0.88)*0.15), hp=at(0.10, -fwAt(0.10)*0.55);                    // the lamp on the round of the shoulder, and on the front of the hip
+      hbSheen(oc, p, sh[0]+HB_LIGHT[0]*0.6, sh[1]+HB_LIGHT[1]*0.6, 2.6, 1.1, Math.atan2(tB[1],tB[0]), P, 0.9);
+      hbSheen(oc, p, hp[0], hp[1], 2.2, 1.0, Math.atan2(tB[1],tB[0]), P, 0.7);
+    }catch(e){}
+    return p; }; }
+/* ---- HER BUST ---- it casts a soft shadow on the ribs under it before it is drawn */
+{ const _b=hbBreast; hbBreast=function(oc, c0, rb, hd, upT, hang, up, P, o){
+    try{ const T=HB_CUR&&HB_CUR.trunk;
+      if(T && !(o&&o.far) && hbSkinOK()){ const B=hbBreastPath(c0, rb, hd, upT, hang, up), s=B.L(0.20,-1.25);
+        oc.save(); oc.clip(T); const g=oc.createRadialGradient(s[0],s[1],0,s[0],s[1],rb*1.15);
+        g.addColorStop(0,rgbA(P.deep,0.46)); g.addColorStop(0.55,rgbA(P.sh,0.20)); g.addColorStop(1,rgbA(P.sh,0)); oc.fillStyle=g; oc.fillRect(s[0]-rb*2,s[1]-rb*2,rb*4,rb*4); oc.restore(); } }catch(e){}
+    return _b(oc, c0, rb, hd, upT, hang, up, P, o); }; }
+
+/* =====================================================================
+   💪 ANATOMY — muscle and bone under the skin, as lit forms, not pen lines
+   A plate is a soft raised form: lit on the side towards the lamp, a
+   shadow tucked under its far edge, laid on the body it sits on. How much
+   shows comes from the body's own numbers.
+   ===================================================================== */
+function hbMuscleK(w){ const B=(w&&w.body)||{}, v=(k)=>clamp(B[k]===undefined? 6 : B[k],1,11);
+  return w&&w.male? clamp(((v('bust')+v('booty')+v('waist'))/3-3)/6,0,1.25) : clamp((v('waist')-4)/6,0,1); }
+function hbBlurPx(oc, units){ try{ const M=(oc===ctx && typeof gfxDevM==='function')? gfxDevM(oc) : oc.getTransform(); const s=Math.hypot(M.a,M.b)||1; return units*s/((oc===ctx && typeof GFX_S!=='undefined')? GFX_S : 1); }catch(e){ return units*4; } }
+/* a plate: path pts (closed), lit towards the lamp, shadowed under its far side */
+function hbPlate(oc, pts, P, k, o){
+  if(!(k>0.02)) return; o=o||{};
+  const p=hbSmooth(pts); let cx=0, cy=0; for(const q of pts){ cx+=q[0]; cy+=q[1]; } cx/=pts.length; cy/=pts.length;
+  let r=0; for(const q of pts) r=Math.max(r, Math.hypot(q[0]-cx,q[1]-cy));
+  oc.save(); oc.clip(p);
+  const Lx=cx+HB_LIGHT[0]*r*0.55, Ly=cy+HB_LIGHT[1]*r*0.55, g=oc.createRadialGradient(Lx,Ly,0,cx,cy,r*1.15);
+  g.addColorStop(0, rgbA(P.hi, 0.42*k)); g.addColorStop(0.35, rgbA(P.lit, 0.20*k)); g.addColorStop(0.62, rgbA(P.lit,0)); g.addColorStop(0.82, rgbA(P.sh, 0.30*k)); g.addColorStop(1, rgbA(P.deep, 0.40*k));
+  oc.fillStyle=g; oc.fillRect(cx-r*2, cy-r*2, r*4, r*4); oc.restore();
+  if(o.under!==false){ const Ux=cx-HB_LIGHT[0]*r*0.95, Uy=cy-HB_LIGHT[1]*r*0.95;     // the crescent of shade on the far side, just outside the plate
+    oc.save(); const outer=new Path2D(); outer.rect(cx-r*3,cy-r*3,r*6,r*6); outer.addPath(p); if(o.clip) oc.clip(o.clip); oc.clip(outer,'evenodd');
+    const gu=oc.createRadialGradient(Ux,Uy,0,Ux,Uy,r*0.95); gu.addColorStop(0,rgbA(P.deep,0.34*k)); gu.addColorStop(1,rgbA(P.deep,0)); oc.fillStyle=gu; oc.fillRect(Ux-r*2,Uy-r*2,r*4,r*4); oc.restore(); }
+  if(o.sheen!==false) hbSheen(oc, p, Lx, Ly, r*0.42, r*0.22, 0, P, 0.55*k); }
+/* a groove: a soft dark line with a lit lip on the lamp side */
+function hbGroove(oc, pts, P, k, w){
+  if(!(k>0.02)) return; w=w||0.32;
+  hbLine(oc, pts, rgbA(P.deep, 0.42*k), w, true);
+  const sh=pts.map(q=>[q[0]+HB_LIGHT[0]*w*0.9, q[1]+HB_LIGHT[1]*w*0.9]); hbLine(oc, sh, rgbA(P.hi, 0.26*k), w*0.6, true); }
+
+/* ---- HIS TRUNK: pectoral, the rectus in its four rows, the serratus, the oblique and Apollo's belt, the blade and the spine ---- */
+{ const _dm=hbTrunkDetailM; hbTrunkDetailM=function(oc, at, bw, fw, wa, P){
+    const C=HB_CUR, w=C&&C.w, T=C&&C.trunk, kM=hbMuscleK(w||{male:true, body:{}}), def=0.35+0.65*kM, abK=clamp((wa-3)/6,0,1.2)*def;
+    if(!T || !hbSkinOK()){ _dm(oc, at, bw, fw, wa, P); return; }
+    oc.save(); oc.clip(T);
+    // the pectoral: a heavy plate on the chest, its lower edge throwing a shadow down onto the ribs
+    hbPlate(oc, [at(0.92,-fw[3]*0.30), at(0.90,-fw[3]*0.88), at(0.81,-fw[3]*1.04), at(0.71,-fw[3]*0.98), at(0.67,-fw[3]*0.62), at(0.70,-fw[3]*0.22), at(0.80,-fw[3]*0.12)], P, 0.75*def, {clip:T});
+    hbGroove(oc, [at(0.88,-fw[3]*0.98), at(0.74,-fw[3]*1.00), at(0.67,-fw[3]*0.72), at(0.66,-fw[3]*0.35)], P, 0.75*def, 0.36);
+    { const pc=at(0.775,-fw[3]*0.80); oc.fillStyle=rgbA(P.nip,0.85); oc.beginPath(); oc.ellipse(pc[0],pc[1],0.40,0.33,0,0,7); oc.fill(); oc.fillStyle=rgbA(mixHex(P.nip,'#2a0a06',0.3),0.5); oc.beginPath(); oc.ellipse(pc[0]+0.06,pc[1]+0.04,0.17,0.14,0,0,7); oc.fill(); }
+    // the rectus: four rows down the front, each a raised block with a dark seam under it
+    for(let i=0;i<4;i++){ const t0=0.61-i*0.105, t1=t0-0.085, f0=-(fw[1]+(fw[2]-fw[1])*clamp((t0-0.30)/0.25,0,1));
+      hbPlate(oc, [at(t0,f0*1.04), at(t0-0.01,f0*0.70), at(t1+0.01,f0*0.68), at(t1,f0*1.02)], P, 0.42*abK, {clip:T, sheen:i<2});
+      hbGroove(oc, [at(t1-0.004,f0*1.02), at(t1-0.006,f0*0.84)], P, 0.32*abK, 0.26); }
+    hbGroove(oc, [at(0.62,-fw[2]*0.62), at(0.42,-fw[1]*0.64), at(0.22,-fw[0]*0.64)], P, 0.22*abK, 0.26);        // the edge of the rectus (linea semilunaris)
+    // the serratus: the fingers along the ribs under the armpit
+    for(let i=0;i<3;i++){ const t=0.71-i*0.045; hbPlate(oc, [at(t+0.012,-fw[3]*0.38), at(t+0.006,-fw[3]*0.05), at(t-0.020,-fw[3]*0.02), at(t-0.016,-fw[3]*0.32)], P, 0.55*def*clamp(kM,0,1), {clip:T}); }
+    // the oblique over the hip, and Apollo's belt cutting down to the groin
+    hbPlate(oc, [at(0.30,-fw[1]*0.42), at(0.27,-fw[1]*0.05), at(0.14,bw[0]*0.05), at(0.08,-fw[0]*0.30), at(0.13,-fw[0]*0.66), at(0.24,-fw[1]*0.70)], P, 0.55*def, {clip:T});
+    hbGroove(oc, [at(0.17,-fw[0]*0.20), at(0.10,-fw[0]*0.55), at(0.03,-fw[0]*0.86)], P, 0.85*def, 0.36);
+    // the back: the blade, the lats running down to the waist, the groove of the spine
+    hbPlate(oc, [at(0.93,bw[4]*0.40), at(0.90,bw[4]*0.92), at(0.76,bw[3]*0.98), at(0.66,bw[2]*0.80), at(0.72,bw[3]*0.42)], P, 0.55*def, {clip:T});
+    hbGroove(oc, [at(0.68,bw[2]*0.86), at(0.50,bw[2]*0.72), at(0.34,bw[1]*0.62)], P, 0.35*def, 0.30);
+    hbGroove(oc, [at(0.62,bw[2]*0.92), at(0.40,bw[1]*0.94), at(0.18,bw[0]*0.86)], P, 0.24*def, 0.32);
+    oc.restore(); }; }
+
+/* ---- HER TRUNK: the collarbone, the ribs on a lean body, the belly, the hip bone, the dimple of Venus and the blade ---- */
+{ const _df=hbTrunkDetailF; hbTrunkDetailF=function(oc, at, bwAt, fwAt, P, preg){
+    const C=HB_CUR, w=C&&C.w, T=C&&C.trunk, B=(w&&w.body)||{}, bu=B.bust===undefined? 6 : B.bust, wa=B.waist===undefined? 6 : B.waist, be=B.booty===undefined? 6 : B.booty;
+    if(!T || !hbSkinOK()){ _df(oc, at, bwAt, fwAt, P, preg); return; }
+    const lean=clamp(((wa-5)/5)*(1-clamp((bu-4)/6,0,1)*0.6)*(1-clamp((be-6)/5,0,0.7)),0,1), fit=hbMuscleK(w||{});
+    oc.save(); oc.clip(T);
+    // the collarbone: a lit ridge with a hollow above it, running in to the notch of the throat
+    hbGroove(oc, [at(0.985,-fwAt(0.985)*0.95), at(0.965,-fwAt(0.965)*0.55), at(0.955,-fwAt(0.955)*0.18)], P, 0.75, 0.30);
+    hbLine(oc, [at(0.955,-fwAt(0.955)*0.92), at(0.94,-fwAt(0.94)*0.50), at(0.935,-fwAt(0.935)*0.20)], rgbA(P.hi,0.42), 0.42, true);
+    // the spine's hollow, deeper on a lean or an arched back
+    hbGroove(oc, [at(0.62,bwAt(0.62)*0.84), at(0.46,bwAt(0.46)*0.80), at(0.32,bwAt(0.32)*0.84)], P, 0.30, 0.30);
+    // the blade of the shoulder
+    hbPlate(oc, [at(0.93,bwAt(0.93)*0.45), at(0.90,bwAt(0.90)*0.92), at(0.79,bwAt(0.79)*0.96), at(0.72,bwAt(0.72)*0.70), at(0.78,bwAt(0.78)*0.40)], P, 0.45, {clip:T});
+    // the ribs, faint, on a lean body
+    if(lean>0.15) for(let i=0;i<3;i++){ const t=0.66-i*0.05; hbGroove(oc, [at(t+0.012,-fwAt(t)*0.55), at(t-0.004,-fwAt(t)*0.10), at(t-0.014,bwAt(t)*0.30)], P, 0.42*lean, 0.26); }
+    // the belly: a soft round below the navel, lit, and on a fit woman a faint line down the middle of her stomach
+    if(!preg){ const bc=at(0.17,-fwAt(0.17)*0.70); hbSheen(oc, T, bc[0], bc[1], 2.6, 1.6, Math.PI/2, P, 0.55);
+      const nv=at(0.245,-fwAt(0.245)+0.62);                                                    // the navel: shadow on its top lip, light on the lower one
+      oc.fillStyle=rgbA(P.deep,0.68); oc.beginPath(); oc.ellipse(nv[0],nv[1],0.24,0.42,0,0,7); oc.fill();
+      oc.fillStyle=rgbA(P.hi,0.45); oc.beginPath(); oc.ellipse(nv[0]-0.05,nv[1]+0.34,0.22,0.10,0,0,7); oc.fill();
+ }
+    // the hip bone catching the lamp, and the soft crease where the belly meets the thigh
+    { const hb=at(0.105,-fwAt(0.105)*0.48); hbSheen(oc, T, hb[0], hb[1], 1.4, 0.7, -0.5, P, 0.8); }
+    hbGroove(oc, [at(0.09,-fwAt(0.09)*0.25), at(0.04,-fwAt(0.04)*0.62), at(0.005,-fwAt(0.005)*0.92)], P, 0.55, 0.30);
+    oc.restore(); }; }
+
+/* ---- HIS LEG: the quadriceps as forms, the knee, a calf that stands out; and on hers the calf and the inner thigh ---- */
+{ const _lm=hbLegM; hbLegM=function(oc, Lg, hr, P, o, kid){
+    const Lm=_lm(oc, Lg, hr, P, o, kid);
+    try{ if(!(o&&o.far) && Lm && hbSkinOK()){ const w=HB_CUR&&HB_CUR.w, kM=hbMuscleK(w||{male:true}), def=(0.35+0.65*kM)*(kid? 0.4 : 1);
+      const an=hbRot(Lm.d1), an2=hbRot(Lm.d2), L1=(t,o2)=>hbAdd(hbLerp(Lg.hip,Lg.K,t),an,o2), L2=(t,o2)=>hbAdd(hbLerp(Lg.K,Lg.ank,t),an2,o2);
+      oc.save(); oc.clip(Lm.path);
+      hbPlate(oc, [L1(0.22,hr*0.95), L1(0.30,hr*0.20), L1(0.62,0.4), L1(0.86,1.6), L1(0.80,2.9), L1(0.50,3.2)], P, 0.65*def, {clip:Lm.path});                 // the rectus femoris down the front of the thigh
+      hbPlate(oc, [L1(0.60,1.8), L1(0.70,0.6), L1(0.90,0.8), L1(0.96,2.0), L1(0.88,2.6)], P, 0.55*def, {clip:Lm.path});                                    // the teardrop above the knee
+      hbPlate(oc, [L2(0.10,-0.6), L2(0.14,-2.4), L2(0.34,-2.9), L2(0.52,-2.0), L2(0.42,-0.8)], P, 0.75*def, {clip:Lm.path});                               // the calf
+      hbSheen(oc, Lm.path, L2(0.40,1.3)[0], L2(0.40,1.3)[1], 3.0, 0.45, Math.atan2(Lm.d2[1],Lm.d2[0]), P, 0.7);                                            // the shin
+      oc.restore(); } }catch(e){}
+    return Lm; }; }
+{ const _lf=hbLegF; hbLegF=function(oc, Lg, hr, be, lg, P, o){
+    const Lm=_lf(oc, Lg, hr, be, lg, P, o);
+    try{ if(!(o&&o.far) && Lm && hbSkinOK()){ const an=hbRot(Lm.d1), an2=hbRot(Lm.d2), L1=(t,o2)=>hbAdd(hbLerp(Lg.hip,Lg.K,t),an,o2), L2=(t,o2)=>hbAdd(hbLerp(Lg.K,Lg.ank,t),an2,o2);
+      oc.save(); oc.clip(Lm.path);
+      hbPlate(oc, [L2(0.10,-0.5), L2(0.16,-2.0), L2(0.36,-2.4), L2(0.52,-1.6), L2(0.40,-0.6)], P, 0.42, {clip:Lm.path, under:false});                    // the swell of the calf
+      hbSheen(oc, Lm.path, L1(0.42,hr*0.55)[0], L1(0.42,hr*0.55)[1], hr*1.3, hr*0.35, Math.atan2(Lm.d1[1],Lm.d1[0]), P, 0.9);                            // the long light down the front of the thigh
+      hbSheen(oc, Lm.path, L2(0.42,1.0)[0], L2(0.42,1.0)[1], 2.6, 0.38, Math.atan2(Lm.d2[1],Lm.d2[0]), P, 0.7);
+      oc.restore(); } }catch(e){}
+    return Lm; }; }
+
+/* ---- AN ARM: its shadow falls soft on the body behind it (not a grey ring), and the muscle shows ---- */
+{ const _a=hbArm; hbArm=function(oc, Sh, E, Wr, P, o, male, big){
+    o=o||{};
+    if(o.onto && !o.far && hbSkinOK()){ const k=big||1, wd=(male? 4.6 : 3.3)*k;                  // the cast shadow, blurred, offset away from the lamp
+      try{ oc.save(); oc.clip(o.onto); oc.filter='blur('+hbBlurPx(oc,0.9).toFixed(2)+'px)';
+        oc.translate(-HB_LIGHT[0]*1.3, -HB_LIGHT[1]*0.9); oc.strokeStyle=rgbA(P.deep,0.34); oc.lineWidth=wd; oc.lineCap='round'; oc.lineJoin='round';
+        oc.beginPath(); oc.moveTo(Sh[0],Sh[1]); oc.lineTo(E[0],E[1]); oc.lineTo(Wr[0],Wr[1]); oc.stroke(); oc.restore(); }catch(e){ try{ oc.restore(); }catch(e2){} }
+      o=Object.assign({}, o, {onto:null}); }
+    const Lm=_a(oc, Sh, E, Wr, P, o, male, big);
+    try{ if(Lm && !o.far && !o.rootFade && hbSkinOK()){ const w=HB_CUR&&HB_CUR.w, kM=male? hbMuscleK(w||{male:true}) : 0.2, k=big||1;
+      const an=hbRot(Lm.d1), an2=hbRot(Lm.d2), A1=(t,q)=>hbAdd(hbLerp(Sh,E,t),an,q*k), A2=(t,q)=>hbAdd(hbLerp(E,Wr,t),an2,q*k);
+      oc.save(); oc.clip(Lm.path);
+      if(male){ hbPlate(oc, [A1(0.30,0.3), A1(0.34,1.9), A1(0.62,2.2), A1(0.86,1.4), A1(0.80,0.2), A1(0.55,-0.2)], P, 0.55*(0.4+0.6*kM), {clip:Lm.path});    // the biceps
+        hbPlate(oc, [A1(0.24,-0.4), A1(0.30,-2.2), A1(0.60,-2.3), A1(0.82,-1.5), A1(0.62,-0.4)], P, 0.45*(0.4+0.6*kM), {clip:Lm.path});                       // the triceps
+        hbPlate(oc, [A2(0.04,0.2), A2(0.08,1.7), A2(0.36,1.8), A2(0.55,0.9), A2(0.34,0.0)], P, 0.45*(0.4+0.6*kM), {clip:Lm.path});                           // the forearm's swell
+        if(kM>0.55){ const vk=clamp((kM-0.55)/0.5,0,1);                                                                                                         // the veins of a hard forearm
+          const v1=[A2(0.10,0.6),A2(0.32,0.9),A2(0.52,0.5),A2(0.78,0.7),A2(0.95,0.4)], v2=[A2(0.30,0.9),A2(0.50,1.25),A2(0.70,1.0)];
+          for(const v of [v1,v2]){ hbLine(oc, v, rgbA(mixHex(P.sh,'#4a5a7a',0.25),0.38*vk), 0.30, true); hbLine(oc, v.map(q=>[q[0]+HB_LIGHT[0]*0.18,q[1]+HB_LIGHT[1]*0.18]), rgbA(P.hi,0.30*vk), 0.16, true); } } }
+      else hbSheen(oc, Lm.path, A1(0.45,0.8)[0], A1(0.45,0.8)[1], 2.4, 0.5, Math.atan2(Lm.d1[1],Lm.d1[0]), P, 0.8);
+      oc.restore(); } }catch(e){}
+    return Lm; }; }
+
+/* =====================================================================
+   👁 FACES THAT LIVE — and no two of them the same
+   · they blink, each on their own clock; the eyes drift and glance;
+   · each face is built from who they are: the length and the bump of
+     the nose, how far the chin comes forward, the drop of the jaw, the
+     ridge of the brow — seeded off the person, so a wife is always the
+     same wife and never her neighbour's twin;
+   · the iris is their own colour; a crease above the lid, the shade of
+     the lower lid, a catchlight;
+   · heat comes up in the cheeks and the ears, and at the height of it
+     the mouth falls open on the breath;
+   · the years show: grey from the temples, the lines at the eye, the
+     line from the nose to the mouth, the forehead.
+   ===================================================================== */
+function hbSeedOf(w){ w=w||{}; if(w._hbSeed!==undefined) return w._hbSeed;
+  const s=String(w.name||'')+'|'+String(w.skin||'')+'|'+String(w.hair||'')+'|'+String(w.eth||''); let h=2166136261;
+  for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+  try{ Object.defineProperty(w,'_hbSeed',{value:h, enumerable:false, configurable:true}); }catch(e){}
+  return h; }
+function hbRnd(seed, i){ const x=Math.imul((seed^Math.imul(i+1,0x9E3779B1))>>>0, 0x85EBCA6B)>>>0; return ((x^(x>>>13))>>>0)%10007/10007; }
+function hbFaceShape(w, male){ const s=hbSeedOf(w), r=(i)=>hbRnd(s,i)*2-1;
+  return { nose:r(1)*0.26, bump:r(2)*(male? 0.20 : 0.10), tip:r(3)*0.14, chin:r(4)*(male? 0.30 : 0.22), jaw:r(5)*0.20+(male? 0.06 : 0), brow:r(6)*(male? 0.18 : 0.10), lips:1+r(7)*0.16 }; }
+function hbNowMs(){ return (typeof performance!=='undefined')? performance.now() : Date.now(); }
+/* 0 open … 1 shut: a blink every few seconds on the person's own clock */
+function hbBlink(w){ const s=hbSeedOf(w), per=3200+hbRnd(s,11)*2600, off=hbRnd(s,12)*per, t=(hbNowMs()+off)%per, d=150;
+  if(t>d) { const per2=per*2.7, t2=(hbNowMs()+off*1.7)%per2; return (t2<d)? Math.sin(t2/d*Math.PI) : 0; }    // and now and then a double
+  return Math.sin(t/d*Math.PI); }
+/* where the eye is looking within the socket: still, then a quick glance, then back */
+function hbGaze(w){ const s=hbSeedOf(w), bucket=Math.floor((hbNowMs()+hbRnd(s,13)*5000)/1700), r=hbRnd(s^bucket,14);
+  if(r<0.55) return [0,0]; if(r<0.72) return [0.12,0.02]; if(r<0.84) return [-0.10,0.0]; if(r<0.93) return [0.05,-0.08]; return [0.04,0.07]; }
+function hbAgeOf(w){ try{ return (w&&w.self&&typeof G!=='undefined'&&G)? (G.age||25) : (w&&w.age!==undefined? w.age : 26); }catch(e){ return 26; } }
+function hbGreyHair(hairC, w){ try{ const A=ageMarks(hbAgeOf(w)); if(A.grey<=0.01) return hairC; return mixHex(hexOf(hairC), '#cfcac2', A.grey*0.78); }catch(e){ return hairC; } }
+{ const _hf=hbHairF; hbHairF=function(oc, Rp, aN, hairC, cut, hq, g, cs, sn, t, RK2, back){
+    return _hf(oc, Rp, aN, hbGreyHair(hairC, HB_CUR&&HB_CUR.w), cut, hq, g, cs, sn, t, RK2, back); }; }
+
+hbHeadF=function(oc, Rp, aN, P, EX0, hairC, cut, hq, blush, t, long){
+  const w=(HB_CUR&&HB_CUR.w)||{}, heat=hbCurHeat(), FS=hbFaceShape(w,false), AM=(()=>{ try{ return ageMarks(hbAgeOf(w)); }catch(e){ return {lines:0,grey:0}; } })();
+  const EX=Object.assign({}, EX0||{});
+  const bl=EX.shut? 0 : hbBlink(w); if(bl>0.55) EX.shut=1; else if(bl>0.05) EX.lid=Math.max(EX.lid||0, bl*1.2);
+  if(heat>0.55 && !EX.pucker && !EX.bite){ const pant=(heat-0.55)*1.9*(0.55+0.45*Math.sin(hbNowMs()*0.006)); EX.open=Math.max(EX.open||0, Math.min(0.85,pant)); }
+  blush=Math.max(blush||0, heat*0.75);
+  const hair=hexOf(hbGreyHair(hairC,w));
+  const pts=[[-4.1,-1.0],[-3.0,-4.3],[-0.4,-5.3],[2.3,-4.6],[3.6,-2.9],[3.75+FS.brow,-1.4],[3.95+FS.bump*0.4,-0.6],[4.35+FS.bump,0.2+FS.tip*0.3],[4.85+FS.nose,0.95+FS.tip],[4.25+FS.nose*0.55,1.35+FS.tip*0.4],[4.05,1.62],
+             [4.20,1.95],[3.85,2.30],[4.05,2.70],[3.70,3.05],[3.55+FS.chin*0.7,3.55],[3.05+FS.chin,4.30+FS.jaw],[1.9+FS.chin*0.4,4.75+FS.jaw*0.8],[0.4,4.55+FS.jaw*0.4],[-1.2,3.75],[-2.8,2.6],[-3.7,1.0]];
+  const face=hbSmooth(pts.map(q=>Rp(q[0],q[1])));
+  const C=Rp(0.3,-0.2);
+  hbShadeRound(oc, face, C, 5.4, P, {dx:Rp(1,0)[0]-Rp(0,0)[0], dy:Rp(1,0)[1]-Rp(0,0)[1]});
+  oc.save(); oc.clip(face);
+  { const cb=Rp(2.2,0.55), g=oc.createRadialGradient(cb[0],cb[1],0,cb[0],cb[1],1.6); g.addColorStop(0,rgbA(P.hi,0.38)); g.addColorStop(1,rgbA(P.hi,0)); oc.fillStyle=g; oc.fillRect(cb[0]-2,cb[1]-2,4,4); }       // the cheekbone
+  { const hc=Rp(1.4,2.4), g=oc.createRadialGradient(hc[0],hc[1],0,hc[0],hc[1],1.8); g.addColorStop(0,rgbA(P.sh,0.22)); g.addColorStop(1,rgbA(P.sh,0)); oc.fillStyle=g; oc.fillRect(hc[0]-2.5,hc[1]-2.5,5,5); }    // the hollow under it
+  { const js=Rp(0.8,4.4), g=oc.createRadialGradient(js[0],js[1],0,js[0],js[1],2.6); g.addColorStop(0,rgbA(P.deep,0.30)); g.addColorStop(1,rgbA(P.deep,0)); oc.fillStyle=g; oc.fillRect(js[0]-3,js[1]-3,6,6); }   // under the jaw
+  oc.restore();
+  hbEdge(oc, face, P, 0.24, 0.55);
+  // the ear: lit through, warm with blood, the fold inside it
+  const ear=hbSmooth([[-0.6,-0.9],[0.1,-0.4],[0.15,0.8],[-0.3,1.55],[-1.0,1.2],[-1.25,0.0]].map(q=>Rp(q[0]-0.5,q[1]+0.3)));
+  if(!long){ hbShadeRound(oc, ear, Rp(-1.0,0.6), 1.4, P); oc.save(); oc.clip(ear); const ec=Rp(-0.9,0.5), ge=oc.createRadialGradient(ec[0],ec[1],0,ec[0],ec[1],1.4); ge.addColorStop(0,rgbA(P.warm,0.30+heat*0.30)); ge.addColorStop(1,rgbA(P.warm,0)); oc.fillStyle=ge; oc.fillRect(ec[0]-2,ec[1]-2,4,4); oc.restore();
+    hbLine(oc, [Rp(-0.95,-0.1),Rp(-0.55,0.4),Rp(-0.9,1.0)], rgbA(P.deep,0.55), 0.18, true); hbEdge(oc, ear, P, 0.18, 0.5); }
+  // the nose: its light down the ridge, the shade on its wing, the nostril
+  hbLine(oc, [Rp(3.6+FS.brow*0.5,-1.2),Rp(4.15+FS.bump,0.1),Rp(4.6+FS.nose*0.9,0.85+FS.tip)], rgbA(P.hi,0.60), 0.22, true);
+  { const nw=Rp(3.85+FS.nose*0.4,1.15+FS.tip*0.3); oc.fillStyle=rgbA(P.sh,0.30); oc.beginPath(); oc.ellipse(nw[0],nw[1],0.55,0.32,aN,0,7); oc.fill(); }
+  hbLine(oc, [Rp(3.85+FS.nose*0.4,1.25+FS.tip*0.3),Rp(3.55+FS.nose*0.3,1.45+FS.tip*0.2)], rgbA(P.deep,0.65), 0.2, true);
+  if(blush>0){ const bc=Rp(1.6,1.25), g=oc.createRadialGradient(bc[0],bc[1],0,bc[0],bc[1],2.1); g.addColorStop(0,'rgba(232,84,112,'+(0.55*clamp(blush,0,1)).toFixed(2)+')'); g.addColorStop(1,'rgba(232,84,112,0)');
+    oc.save(); oc.clip(face); oc.fillStyle=g; oc.fillRect(bc[0]-3,bc[1]-3,6,6); oc.restore(); }
+  // the lines the years leave: from the nose to the mouth, at the corner of the eye, across the brow
+  if(AM.lines>0.3){ const k=clamp((AM.lines-0.3)/0.7,0,1); hbLine(oc, [Rp(3.3,1.4),Rp(2.75,2.15),Rp(2.65,2.9)], rgbA(P.sh,0.30*k), 0.20, true); }
+  if(AM.lines>0.15){ const k=clamp((AM.lines-0.15)/0.6,0,1); for(const d of [-0.28,0,0.28]) hbLine(oc, [Rp(1.15,-0.5+d),Rp(0.65,-0.62+d*1.5)], rgbA(P.sh,0.32*k), 0.13, true); }
+  if(AM.lines>0.55){ const k=clamp((AM.lines-0.55)/0.45,0,1); for(const y of [-3.3,-2.85]) hbLine(oc, [Rp(1.4,y),Rp(2.5,y-0.08),Rp(3.25,y+0.08)], rgbA(P.sh,0.26*k), 0.14, true); }
+  { const lc=P.lip, lHi=mixHex(lc,'#ffffff',0.40), Lf=FS.lips;
+    if(EX.open>0.25){ oc.fillStyle='#3a1216'; oc.beginPath(); const m=Rp(3.35,2.45); oc.ellipse(m[0],m[1],0.55,0.32+EX.open*0.38,aN+0.15,0,7); oc.fill();
+      if(EX.open>0.5){ oc.fillStyle='rgba(244,238,228,.9)'; const tt=Rp(3.55,2.1); oc.fillRect(tt[0]-0.25,tt[1]-0.12,0.5,0.24); } }
+    const pk=EX.pucker?0.35:0;
+    const up=hbSmooth([[3.25,2.05],[3.85,2.05-0.23*Lf],[4.18,2.02],[3.95,2.32],[3.4,2.35]].map(q=>Rp(q[0]+pk,q[1])));
+    const lo=hbSmooth([[3.3,2.55],[3.95,2.48+EX.open*0.25],[4.05+0.06*(Lf-1),2.55+0.27*Lf+EX.open*0.3],[3.65,2.80+0.28*Lf+EX.open*0.3],[3.25,2.85+EX.open*0.2]].map(q=>Rp(q[0]+pk,q[1])));
+    oc.fillStyle=lc; oc.fill(up); oc.fill(lo);
+    oc.save(); oc.clip(lo); const lg=oc.createLinearGradient(Rp(3.6,2.5)[0],Rp(3.6,2.5)[1],Rp(3.6,3.1)[0],Rp(3.6,3.1)[1]); lg.addColorStop(0,rgbA(mixHex(lc,'#2a0408',0.4),0.5)); lg.addColorStop(1,rgbA(lc,0)); oc.fillStyle=lg; oc.fillRect(Rp(3.0,2.4)[0]-2,Rp(3.0,2.4)[1]-2,4,4); oc.restore();
+    oc.fillStyle=rgbA(lHi,0.70); const lh=Rp(3.85+pk,2.72+EX.open*0.3); oc.beginPath(); oc.ellipse(lh[0],lh[1],0.28,0.10,aN,0,7); oc.fill();
+    if(!EX.pucker){ hbLine(oc, [Rp(3.5,2.42+(EX.open>0.25? -0.1 : 0)), Rp(2.85,2.35-(EX.smile||0)*0.5)], rgbA(mixHex(lc,'#3a0a10',0.5),0.9), 0.24, true); }
+    if(EX.bite){ const q=Rp(3.15,2.55); oc.fillStyle='#f4efe4'; oc.fillRect(q[0], q[1]-0.18, 0.8, 0.38); } }
+  // the eye
+  const lid=EX.lid||0, iris=(()=>{ try{ return hexOf(eyeIrisOf(w)); }catch(e){ return '#4a2c18'; } })();
+  if(EX.shut){ hbLine(oc, [Rp(1.55,-0.45),Rp(2.45,-0.15),Rp(3.25,-0.5)], mixHex(hair,'#000000',0.35), 0.32, true);
+    for(const k of [0,1,2]) hbLine(oc, [Rp(2.0+k*0.5,-0.2+Math.abs(k-1)*0.05), Rp(2.15+k*0.55,0.15)], mixHex(hair,'#000000',0.4), 0.14, true);
+    hbLine(oc, [Rp(1.7,-0.95),Rp(2.5,-1.12),Rp(3.2,-0.95)], rgbA(P.sh,0.35), 0.16, true); }
+  else { const wd=EX.wide? 1.25 : 1, gz=hbGaze(w);
+    const eye=hbSmooth([[1.55,-0.55],[2.3,-1.0*wd],[3.1,-0.85*wd],[3.35,-0.5],[2.9,-0.15*wd],[2.1,-0.12]].map(q=>Rp(q[0],q[1])));
+    oc.fillStyle='#f6f1ea'; oc.fill(eye);
+    oc.save(); oc.clip(eye);
+    { const sh=oc.createLinearGradient(Rp(2.4,-1.0)[0],Rp(2.4,-1.0)[1],Rp(2.4,-0.3)[0],Rp(2.4,-0.3)[1]); sh.addColorStop(0,'rgba(120,80,60,.45)'); sh.addColorStop(1,'rgba(120,80,60,0)'); oc.fillStyle=sh; oc.fillRect(Rp(1.4,-1.2)[0]-3,Rp(1.4,-1.2)[1]-3,6,6); }   // the lid's shadow on the white
+    const ir=Rp(2.85+gz[0],-0.55+gz[1]);
+    oc.fillStyle=mixHex(iris,'#000000',0.35); oc.beginPath(); oc.ellipse(ir[0],ir[1],0.46,0.58*wd,aN,0,7); oc.fill();
+    oc.fillStyle=iris; oc.beginPath(); oc.ellipse(ir[0],ir[1],0.38,0.50*wd,aN,0,7); oc.fill();
+    oc.fillStyle=rgbA(mixHex(iris,'#ffffff',0.35),0.55); oc.beginPath(); oc.ellipse(ir[0]+0.06,ir[1]+0.16,0.20,0.16,aN,0,7); oc.fill();
+    oc.fillStyle='#0a0402'; oc.beginPath(); oc.ellipse(ir[0]+0.05,ir[1],0.19+heat*0.05,0.28*wd+heat*0.05,aN,0,7); oc.fill();
+    if(lid>0.12){ oc.fillStyle=mixHex(P.base,P.sh,0.25); const lp=Rp(2.4,-1.05*wd+lid*0.55); oc.beginPath(); oc.ellipse(lp[0],lp[1],1.2,0.32+lid*0.42,aN,0,7); oc.fill(); }
+    oc.restore();
+    const gl=Rp(2.95+gz[0]*0.8,-0.78+gz[1]); oc.fillStyle='rgba(255,255,255,.95)'; oc.beginPath(); oc.arc(gl[0],gl[1],0.13,0,7); oc.fill();
+    hbLine(oc, [Rp(1.45,-0.65),Rp(2.3,-1.08*wd+lid*0.4),Rp(3.2,-0.92*wd+lid*0.3),Rp(3.55,-0.62)], '#1a0c06', 0.34, true);
+    for(const k of [0,1,2,3]) hbLine(oc, [Rp(2.55+k*0.28,-1.0*wd+lid*0.32), Rp(2.85+k*0.40,-1.36*wd+lid*0.3-k*0.04)], '#1a0c06', 0.15, true);
+    hbLine(oc, [Rp(1.7,-1.18*wd+lid*0.2),Rp(2.5,-1.42*wd+lid*0.2),Rp(3.25,-1.18*wd+lid*0.15)], rgbA(P.sh,0.40), 0.16, true);   // the crease above the lid
+    hbLine(oc, [Rp(1.9,-0.06),Rp(2.8,-0.04)], rgbA(P.sh,0.45), 0.15, true); }
+  { const bu=EX.brow||0, sad=EX.sad? 0.5 : 0, bc=mixHex(hair,'#000000',0.25);
+    const bp=[Rp(1.2,-2.05-Math.max(0,bu)*0.35+sad), Rp(2.3,-2.45-bu*0.42), Rp(3.45+FS.brow*0.5,-2.15-bu*0.30+(bu<0? -bu*0.5 : 0)-sad)];
+    hbLine(oc, bp, bc, 0.36, true); hbLine(oc, bp.map(q=>[q[0],q[1]-0.08]), rgbA(mixHex(bc,'#ffffff',0.2),0.5), 0.12, true); }
+  return face; };
+
+hbHeadM=function(oc, HC, P, Fc0, hairC, beard, girl, kid, t){
+  const w=(HB_CUR&&HB_CUR.w)||{}, heat=hbCurHeat(), FS=hbFaceShape(w,true), AM=(()=>{ try{ return ageMarks(hbAgeOf(w)); }catch(e){ return {lines:0,grey:0}; } })();
+  const Fc=Object.assign({}, Fc0||{}); const bl=Fc.shut? 0 : hbBlink(w); if(bl>0.55) Fc.shut=1; else if(bl>0.05) Fc.lids=Math.max(Fc.lids||0, bl*1.2);
+  if(heat>0.6 && !Fc.teeth){ Fc.open=Math.max(Fc.open||0, (heat-0.6)*2.2*(0.5+0.5*Math.sin(hbNowMs()*0.005))>0.35? 1 : 0); }
+  Fc.blush=Math.max(Fc.blush||0, heat*0.6);
+  const hc0=hbGreyHair(hairC, w), hair=hexOf(hc0), hHi=mixHex(hair,'#ffffff',0.26), hSh=mixHex(hair,'#000000',0.40), hMid=mixHex(hair,'#000000',0.12);
+  const R=(x,y)=>[HC[0]+x, HC[1]+y];
+  if(girl){ const gp=hbSmooth([[-4.4,-2.2],[-5.7,3.5],[-4.9,8.6],[-2.6,9.3],[-1.8,4.2],[-2.0,0.4]].map(q=>R(q[0],q[1]))); oc.fillStyle=hMid; oc.fill(gp); oc.strokeStyle=rgbA(hSh,0.7); oc.lineWidth=0.24; oc.stroke(gp); }
+  const head=hbSmooth([[-4.4,-1.0],[-3.3,-4.6],[-0.5,-5.6],[2.3,-5.0],[3.9,-3.3],[4.25+FS.brow,-2.0],[4.05+FS.bump*0.3,-1.3],[4.45+FS.bump,-0.3+FS.tip*0.3],[5.15+FS.nose,0.95+FS.tip],[4.45+FS.nose*0.5,1.45+FS.tip*0.4],[4.2,1.75],
+                       [4.35,2.2],[4.05,2.6],[4.2,3.1],[3.9+FS.chin*0.6,3.75],[3.2+FS.chin,5.0+FS.jaw],[1.6+FS.chin*0.4,5.45+FS.jaw*0.8],[0.0,5.05+FS.jaw*0.5],[-1.6,4.1],[-3.2,2.8],[-4.1,1.0]].map(q=>R(q[0],q[1])));
+  hbShadeRound(oc, head, R(0.4,-0.2), 5.7, P, {dx:1, dy:0});
+  oc.save(); oc.clip(head);
+  { const cb=R(2.3,0.5), g=oc.createRadialGradient(cb[0],cb[1],0,cb[0],cb[1],1.7); g.addColorStop(0,rgbA(P.hi,0.34)); g.addColorStop(1,rgbA(P.hi,0)); oc.fillStyle=g; oc.fillRect(cb[0]-2,cb[1]-2,4,4); }
+  { const hc=R(1.4,2.5), g=oc.createRadialGradient(hc[0],hc[1],0,hc[0],hc[1],2.0); g.addColorStop(0,rgbA(P.sh,0.28)); g.addColorStop(1,rgbA(P.sh,0)); oc.fillStyle=g; oc.fillRect(hc[0]-2.5,hc[1]-2.5,5,5); }
+  { const js=R(0.6,4.8), g=oc.createRadialGradient(js[0],js[1],0,js[0],js[1],2.8); g.addColorStop(0,rgbA(P.deep,0.34)); g.addColorStop(1,rgbA(P.deep,0)); oc.fillStyle=g; oc.fillRect(js[0]-3,js[1]-3,6,6); }
+  oc.restore();
+  hbEdge(oc, head, P, 0.26, 0.6);
+  const ear=hbSmooth([[-0.6,-1.0],[0.15,-0.45],[0.2,0.9],[-0.3,1.7],[-1.1,1.3],[-1.35,0.0]].map(q=>R(q[0]-0.55,q[1]+0.35)));
+  hbShadeRound(oc, ear, R(-1.1,0.7), 1.5, P); oc.save(); oc.clip(ear); { const ec=R(-1.0,0.6), ge=oc.createRadialGradient(ec[0],ec[1],0,ec[0],ec[1],1.5); ge.addColorStop(0,rgbA(P.warm,0.28+heat*0.3)); ge.addColorStop(1,rgbA(P.warm,0)); oc.fillStyle=ge; oc.fillRect(ec[0]-2,ec[1]-2,4,4); } oc.restore();
+  hbLine(oc, [R(-1.05,-0.05),R(-0.6,0.5),R(-1.0,1.1)], rgbA(P.deep,0.55), 0.2, true); hbEdge(oc, ear, P, 0.2, 0.5);
+  hbLine(oc, [R(3.0,-2.2),R(3.95+FS.brow,-1.75)], rgbA(P.sh,0.50), 0.34, true);                                                // the brow ridge's shadow
+  hbLine(oc, [R(3.9+FS.bump*0.3,-1.0),R(4.5+FS.bump,0.1),R(4.95+FS.nose*0.9,0.8+FS.tip)], rgbA(P.hi,0.55), 0.24, true);
+  { const nw=R(4.15+FS.nose*0.4,1.25+FS.tip*0.3); oc.fillStyle=rgbA(P.sh,0.32); oc.beginPath(); oc.ellipse(nw[0],nw[1],0.62,0.36,0,0,7); oc.fill(); }
+  hbLine(oc, [R(4.1+FS.nose*0.4,1.35+FS.tip*0.3),R(3.75+FS.nose*0.3,1.55+FS.tip*0.2)], rgbA(P.deep,0.6), 0.22, true);
+  hbLine(oc, [R(-1.6,4.0+FS.jaw*0.4),R(0.8,4.6+FS.jaw*0.7),R(2.4+FS.chin*0.4,4.95+FS.jaw*0.8)], rgbA(P.sh,0.38), 0.30, true);
+  if(AM.lines>0.3){ const k=clamp((AM.lines-0.3)/0.7,0,1); hbLine(oc, [R(3.6,1.5),R(3.0,2.25),R(2.9,3.0)], rgbA(P.sh,0.34*k), 0.22, true); }
+  if(AM.lines>0.15){ const k=clamp((AM.lines-0.15)/0.6,0,1); for(const d of [-0.3,0,0.3]) hbLine(oc, [R(1.5,-0.5+d),R(0.95,-0.62+d*1.5)], rgbA(P.sh,0.36*k), 0.14, true); }
+  if(AM.lines>0.5){ const k=clamp((AM.lines-0.5)/0.5,0,1); for(const y of [-3.6,-3.1,-2.65]) hbLine(oc, [R(1.6,y),R(2.7,y-0.1),R(3.5,y+0.06)], rgbA(P.sh,0.30*k), 0.15, true); }
+  const cap=hbSmooth([[-4.65,1.6],[-4.5,-2.6],[-3.0,-5.0],[-0.4,-6.05],[2.4,-5.65],[3.9,-3.9],[2.4,-3.6],[0.4,-3.3],[-1.4,-1.8],[-2.1,0.4],[-2.4,1.9]].map(q=>R(q[0],q[1])));
+  oc.fillStyle=hMid; oc.fill(cap);
+  oc.save(); oc.clip(cap); const g=oc.createLinearGradient(HC[0],HC[1]-6,HC[0],HC[1]+2); g.addColorStop(0,rgbA(hHi,0.35)); g.addColorStop(1,rgbA(hSh,0.55)); oc.fillStyle=g; oc.fillRect(HC[0]-6,HC[1]-7,12,10);
+  for(let i=0;i<9;i++){ const k=i/8; hbLine(oc, [R(3.4-k*4.0,-3.9-k*0.9), R(-0.8-k*2.6,-2.6+k*1.2)], rgbA(i%2? hSh : hHi,0.42), 0.18, true); }
+  if(AM.grey>0.05){ const tg=R(-1.4,0.2), gg=oc.createRadialGradient(tg[0],tg[1],0,tg[0],tg[1],2.6); gg.addColorStop(0,rgbA('#e2ddd4',0.55*clamp(AM.grey*1.6,0,1))); gg.addColorStop(1,'rgba(226,221,212,0)'); oc.fillStyle=gg; oc.fillRect(tg[0]-3,tg[1]-3,6,6); }   // grey at the temple first
+  oc.restore(); oc.strokeStyle=rgbA(hSh,0.75); oc.lineWidth=0.25; oc.stroke(cap);
+  if(beard && beard!=='none' && !kid){ const bp=hbSmooth([[-0.9,1.6],[1.6,2.3],[3.0,2.55],[4.1,3.1],[4.25+FS.chin*0.5,3.8],[3.6+FS.chin,5.1+FS.jaw],[1.9+FS.chin*0.4,5.75+FS.jaw*0.8],[0.0,5.2+FS.jaw*0.5],[-1.5,3.9]].map(q=>R(q[0],q[1])));
+    oc.fillStyle=hMid; oc.fill(bp); oc.save(); oc.clip(bp); for(let i=0;i<12;i++){ const x=-1.0+i*0.46; hbLine(oc, [R(x,2.2+Math.abs(x-1.5)*0.1), R(x+0.25,4.9-Math.abs(x-1.8)*0.25+FS.jaw)], rgbA(i%2? hSh : hHi,0.42), 0.16, true); }
+    const bg=oc.createLinearGradient(R(0,2)[0],R(0,2)[1],R(0,6)[0],R(0,6)[1]); bg.addColorStop(0,rgbA(hHi,0.12)); bg.addColorStop(1,rgbA(hSh,0.45)); oc.fillStyle=bg; oc.fillRect(R(-2,1.5)[0],R(-2,1.5)[1],8,6); oc.restore();
+    oc.strokeStyle=rgbA(hSh,0.7); oc.lineWidth=0.22; oc.stroke(bp); }
+  const ex=HC[0]+2.75, ey=HC[1]-0.55, iris=(()=>{ try{ return hexOf(eyeIrisOf(w)); }catch(e){ return '#3a2414'; } })();
+  if(Fc.shut){ hbLine(oc, [[ex-0.9,ey+0.1],[ex+0.1,ey+0.35],[ex+0.9,ey+0.05]], hSh, 0.34, true); hbLine(oc, [[ex-0.8,ey-0.45],[ex+0.1,ey-0.6],[ex+0.85,ey-0.42]], rgbA(P.sh,0.35), 0.16, true); }
+  else { const gz=hbGaze(w), eye=hbSmooth([[ex-1.0,ey],[ex-0.15,ey-0.5],[ex+0.75,ey-0.38],[ex+0.95,ey-0.05],[ex+0.45,ey+0.32],[ex-0.4,ey+0.3]]);
+    oc.fillStyle='#f2ece4'; oc.fill(eye); oc.save(); oc.clip(eye);
+    { const sh=oc.createLinearGradient(ex,ey-0.6,ex,ey+0.1); sh.addColorStop(0,'rgba(110,70,50,.5)'); sh.addColorStop(1,'rgba(110,70,50,0)'); oc.fillStyle=sh; oc.fillRect(ex-1.2,ey-0.8,2.4,1.2); }
+    const ix=ex+0.45+gz[0], iy=ey-0.05+gz[1];
+    oc.fillStyle=mixHex(iris,'#000000',0.35); oc.beginPath(); oc.ellipse(ix,iy,0.44,0.54,0,0,7); oc.fill();
+    oc.fillStyle=iris; oc.beginPath(); oc.ellipse(ix,iy,0.36,0.46,0,0,7); oc.fill();
+    oc.fillStyle='#0e0604'; oc.beginPath(); oc.ellipse(ix+0.05,iy,0.19+heat*0.05,0.27+heat*0.05,0,0,7); oc.fill();
+    if(Fc.lids>0.2){ oc.fillStyle=mixHex(P.base,P.sh,0.3); oc.fillRect(ex-1.1, ey-0.7, 2.2, 0.35+Fc.lids*0.55); }
+    oc.restore(); oc.fillStyle='rgba(255,255,255,.9)'; oc.beginPath(); oc.arc(ix+0.17,ey-0.24+gz[1],0.11,0,7); oc.fill();
+    hbLine(oc, [[ex-1.05,ey-0.08],[ex-0.15,ey-0.55],[ex+0.8,ey-0.42],[ex+1.05,ey-0.1]], '#1a0c06', 0.32, true);
+    hbLine(oc, [[ex-0.85,ey-0.62],[ex,ey-0.85],[ex+0.85,ey-0.66]], rgbA(P.sh,0.42), 0.16, true); }
+  { const dn=Math.max(0,-(Fc.brow||0)), up=Math.max(0,Fc.brow||0);
+    if(Fc.sad) hbLine(oc, [[ex-1.1,ey-1.3],[ex+0.2,ey-1.9],[ex+1.3,ey-2.3]], hSh, 0.5, true);
+    else { const bp=[[ex-1.2,ey-1.55-up*0.35],[ex+0.1,ey-1.85-up*0.3+dn*0.3],[ex+1.35+FS.brow*0.5,ey-1.55-up*0.25+dn*0.7]]; hbLine(oc, bp, hSh, 0.52, true); hbLine(oc, bp.map(q=>[q[0],q[1]-0.12]), rgbA(hHi,0.35), 0.14, true); } }
+  if(Fc.eyes){ const ek=resolveEyes(Fc.eyes, true); drawEyeFx(oc, ek, ex+0.6, ey, (ek==='booty'||ek.indexOf('spiral')===0)? 1.9 : 1.5, (t||0)*(Fc.fast? 1.8 : 1)); }
+  if(Fc.tongue) drawTongueFx(oc, HC[0]+4.0, HC[1]+2.4, 0.8, 0.3, t||0);
+  if(Fc.tear) drawTearFx(oc, ex, ey+1.8, 0.8, t||0);
+  if(Fc.drool) drawDroolFx(oc, HC[0]+3.4, HC[1]+2.9, 0.7*(Fc.drool>1? 1.5 : 1), (t||0)*(Fc.drool>1? 1.6 : 1));
+  if(Fc.sweat) drawSweatFx(oc, HC[0]-0.6, HC[1]-3.6, 0.9, t||0);
+  { const my=HC[1]+2.35, mx=HC[0]+3.85, cy=my-((Fc.smile||0)*0.9)+(Math.max(0,-(Fc.brow||0))*0.2), lc=mixHex(P.base,'#7a2a22',0.45);
+    if(Fc.open){ oc.fillStyle='#3a1416'; oc.beginPath(); oc.ellipse(mx-0.25,my+0.25,0.55,0.55,0,0,7); oc.fill(); }
+    hbLine(oc, [[mx+0.35,my],[mx-0.6,my+0.08],[mx-1.35,cy]], lc, 0.34, true);
+    hbLine(oc, [[mx+0.1,my+0.5],[mx-0.6,my+0.62]], rgbA(lc,0.6), 0.28, true);
+    oc.fillStyle=rgbA(mixHex(lc,'#ffffff',0.4),0.35); oc.beginPath(); oc.ellipse(mx-0.25,my+0.62,0.32,0.08,0,0,7); oc.fill();
+    if(Fc.teeth){ oc.fillStyle='#f4efe4'; oc.fillRect(mx-0.6, my-0.2, 0.95, 0.4); }
+    if(Fc.blush>0.2){ const bc=[HC[0]+1.7,HC[1]+1.3], gb=oc.createRadialGradient(bc[0],bc[1],0,bc[0],bc[1],1.9); gb.addColorStop(0,'rgba(232,90,100,'+(0.5*Fc.blush).toFixed(2)+')'); gb.addColorStop(1,'rgba(232,90,100,0)');
+      oc.save(); oc.clip(head); oc.fillStyle=gb; oc.fillRect(bc[0]-3,bc[1]-3,6,6); oc.restore(); } }
+  return head; };
+
+/* ---- THE NECK grows out of the shoulders: drawn on its own layer, its root dissolves into the trunk — no collar ---- */
+{ const _nk=hbNeck; hbNeck=function(oc, Sh, Nk, tB, wB, wF, P){
+    if(!hbSkinOK()) return _nk(oc, Sh, Nk, tB, wB, wF, P);
+    const d=hbN([Nk[0]-Sh[0], Nk[1]-Sh[1]]), n=hbRot(d), A=hbAdd(Sh,n,wF*1.25), B=hbAdd(Sh,n,-wB*1.45);
+    const box=hbBox([A,B,hbAdd(hbAdd(Nk,d,1.2),n,wF*1.2),hbAdd(hbAdd(Nk,d,1.2),n,-wB*1.2)], 3);
+    let p=null;
+    hbWithLayer(oc, box, (lc)=>{ p=_nk(lc, Sh, Nk, tB, wB, wF, P);
+        hbLine(lc, [hbAdd(hbLerp(Sh,Nk,0.10),n,-wB*0.85), hbAdd(hbLerp(Sh,Nk,0.70),n,-wB*0.55)], rgbA(P.sh,0.22), 0.30, true);   // the back of the neck into the trapezius
+        hbSheen(lc, p, hbLerp(Sh,Nk,0.55)[0]+n[0]*wF*0.45, hbLerp(Sh,Nk,0.55)[1]+n[1]*wF*0.45, 1.4, 0.5, Math.atan2(d[1],d[0]), P, 0.7); },
+      (lc)=>hbFadeMask(lc, A, B, d, 1.8, box));
+    return p || hbSmooth([A,B,Nk]); }; }
+
+/* =====================================================================
+   🍑 SOFT BODY — what is soft has weight, and it moves when the body moves
+   The old springs only chased the pose's "rock". Now each one also feels
+   the body itself: when the hips are thrown up, the seat and the bust stay
+   behind for a beat and then catch up and overshoot and settle; bigger is
+   softer and slower; a slap or a thrust kicks the spring directly; the
+   thighs have one of their own. And every body breathes.
+   ===================================================================== */
+function hbKick(w, slot, amount){ try{ if(!w || typeof w!=='object') return; let S=HB_SPR.get(w); if(!S){ S={}; HB_SPR.set(w,S); } S._kick=S._kick||{}; S._kick[slot]=(S._kick[slot]||0)+amount; }catch(e){} }
+function hbSoftOf(w, slot){ const B=(w&&w.body)||{}, v=(k)=>clamp(B[k]===undefined? 6 : B[k],1,12);
+  const size= slot==='bust'? v('bust') : slot==='seat'? v('booty') : (v('booty')+v('legs'))/2;
+  return { soft:clamp((size-3)/7,0,1.25), gain: slot==='thigh'? 0.30 : 0.42 }; }
+hbSpring=function(key, slot, target, T, k, c){
+  if(!key || typeof key!=='object' || !isFinite(T)) return 0;
+  let S=HB_SPR.get(key); if(!S){ S={}; HB_SPR.set(key,S); }
+  const SF=hbSoftOf(key, slot), kk=k*(1-0.30*clamp(SF.soft,0,1)), cc=c*(1-0.28*clamp(SF.soft,0,1));      // bigger: softer and slower to settle
+  let st=S[slot]; if(!st || T<st.T-2 || T>st.T+120){ st=S[slot]={x:target, v:0, T, hp:null}; return 0; }
+  /* the body's own motion, along the trunk: the soft mass stays where it was and is dragged after it */
+  const C=HB_CUR, F=C&&C.F; let dAx=0;
+  if(F && F.hip && C.w===key){ const ln=F.lean||0, tB=[Math.sin(ln), -Math.cos(ln)];
+    if(st.hp && T>st.T){ const dx=F.hip[0]-st.hp[0], dy=F.hip[1]-st.hp[1]; if(Math.hypot(dx,dy)<6) dAx=(dx*tB[0]+dy*tB[1]); }
+    if(T>st.T || !st.hp) st.hp=[F.hip[0],F.hip[1]]; }
+  let dt=T-st.T; if(dt>0){
+    st.x -= dAx*SF.gain*(0.75+0.5*SF.soft);
+    const kick=S._kick&&S._kick[slot]; if(kick){ st.v+=kick; S._kick[slot]=0; }
+    st.acc=(st.acc||0)+Math.min(dt,8);
+    while(st.acc>=1){ const a=-kk*(st.x-target)-cc*st.v; st.v+=a; st.x+=st.v; st.acc-=1; } st.T=T; }
+  return clamp(st.x-target, -1.8, 1.8); };
+/* the thighs: a smaller spring of their own, felt as a swell of the thigh near the hip */
+{ const _lf2=hbLegF; hbLegF=function(oc, Lg, hr, be, lg, P, o){
+    try{ const C=HB_CUR, w=C&&C.w, F=C&&C.F; if(w && F && !(o&&o.far)){ const j=hbSpring(w,'thigh',0,F.t||0,0.12,0.16); hr=hr*(1+clamp(j,-1.2,1.2)*0.055*(0.6+0.4*clamp((be-4)/6,0,1))); } }catch(e){}
+    return _lf2(oc, Lg, hr, be, lg, P, o); }; }
+/* a slap lands on the person in the scene: their seat (and the rest of them, a little) takes the kick */
+{ const _sk=slapKick; slapKick=function(power){ const r=_sk(power);
+    try{ const p=(power===undefined? 1 : power); const ws=[]; if(typeof G!=='undefined' && G){ if(G.wife) ws.push(G.wife); }
+      try{ const me=(typeof playerLook==='function')? playerLook() : null; if(me) ws.push(me); }catch(e){}
+      for(const w of ws){ hbKick(w,'seat',-0.55*p); hbKick(w,'thigh',-0.35*p); hbKick(w,'bust',0.20*p); } }catch(e){}
+    return r; }; }
+/* breathing: a slow breath at rest, quick and deep with the heat; each person on their own rhythm */
+function hbBreath(w, F){ const s=hbSeedOf(w||{}), heat=Math.max(hbCurHeat(), clamp((F&&F.sweat)||0,0,1)), f=0.00105+0.0024*heat, amp=0.55+0.75*heat;
+  return Math.sin(hbNowMs()*f*Math.PI*2/1.0*0.16+hbRnd(s,21)*6.28)*amp; }
+
+/* =====================================================================
+   🕰 THE YEARS AND THE LIFE, ON THE BODY
+   · after children: fine silvery stretch marks on the lower belly and the
+     hips, more with each birth;
+   · a fighter's tan: the arena sun browns everything but what the
+     subligaculum covered, so bare, the hips are paler;
+   · the scars you actually took (the same list the body map reads), where
+     the blade went in, raised and pale, stitched if it was bad.
+   ===================================================================== */
+function hbBirthsOf(w){ try{ if(!w) return 0; if(w.births!==undefined) return w.births|0;
+  if(typeof G!=='undefined' && G && (w===G.wife || (w.self && G.isFemale))) return (G.children||[]).length; return 0; }catch(e){ return 0; } }
+function hbTanOf(w){ try{ if(w && w.self && typeof G!=='undefined' && G) return clamp(((G.wins||0)+(G.losses||0))/12,0,1); return clamp((w&&w.tan)||0,0,1); }catch(e){ return 0; } }
+function hbScarsOf(w){ try{ if(w && w.self && typeof G!=='undefined' && G) return scarList(G); if(w && w.scars && w.scars.length) return scarList({scars:w.scars}); }catch(e){} return []; }
+function hbScar(oc, a, b, P, sev){
+  const d=hbN([b[0]-a[0],b[1]-a[1]]), n=hbRot(d), m=hbLerp(a,b,0.5), bow=0.25;
+  const pts=[a, hbAdd(m,n,bow), b];
+  hbLine(oc, pts, rgbA(mixHex(P.base,'#6a2a1e',0.5),0.55), 0.42, true);                       // the healed edges, darker
+  hbLine(oc, pts, rgbA(mixHex(P.base,'#f4e4dc',0.55),0.85), 0.24, true);                      // the scar itself, pale and raised
+  hbLine(oc, pts.map(q=>[q[0]+HB_LIGHT[0]*0.12,q[1]+HB_LIGHT[1]*0.12]), rgbA('#ffffff',0.35), 0.10, true);
+  if(sev>=2){ for(let i=1;i<5;i++){ const q=hbLerp(a,b,i/5); hbLine(oc, [hbAdd(q,n,0.35), hbAdd(q,n,-0.35)], rgbA(mixHex(P.base,'#5a2018',0.5),0.5), 0.12, true); } } }
+function hbMarks(oc, at, bwAt, fwAt, P, male){
+  const C=HB_CUR, w=C&&C.w, T=C&&C.trunk; if(!w || !T || !hbSkinOK()) return;
+  oc.save(); oc.clip(T);
+  /* the tan line: paler where the cloth was */
+  const tan=hbTanOf(w);
+  if(tan>0.05){ const top=at(0.20,0), bot=at(-0.06,0), g=oc.createLinearGradient(top[0],top[1],bot[0],bot[1]);
+    g.addColorStop(0,rgbA(P.hi,0)); g.addColorStop(0.18,rgbA(mixHex(P.base,'#fff4ea',0.35),0.30*tan)); g.addColorStop(1,rgbA(mixHex(P.base,'#fff4ea',0.35),0.30*tan));
+    oc.fillStyle=g; const c=at(0.1,0); oc.fillRect(c[0]-30,c[1]-30,60,60);
+    hbLine(oc, [at(0.205,-fwAt(0.205)), at(0.20,0), at(0.205,bwAt(0.205))], rgbA(P.sh,0.16*tan), 0.22, true); }
+  /* stretch marks, after children */
+  const bi=hbBirthsOf(w);
+  if(!male && bi>0){ const k=clamp(0.35+0.18*bi,0,1), col=rgbA(mixHex(P.base,'#f2e6ea',0.50),0.26*k), edge=rgbA(mixHex(P.base,'#8a4a50',0.4),0.12*k), s=hbSeedOf(w);
+    for(let i=0;i<4+Math.min(4,bi);i++){ const r1=hbRnd(s,40+i), r2=hbRnd(s,60+i), t0=0.10+r1*0.16, side=r2<0.55? -1 : 1, off= side<0? -fwAt(t0)*(0.30+0.5*r2) : bwAt(t0)*(0.40+0.45*r2);
+      const a=at(t0,off), b=at(t0+0.035+0.02*r1, off+(side<0? 0.6 : -0.6));
+      hbLine(oc, [a, hbLerp(a,b,0.5).map((v,j)=>v+(j? 0.15 : 0)), b], edge, 0.30, true); hbLine(oc, [a, b], col, 0.18, true); } }
+  /* the scars on the trunk */
+  for(const sc of hbScarsOf(w)){ if(sc.zone!=='torso') continue; const t0=0.25+sc.u*0.55, frontSide=sc.v<0.6, off=frontSide? -fwAt(t0)*(0.15+sc.v) : bwAt(t0)*(0.2+(sc.v-0.6)*1.5);
+    const a=at(t0,off), b=at(t0-0.04*sc.side*sc.len/3, off+(frontSide? 0.9 : -0.9)*sc.len/3); hbScar(oc, a, b, P, sc.sev||1); }
+  oc.restore(); }
+{ const _dm2=hbTrunkDetailM; hbTrunkDetailM=function(oc, at, bw, fw, wa, P){ _dm2(oc, at, bw, fw, wa, P);
+    try{ const ts=[0,0.30,0.55,0.80,1], lin=(arr,t)=>{ if(t<=0) return arr[0]; for(let i=1;i<5;i++) if(t<=ts[i]){ const f=hbSm(ts[i-1],ts[i],t); return arr[i-1]+(arr[i]-arr[i-1])*f; } return arr[4]; };
+      hbMarks(oc, at, (t)=>lin(bw,t), (t)=>lin(fw,t), P, true); }catch(e){} }; }
+{ const _df2=hbTrunkDetailF; hbTrunkDetailF=function(oc, at, bwAt, fwAt, P, preg){ _df2(oc, at, bwAt, fwAt, P, preg); try{ hbMarks(oc, at, bwAt, fwAt, P, false); }catch(e){} }; }
+/* scars on the arms and the legs: on the limb that took them */
+{ const _a2=hbArm; hbArm=function(oc, Sh, E, Wr, P, o, male, big){ const Lm=_a2(oc, Sh, E, Wr, P, o, male, big);
+    try{ if(Lm && !(o&&o.far) && !(o&&o.rootFade) && hbSkinOK()){ const sc=hbScarsOf(HB_CUR&&HB_CUR.w).filter(s=>s.zone==='arm'); if(sc.length){ oc.save(); oc.clip(Lm.path);
+      for(const s of sc){ const an=hbRot(Lm.d1), q=hbLerp(Sh,E,0.25+0.6*s.u), a=hbAdd(q,an,(s.v-0.5)*1.6), b=hbAdd(hbAdd(a,Lm.d1,s.len*0.7),an,0.8*s.side); hbScar(oc, a, b, P, s.sev||1); } oc.restore(); } } }catch(e){}
+    return Lm; }; }
+{ const _lm2=hbLegM; hbLegM=function(oc, Lg, hr, P, o, kid){ const Lm=_lm2(oc, Lg, hr, P, o, kid);
+    try{ if(Lm && !(o&&o.far) && hbSkinOK()){ const sc=hbScarsOf(HB_CUR&&HB_CUR.w).filter(s=>s.zone==='leg'); if(sc.length){ oc.save(); oc.clip(Lm.path);
+      for(const s of sc){ const an=hbRot(Lm.d1), q=hbLerp(Lg.hip,Lg.K,0.35+0.5*s.u), a=hbAdd(q,an,(s.v-0.5)*2.4), b=hbAdd(hbAdd(a,Lm.d1,s.len*0.8),an,0.9*s.side); hbScar(oc, a, b, P, s.sev||1); } oc.restore(); } } }catch(e){}
+    return Lm; }; }
+
+/* ---- THE FRONT FIGURE (the body map, the bath, the portraits): the same skin, the lamp on its left ---- */
+{ const _rf=drawRealFig; drawRealFig=function(c, w, view, ph, opt){
+    const prev=HB_CUR, lx=HB_LIGHT[0], flip=(view==='front'||view==='back');
+    HB_CUR={w:w||{}, male:!!(w&&w.male), F:null, heat:clamp((opt&&opt.heat)||0,0,1), sweat:clamp((opt&&opt.sweat)||0,0,1), trunk:null, oil:0};
+    if(flip) HB_LIGHT[0]=-Math.abs(lx);                         // front-on, the chart's lamp is over the figure's right shoulder (screen left)
+    try{ return _rf(c, w, view, ph, opt); } finally{ HB_LIGHT[0]=lx; HB_CUR=prev; } }; }
+
+/* =====================================================================
+   🎥 THE DIRECTOR — the woohoo is a scene you watch, not a fixed stage
+   The room and the two of them are framed by a camera that cuts between
+   shots the way a film would: the whole room, a slow push in on the
+   couple, a close-up on her face, on his, on her seat, on her bust, on
+   his hands on her. The hotter the night, the closer and the more often
+   it cuts. A slap punches in with a jolt. Close-ups get cinema bars.
+   The UI is never zoomed. V turns the camera off and on.
+   ===================================================================== */
+let HB_IMPACT=0;
+{ const _sk2=slapKick; slapKick=function(p){ HB_IMPACT=hbNowMs(); return _sk2(p); }; }
+function bedCamOn(){ try{ return !(SETTINGS && SETTINGS.bedCam===false); }catch(e){ return true; } }
+window.addEventListener('keydown', (e)=>{ try{
+  if(e.repeat || typingInField(e)) return; if(typeof state==='undefined' || state!=='bed') return;
+  if(e.key.toLowerCase()==='v'){ SETTINGS.bedCam=!bedCamOn(); try{ saveSettings(); }catch(err){} toast(SETTINGS.bedCam? '🎥 The camera follows the two of them (V to hold it still)' : '🎥 The camera holds still on the room (V to let it move)', 2200); } }catch(err){} });
+const BEDCAM_SHOTS={
+  wide:{z:1.00, d:[4200,6000], fast:false},
+  push:{z:1.38, d:[6000,8500], fast:false, push:true},
+  face:{z:2.15, d:[2000,2800], fast:true},
+  him: {z:1.90, d:[1800,2400], fast:true},
+  seat:{z:1.95, d:[2200,3000], fast:true},
+  bust:{z:2.05, d:[1800,2500], fast:true},
+  hands:{z:2.05, d:[1800,2400], fast:true} };
+function bedCamPoint(shot, L){ const HR=(L&&L.her)||{}, HM=(L&&L.him)||{}, mid=(a,b)=>a&&b? [(a[0]+b[0])/2,(a[1]+b[1])/2] : (a||b);
+  switch(shot){
+    case 'face': return HR.head? [HR.head[0], HR.head[1]+1.5] : null;
+    case 'him':  return HM.head? [HM.head[0], HM.head[1]+1.5] : null;
+    case 'seat': return HR.seat || HR.hip || null;
+    case 'bust': return HR.bust || HR.chest || null;
+    case 'hands':return HM.hand || HM.handFar || null;
+    default: { const c=mid(HR.hip||HR.seat, HM.hip||HM.root); return c? [c[0], c[1]-8] : null; } } }
+function bedCamPick(s, heat, L){
+  const last=s._dirCam&&s._dirCam.shot, close=0.25+0.55*heat;
+  const opts=[['wide',1.2-close*0.8],['push',1.1],['face',close*1.1],['him',close*0.45],['seat',close*0.9],['bust',close*0.6],['hands',close*0.55]]
+    .filter(([k])=>k!==last && (k==='wide'||k==='push'||bedCamPoint(k,L)));
+  let tot=opts.reduce((a,o)=>a+o[1],0), r=Math.random()*tot; for(const [k,w] of opts){ if((r-=w)<=0) return k; } return 'wide'; }
+let BEDCAM_SAVED=false;
+function bedCamBegin(s, T){
+  const L=(typeof BEDPOSE_LAST!=='undefined')? BEDPOSE_LAST : null;
+  /* the poses report where everything is on THEIR stage; the theatre then puts the stage on the screen with its own camera
+     (s._thM = [screen x, screen y, zoom, stage x, stage y]) — so a landmark is carried through that before we aim at it */
+  const M=s._thM, toScr=(p)=>(p && M)? [M[0]+(p[0]+(s._creepNow||0)-M[3])*M[2], M[1]+(p[1]-M[4])*M[2]] : null;
+  const live=bedCamOn() && L && typeof L.vi==='number' && !!M && (s.poseFade===undefined || s.poseFade>0.05) && !s.prelude && state==='bed'
+          && !((s.kanPush||0)>0.05);                                                   // (her gift has its own push-in — the director stands down)
+  const now=hbNowMs(), C=s._dirCam||(s._dirCam={shot:'wide', t0:now, dur:3000, z:1, fx:W/2, fy:H/2, last:now});
+  const dt=Math.min(100, Math.max(0, now-(C.last||now))); C.last=now;
+  let zt=1, ft=[W/2,H/2];
+  if(live){
+    const heat=clamp(s.heat||0,0,1);
+    if(now-C.t0>C.dur){ C.shot=bedCamPick(s,heat,L); const D=BEDCAM_SHOTS[C.shot]; C.t0=now; C.dur=D.d[0]+Math.random()*(D.d[1]-D.d[0]); }
+    const D=BEDCAM_SHOTS[C.shot]||BEDCAM_SHOTS.wide, p=toScr(bedCamPoint(C.shot,L));
+    if(p && isFinite(p[0]) && isFinite(p[1])){ ft=p; const u=clamp((now-C.t0)/C.dur,0,1); zt= D.push? 1+(D.z-1)*(u*u*(3-2*u)) : D.z; }
+    else { C.shot='wide'; }
+  }
+  const tau=(live && BEDCAM_SHOTS[C.shot] && BEDCAM_SHOTS[C.shot].fast)? 110 : 650, k=1-Math.exp(-dt/tau);
+  C.z+= (zt-C.z)*k; C.fx+=(ft[0]-C.fx)*k; C.fy+=(ft[1]-C.fy)*k;
+  /* a slap: a quick punch in and a jolt */
+  const im=now-HB_IMPACT, punch=(im>=0 && im<600)? Math.exp(-im/150) : 0;
+  const z=C.z*(1+0.07*punch), sx=punch*1.4*Math.sin(now*0.09), sy=punch*1.0*Math.cos(now*0.11);
+  if(z<1.004 && punch<0.01){ BEDCAM_SAVED=false; return false; }
+  /* where the focus sits on the screen: drifts to the middle as we close in, and the frame never leaves the room */
+  const kk=clamp((z-1)/1.2,0,1), ax=C.fx+(W/2-C.fx)*kk*0.85, ay=C.fy+(H/2-C.fy)*kk*0.85;
+  let left=C.fx-ax/z, top=C.fy-ay/z; left=clamp(left,0,W-W/z); top=clamp(top,0,H-H/z);
+  ctx.save(); BEDCAM_SAVED=true; ctx.scale(z,z); ctx.translate(-left+sx/z, -top+sy/z);
+  s._camZ=z; return true; }
+function bedCamEnd(s, T){
+  if(!BEDCAM_SAVED) return; ctx.restore(); BEDCAM_SAVED=false;
+  const z=s._camZ||1, bar=clamp((z-1.45)/0.6,0,1)*13;                               // cinema bars on a close-up
+  if(bar>0.4){ ctx.save(); ctx.fillStyle='rgba(6,3,2,.92)'; ctx.fillRect(0,0,W,bar); ctx.fillRect(0,H-bar,W,bar); ctx.restore(); } }
+/* 🎥 THE DIRECTOR SITS ON THE THEATRE. Once the prelude is over, the room and the two of them are painted by the shadow
+   theatre (from the after-props pass), not by the room painter — so the camera wraps the theatre. The want-bubble the
+   theatre draws last is UI, not the scene: it is held back and drawn after the camera lets go, at its normal size. */
+{ const _dst=drawShadowTheatre, _bwb=bedWantBubble; let held=null;
+  bedWantBubble=function(s,T){ if(held){ held.push([s,T]); return; } return _bwb.apply(this, arguments); };
+  drawShadowTheatre=function(s,T){
+    let cam=false; held=[];
+    try{ cam=bedCamBegin(s,T); }catch(e){ cam=false; }
+    try{ _dst.apply(this, arguments); }
+    finally{ if(cam) bedCamEnd(s,T); const q=held; held=null; for(const a of q){ try{ _bwb.apply(this, a); }catch(e){} } } }; }
+
+/* ⟦/V100BODY⟧ */
+/* ⟦V100WOO⟧ */
+/* =====================================================================
+   💥 V100 — THE BODIES ANSWER, AND SO DOES THE HOUSE
+   ---------------------------------------------------------------------
+   Contact (the bodies react to each other):
+     · her toes curl — the toes roll under at the ball of the foot and the arch draws up, harder on a slap
+     · her fingers dig into the sheet — any hand of hers resting on what she is on curls into a fist of linen,
+       and the sheet folds run out from the grip
+     · his grip stays on her — where his hands have held her hips the skin flushes in four fingers and a palm,
+       and it fades over about twenty seconds once he lets go
+     · her hair comes down and sticks — wet strands across her forehead, down the temple and the cheek
+   All of it is painted inside the figures themselves, so whatever is drawn after (a leg, an arm, him)
+   covers it exactly as it should.
+   ===================================================================== */
+const WOO_SS=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
+let HB_TOUCH=null;                                     // while a figure is drawn in the bed's running order: how hard, and where the sheet is
+function wooInPlay(){
+  try{ if(typeof state==='undefined' || state!=='bed' || typeof BC==='undefined' || !BC) return false;
+    const T0=(typeof PRE_END!=='undefined' && prelude2On(BC))? PRE_END : (BC.T0pos||520);
+    return (BC.t||0)>=T0 && !(BC.fin && BC.fin.ph==='ask'); }catch(e){ return false; } }
+/* how hard she is holding on, this instant: it climbs with the night, pulses with the rhythm, and a slap clenches everything */
+function wooGrip(s){
+  const heat=clamp((s&&s.heat)||0,0,1), now=hbNowMs(), im=now-HB_IMPACT, kick=(im>=0 && im<900)? Math.exp(-im/320) : 0;
+  return clamp(WOO_SS(0.10,0.72,heat)*(0.62+0.38*Math.sin(now*0.0105)) + kick*0.9, 0, 1); }
+function wooCtx(F, male){ if(!F || F.dry || !wooInPlay()) return null; return {male, g:wooGrip(BC), floor:F.floor, F}; }
+{ const _f=drawFemFig; drawFemFig=function(bk, fr, F){ const prev=HB_TOUCH; HB_TOUCH=wooCtx(F,false); try{ return _f(bk, fr, F); } finally{ HB_TOUCH=prev; } }; }
+{ const _m=drawMateFig; drawMateFig=function(bk, fr, M){ const prev=HB_TOUCH; HB_TOUCH=wooCtx(M,true); try{ return _m(bk, fr, M); } finally{ HB_TOUCH=prev; } }; }
+
+/* ---- THE TOES ---- the same foot, with the toes rolled under at the ball and the arch drawn up */
+hbFoot=function(oc, Lg, standing, floor, P, o, big){
+  o=o||{}; const s=big||1, d=hbN([Lg.ank[0]-Lg.K[0], Lg.ank[1]-Lg.K[1]]), f=hbRot(d);
+  let X, org;
+  if(standing){ X=[1,0]; org=[Lg.ank[0], Math.min(Lg.ank[1], floor-2.0*s)]; }
+  else { X=hbN([f[0]*0.55+d[0]*0.45, f[1]*0.55+d[1]*0.45]); org=Lg.ank; }
+  const Y=[-X[1], X[0]];                                                       // towards the sole
+  const TC=HB_TOUCH, curl=(!standing && TC)? clamp(TC.g*(TC.male? 0.40 : 1),0,1) : 0;
+  const a=curl*0.95, ca=Math.cos(a), sa=Math.sin(a), PV=[3.0,1.15];
+  const loc=(x,y)=>{
+    if(curl>0.005){
+      if(x>2.9){ const dx=(x-PV[0])*(1-0.12*curl), dy=y-PV[1]; x=PV[0]+dx*ca-dy*sa; y=PV[1]+dx*sa+dy*ca; }      // the toes roll under
+      else if(y>1.3 && x>0.3) y-=curl*0.34*Math.sin(clamp((x-0.3)/2.6,0,1)*Math.PI); }                           // and the arch draws up
+    return [org[0]+X[0]*x*s+Y[0]*y*s, org[1]+X[1]*x*s+Y[1]*y*s]; };
+  const pts=[loc(-0.95,-0.55), loc(-1.25,0.55), loc(-1.0,1.55), loc(-0.35,1.95), loc(1.2,1.72), loc(2.9,1.86), loc(4.15,1.72), loc(4.75,1.30),
+             loc(4.55,0.86), loc(3.4,0.62), loc(1.9,0.05), loc(0.75,-0.55)];
+  const p=hbSmooth(pts);
+  hbShade(oc, p, loc(1.6,0.8), X, 1.2*s, P, {far:o.far, spread:1.1});
+  hbEdge(oc, p, P, 0.26, o.far? 0.35 : 0.5);
+  if(!o.far){ hbLine(oc, [loc(3.55,0.78), loc(3.75,1.62)], rgbA(P.sh,0.45+0.2*curl), 0.22, true);     // the toes
+    hbLine(oc, [loc(4.05,0.82), loc(4.25,1.55)], rgbA(P.sh,0.40+0.2*curl), 0.20, true);
+    oc.fillStyle=rgbA(P.hi,0.5); oc.beginPath(); const tn=loc(4.45,1.0); oc.ellipse(tn[0],tn[1],0.32*s,0.22*s,Math.atan2(X[1],X[0])+a,0,7); oc.fill();   // a toenail catching the light
+    hbLine(oc, [loc(-0.7,0.6), loc(-0.2,1.4)], rgbA(P.sh,0.35), 0.24, true);                    // the ankle bone
+    if(curl>0.15){ hbLine(oc, [loc(2.95,0.30), loc(3.05,0.75), loc(3.0,1.05)], rgbA(P.deep,0.45*curl), 0.20, true);   // the fold where they bend
+      const kn=loc(3.35,0.45); oc.fillStyle=rgbA(P.hi,0.30*curl); oc.beginPath(); oc.ellipse(kn[0],kn[1],0.55*s,0.22*s,Math.atan2(X[1],X[0])+a*0.6,0,7); oc.fill();   // the knuckles tight
+      hbLine(oc, [loc(0.6,1.60), loc(1.4,1.42), loc(2.2,1.55)], rgbA(P.deep,0.30*curl), 0.18, true); } }                 // the sole creased
+  return p; };
+
+/* ---- THE SHEET IN HER FIST ---- the folds are laid down first; the hand is drawn on top of them */
+function wooSheetGrip(oc, W, dir, floor, g, far){
+  const X=hbN(dir), sx=X[0]>=0? 1 : -1, gx=W[0]+X[0]*2.5, gy=floor+0.25, a=(far? 0.55 : 1)*g;
+  oc.save(); oc.lineCap='round';
+  /* a hollow pressed into the linen under the fingers, and the cloth bunched up in front of them */
+  { const r=oc.createRadialGradient(gx, gy+0.4, 0, gx, gy+0.4, 3.2); r.addColorStop(0,'rgba(60,40,26,'+(0.26*a).toFixed(3)+')'); r.addColorStop(1,'rgba(60,40,26,0)');
+    oc.fillStyle=r; oc.save(); oc.translate(gx, gy+0.4); oc.scale(1, 0.42); oc.translate(-gx, -(gy+0.4)); oc.fillRect(gx-4, gy-4, 8, 9); oc.restore(); }
+  oc.fillStyle='rgba(255,251,244,'+(0.50*a).toFixed(3)+')';
+  oc.beginPath(); oc.ellipse(gx+sx*0.9, gy-0.15, 1.5+0.4*g, 0.45+0.25*g, 0, 0, 7); oc.fill();
+  /* the folds the fist drags out: short, curved, foreshortened on the bed's top, fading as they run */
+  const ANG=[-0.30, 0.10, 0.48, 0.86, 1.25];
+  for(let i=0;i<ANG.length;i++){ const th=ANG[i], L=2.4+1.4*Math.pow(Math.sin(i*1.7+0.4),2)+1.4*g;
+    const u=[sx*Math.cos(th), Math.sin(th)*0.45], n=[-u[1], u[0]], bend=(i%2? 0.45 : -0.35);
+    const p0=[gx+u[0]*0.7, gy+u[1]*0.7], p2=[gx+u[0]*L, gy+u[1]*L], p1=[(p0[0]+p2[0])/2+n[0]*bend, (p0[1]+p2[1])/2+n[1]*bend];
+    const fade=(col,al)=>{ const gr=oc.createLinearGradient(p0[0],p0[1],p2[0],p2[1]); gr.addColorStop(0,'rgba('+col+','+al.toFixed(3)+')'); gr.addColorStop(1,'rgba('+col+',0)'); return gr; };
+    oc.strokeStyle=fade('58,38,24', 0.32*a); oc.lineWidth=0.55; oc.beginPath(); oc.moveTo(p0[0],p0[1]); oc.quadraticCurveTo(p1[0],p1[1],p2[0],p2[1]); oc.stroke();
+    const o=0.38; oc.strokeStyle=fade('255,249,238', 0.50*a); oc.lineWidth=0.32;
+    oc.beginPath(); oc.moveTo(p0[0]+n[0]*o,p0[1]+n[1]*o); oc.quadraticCurveTo(p1[0]+n[0]*o,p1[1]+n[1]*o,p2[0]+n[0]*o,p2[1]+n[1]*o); oc.stroke(); }
+  oc.restore(); }
+{ const _h=hbHand; hbHand=function(oc, W, dir, P, o, male){
+    const TC=HB_TOUCH;
+    if(TC && !male && !TC.male && typeof TC.floor==='number' && Math.abs(W[1]-TC.floor)<3.4 && TC.g>0.04){
+      try{ wooSheetGrip(oc, W, dir, TC.floor, TC.g, o&&o.far); }catch(e){}
+      o=Object.assign({}, o||{}, {curl:Math.max((o&&o.curl!==undefined)? o.curl : 0.35, 0.35+0.62*TC.g)}); }
+    return _h.call(this, oc, W, dir, P, o, male); }; }
+
+/* ---- HIS GRIP, LEFT ON HER ---- built while his hands are on her hips, fading once they are not */
+function wooGripState(s){ return s._grip||(s._grip={k:0, last:hbNowMs()}); }
+function wooHolding(L){
+  if(!L || !L.her || !L.him) return false;
+  if(L.kind==='behind') return true;
+  const H=L.him.hand, HR=L.her, near=(p,r)=>p && H && Math.hypot(H[0]-p[0], H[1]-p[1])<r;
+  return !!(near(HR.hip,10) || near(HR.waist,9) || near(HR.seat,9)); }
+{ const _dbp=drawBedPose; drawBedPose=function(vi, E){
+    const out=_dbp(vi, E);
+    try{ const s=E && E.s; if(s && E.c===ctx && typeof vi==='number' && wooInPlay()){ const G0=wooGripState(s), now=hbNowMs(), dt=clamp(now-G0.last,0,200); G0.last=now;
+        const heat=clamp(s.heat||0,0,1), im=now-HB_IMPACT;
+        if(wooHolding(BEDPOSE_LAST)) G0.k=Math.min(1, G0.k+dt*(0.00005+0.00013*heat)+((im>=0 && im<dt+1)? 0.12 : 0));
+        else G0.k*=Math.exp(-dt/20000); } }catch(e){}
+    return out; }; }
+function wooGripMarks(oc, at, bwAt, fwAt, P){
+  const C=HB_CUR, T=C&&C.trunk, s=(typeof BC!=='undefined')? BC : null;
+  if(!T || !s || !s._grip || s._grip.k<0.02 || !HB_TOUCH || HB_TOUCH.male) return;
+  const k=s._grip.k, red=mixHex(P.base,'#b8282e',0.55);
+  oc.save(); oc.clip(T); oc.lineCap='round';
+  /* four fingers wrapped over the front of her hip, a palm and a thumb behind */
+  for(let i=0;i<4;i++){ const t=0.10+i*0.026, a=at(t, -fwAt(t)*0.55), b=at(t+0.008, bwAt(t)*0.12), m=hbLerp(a,b,0.5);
+    hbLine(oc, [a, [m[0],m[1]+0.1], b], rgbA(red, 0.16*k), 1.25, true);
+    hbLine(oc, [hbLerp(a,b,0.12), hbLerp(a,b,0.88)], rgbA(red, 0.20*k), 0.62, true); }
+  { const c=at(0.17, bwAt(0.17)*0.55), g=oc.createRadialGradient(c[0],c[1],0,c[0],c[1],2.6);
+    g.addColorStop(0, rgbA(red,0.16*k)); g.addColorStop(1, rgbA(red,0)); oc.fillStyle=g; oc.fillRect(c[0]-3,c[1]-3,6,6); }
+  { const a=at(0.22, bwAt(0.22)*0.35), b=at(0.27, bwAt(0.27)*0.62); hbLine(oc, [a,b], rgbA(red,0.18*k), 0.9, true); }
+  oc.restore(); }
+{ const _df=hbTrunkDetailF; hbTrunkDetailF=function(oc, at, bwAt, fwAt, P, preg){ const r=_df(oc, at, bwAt, fwAt, P, preg); try{ wooGripMarks(oc, at, bwAt, fwAt, P); }catch(e){} return r; }; }
+
+/* ---- HER HAIR, WET ---- strands come down and stick: across the brow, down the temple, along the jaw */
+{ const _hf=hbHairF; hbHairF=function(oc, Rp, aN, hairC, cut, hq, g, cs, sn, t, RK2, back){
+    const r=_hf(oc, Rp, aN, hairC, cut, hq, g, cs, sn, t, RK2, back);
+    try{ const wet=clamp((hbCurSweat()-0.30)/0.45,0,1);
+      if(!back && wet>0.02 && cut!=='veil' && !(HB_CUR && HB_CUR.male)){
+        const hair=hexOf(hbGreyHair(hairC, HB_CUR&&HB_CUR.w)), dk=mixHex(hair,'#000000',0.38), hi=mixHex(hair,'#ffffff',0.45);
+        const S=[ [[1.2,-4.3],[2.5,-3.5],[3.25,-2.35]],
+                  [[0.5,-3.7],[1.25,-2.0],[1.0,-0.2],[1.45,1.7]],
+                  [[-0.5,-3.2],[0.25,-1.0],[0.05,1.4],[0.65,3.6]],
+                  [[2.0,-4.5],[3.05,-3.75],[3.55,-3.05]] ];
+        const n=Math.min(S.length, 1+Math.floor(wet*4.2));
+        oc.save(); oc.lineCap='round'; oc.lineJoin='round';
+        for(let i=0;i<n;i++){ const q=S[i].map(p=>Rp(p[0],p[1])), a=clamp(wet*1.6-i*0.25,0,1);
+          hbLine(oc, q, rgbA(dk, 0.85*a), 0.34-i*0.03, true);                                  // stuck down, dark with sweat
+          hbLine(oc, q.slice(0, Math.max(2,q.length-1)), rgbA(hi, 0.42*a*wet), 0.10, true); }      // and catching the lamp
+        oc.restore(); } }catch(e){}
+    return r; }; }
+
+/* =====================================================================
+   🏠 THE ROOM REACTS
+     · the bed walks — every hard beat shoves it a little across the floor, and the legs leave scuffs behind
+     · the lamps gutter on the hard beats
+     · the neighbour bangs the wall — three blows, plaster dust, a muffled shout in his own people's words,
+       and her answer
+     · a servant outside drops the tray — the door cracks, her shadow with the tray, CLANG, and she flees
+   ===================================================================== */
+const WOO_NEIGHBOUR={
+  roman:["BY JUPITER'S STONES — SOME OF US HAVE THE FORUM AT DAWN!","THE WHOLE INSULA CAN HEAR YOU! THE WHOLE STREET!","EITHER FINISH OR PAY HALF MY RENT!","MY PLASTER IS COMING OFF THE WALL, YOU ANIMALS!","MY WIFE WANTS TO KNOW WHAT YOU ARE EATING!"],
+  egyptian:["BY THE HORNS OF HATHOR, THE CATS HAVE LEFT THE HOUSE!","THE NILE FLOODS QUIETER THAN THAT!","SOME OF US HAUL STONE AT SUNRISE!"],
+  persian:["BY THE FIRE OF AHURA MAZDA — SLEEP!","THE WHOLE CARAVANSERAI IS AWAKE!","EVEN THE CAMELS ARE BLUSHING!"],
+  celt:["BY THE BELLY OF THE DAGDA, BANK THAT FIRE!","THE CATTLE THINK A WOLF IS IN THE HALL!","SAVE SOME FOR THE FEAST!"],
+  han:["HEAVEN ITSELF ASKS YOU TO SLEEP!","THE WATCHMAN HAS STRUCK THE THIRD HOUR TWICE!","HAVE SOME DECORUM — CONFUCIUS IS WEEPING!"],
+  steppe:["THE HORSES ARE PULLING AT THEIR PICKETS!","THE WHOLE CAMP KNOWS YOUR NAME NOW!","SAVE YOUR STRENGTH FOR THE RIDE!"],
+  india:["EVEN THE TEMPLE CARVINGS ARE TAKING NOTES!","THE MONKEYS HAVE FLED THE ROOF!","SOME OF US HAVE A PUJA AT DAWN!"],
+  wa:["THE KAMI OF THIS HOUSE IS EMBARRASSED!","THE PAPER WALLS ARE NOT STONE, YOU KNOW!","THE ROOSTER THINKS IT IS MORNING!"],
+  rkrai:["BY RHAUNA, THE ICE IS CRACKING ON THE LAKE!","THE DOGS ARE HOWLING BACK AT YOU!","SAVE THE FURS FOR WINTER!"],
+  ice:["THE MAMMOTHS ARE STAMPEDING AT THE NOISE!","THE WHOLE CAVE ECHOES WITH YOU!","THE FIRE HAS GONE OUT FROM SHAME!"] };
+const WOO_REPLY=["Let them listen.","Louder, then.","He is only jealous.","Tell him to buy earplugs.","Again — and harder."];
+const WOO_SERVANT={ roman:["...forgive me, domina!","I SAW NOTHING, DOMINUS!"], egyptian:["...forgive me, my lady!","I SAW NOTHING!"], persian:["...a thousand pardons, khanum!","I SAW NOTHING, MY LORD!"],
+  celt:["...forgive me, lady!","I SAW NOTHING!"], han:["...ten thousand pardons, my lady!","THIS ONE SAW NOTHING!"], steppe:["...forgive me!","I SAW NOTHING, I SWEAR ON MY HORSE!"],
+  india:["...forgive me, devi!","I SAW NOTHING!"], wa:["...sumimasen, my lady!","I SAW NOTHING!"], rkrai:["...forgive me!","I SAW NOTHING!"], ice:["...forgive!","SAW NOTHING!"] };
+function wooFam(){ try{ return bedRoomFam()||'roman'; }catch(e){ return 'roman'; } }
+function wooPick(a){ return a[(Math.random()*a.length)|0]; }
+function wooRoom(s){ return s._room||(s._room={creep:0, flick:-1e9, lastBeat:-1e9, lastD:0, ev:null, dust:[], nextBang:0, nextTray:0, walked:0, banner:null, lastCreak:-1e9}); }
+function wooIndoor(s){ const p=s.place||'bed'; return p!=='pool' && p!=='bath'; }
+function wooFurniture(s){ return wooIndoor(s); }
+
+/* the hard beats: the stroke's deepest moments, as the sound already hears them */
+{ const _fol=steelFX.follow; steelFX.follow=function(s, vi, d){
+    try{ if(s && s===BC && wooInPlay() && typeof d==='number'){ const R=wooRoom(s), now=hbNowMs(), heat=clamp(s.heat||0,0,1);
+        if(d>0.93 && R.lastD<=0.93 && now-R.lastBeat>260 && heat>0.40) wooHardBeat(s, R, now, heat);
+        R.lastD=d; } }catch(e){}
+    return _fol.apply(this, arguments); }; }
+function wooHardBeat(s, R, now, heat){
+  R.lastBeat=now;
+  if(heat>0.5) R.flick=now;
+  if(wooFurniture(s) && heat>0.45){ const before=R.creep; R.creep=Math.min(11, R.creep+(0.05+Math.random()*0.12)*(0.4+heat));
+    if(before<4 && R.creep>=4) R.banner={t:now, text:'The bed has walked a hand across the floor.'};
+    if(before<10 && R.creep>=10) R.banner={t:now, text:'THE BED IS HALFWAY TO THE DOOR.'};
+    if(heat>0.62 && now-R.lastCreak>1600 && Math.random()<0.3){ R.lastCreak=now; try{ sfx('creak'); }catch(e){} } }
+  if(!R.ev){
+    if(wooIndoor(s) && heat>0.62){ if(!R.nextBang) R.nextBang=now+5000+Math.random()*12000; else if(now>R.nextBang) wooRoomEvent(s,'bang'); }
+    if(heat>0.40 && !R.ev){ if(!R.nextTray) R.nextTray=now+9000+Math.random()*22000; else if(now>R.nextTray) wooRoomEvent(s,'tray'); } } }
+/* a slap in bed lands HERE (not through the villa's jiggle): the camera punches, she clenches, the flesh answers —
+   and it is loud, so a servant passing the door may just drop what she is carrying */
+{ const _bsu=bedSlapUpdate; bedSlapUpdate=function(s, dt){ const f0=s && s.slapFx; const r=_bsu.apply(this, arguments);
+    try{ if(s && s.slapFx && s.slapFx!==f0){ const k=s.slapFx.k||1;
+        try{ slapKick(k); }catch(e){ HB_IMPACT=hbNowMs(); }
+        if(wooInPlay()){ const R=wooRoom(s), now=hbNowMs(); if(!R.ev && (s.heat||0)>0.3 && now>(R.trayCool||0) && Math.random()<0.30) wooRoomEvent(s,'tray'); } } }catch(e){}
+    return r; }; }
+function wooRoomEvent(s, kind){
+  const R=wooRoom(s), now=hbNowMs(), fam=wooFam();
+  if(kind==='bang'){ R.ev={kind, t0:now, side:Math.random()<0.5? -1 : 1, line:wooPick(WOO_NEIGHBOUR[fam]||WOO_NEIGHBOUR.roman), reply:wooPick(WOO_REPLY), hits:0};
+    R.nextBang=now+30000+Math.random()*25000; }
+  else { const L=WOO_SERVANT[fam]||WOO_SERVANT.roman; R.ev={kind:'tray', t0:now, line:wooPick(L), hit:false, cups:[]};
+    R.nextTray=now+60000+Math.random()*40000; R.trayCool=now+45000; } }
+
+/* the bed (and the two of them on it) shoved along by however far it has walked; the legs leave their scuffs */
+{ const _dsp=drawShadowPlay; drawShadowPlay=function(s, T){
+    const R=s && s._room, cr=(R && wooFurniture(s))? R.creep : 0;
+    if(!(cr>0.02)){ if(s) s._creepNow=0; return _dsp.apply(this, arguments); }
+    s._creepNow=cr;
+    try{ const base=166, legs=[126, 249]; ctx.save(); ctx.lineCap='round';
+      for(const lx of legs) for(let i=0;i<3;i++){ const y=base+0.2+i*0.55, a=0.22-i*0.05;
+        ctx.strokeStyle='rgba(235,222,196,'+a.toFixed(3)+')'; ctx.lineWidth=0.45; ctx.beginPath(); ctx.moveTo(lx-1+i*0.6, y); ctx.lineTo(lx+cr-0.5+i*0.4, y+0.1); ctx.stroke();
+        ctx.strokeStyle='rgba(40,24,14,'+(a*0.8).toFixed(3)+')'; ctx.lineWidth=0.3; ctx.beginPath(); ctx.moveTo(lx-1+i*0.6, y+0.35); ctx.lineTo(lx+cr-0.5+i*0.4, y+0.45); ctx.stroke(); }
+      ctx.restore(); }catch(e){}
+    ctx.save(); ctx.translate(cr, 0);
+    try{ return _dsp.apply(this, arguments); } finally{ ctx.restore(); } }; }
+
+/* ---- painting the reactions, in screen space, after the theatre (and its camera) is done ---- */
+function wooComicWord(c, word, x, y, size, rot, pop, alpha, cols){
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(pop, pop); c.globalAlpha=alpha;
+  c.font='900 '+size+'px Georgia, "Times New Roman", serif'; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round';
+  c.lineWidth=size*0.22; c.strokeStyle='rgba(30,8,6,.95)'; c.strokeText(word,0,0);
+  const g=c.createLinearGradient(0,-size*0.5,0,size*0.5); g.addColorStop(0,cols[0]); g.addColorStop(0.55,cols[1]); g.addColorStop(1,cols[2]); c.fillStyle=g; c.fillText(word,0,0);
+  c.lineWidth=size*0.05; c.strokeStyle='rgba(255,255,255,.55)'; c.strokeText(word,0,-size*0.04);
+  c.restore(); }
+function wooBubble(c, text, x, y, maxW, side, alpha, muffled){
+  c.save(); c.globalAlpha=alpha; c.font=(muffled? 'italic bold ' : 'italic ')+'7px Georgia, serif';
+  const words=text.split(' '), lines=[]; let cur='';
+  for(const w of words){ const t=cur? cur+' '+w : w; if(c.measureText(t).width>maxW && cur){ lines.push(cur); cur=w; } else cur=t; } if(cur) lines.push(cur);
+  const lw=Math.max(...lines.map(l=>c.measureText(l).width)), bw=lw+10, bh=lines.length*8.4+6;
+  let bx=x-(side<0? 0 : bw), by=y-bh/2; bx=clamp(bx, 4, W-bw-4); by=clamp(by, 18, H-bh-20);
+  c.fillStyle=muffled? 'rgba(226,214,190,.94)' : 'rgba(255,246,236,.95)'; c.strokeStyle='rgba(60,32,18,.85)'; c.lineWidth=0.8;
+  c.beginPath(); if(c.roundRect) c.roundRect(bx, by, bw, bh, 5); else c.rect(bx, by, bw, bh); c.fill(); c.stroke();
+  const tx=side<0? bx+2 : bx+bw-2, ty=by+bh*0.55; c.beginPath(); c.moveTo(tx, ty-3); c.lineTo(side<0? tx-6 : tx+6, ty+1); c.lineTo(tx, ty+3); c.closePath(); c.fill();
+  c.fillStyle='rgba(40,18,10,.95)'; c.textAlign='left'; c.textBaseline='top';
+  lines.forEach((l,i)=>{ const jx=muffled? Math.sin(hbNowMs()*0.02+i)*0.25 : 0; c.fillText(l, bx+5+jx, by+3.5+i*8.4); });
+  c.restore(); }
+const WOO_SERVANT_LOOK={skin:'#b07a52', hair:'#24160c', bust:3, booty:4, waist:4, dress:'#c8b89a', age:19};
+function wooServant(c, x, fy, dir, T, phase, k){
+  try{ drawSilhouette(c, x, fy, dir, '#1a110a', (g,ox,oy)=>{
+      const lift=phase==='hold'? 0 : 1, hip=[ox, oy-33];
+      drawFemFig(g, g, {look:WOO_SERVANT_LOOK, floor:oy, hip, lean:phase==='flee'? 0.18 : phase==='drop'? -0.12 : 0.02, headAng:phase==='drop'? -0.25 : 0.05, t:T,
+        robe:'#c8b89a', ankles:phase==='flee'? {near:[ox+Math.sin(T*0.5)*6, oy-2], far:[ox-Math.sin(T*0.5)*6, oy-2]} : undefined,
+        hands: phase==='hold'? {near:[ox+9, oy-45], far:[ox+7, oy-46]} : phase==='drop'? {near:[ox+5, oy-56], far:[ox+2, oy-57]} : {near:[ox-6, oy-30], far:[ox+4, oy-31]}});
+      if(phase==='hold'){ g.fillStyle='#000'; g.fillRect(ox+3, oy-47.5, 15, 1.6); g.beginPath(); g.ellipse(ox+8, oy-49.5, 1.6, 2.0, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(ox+13, oy-49.0, 1.4, 1.5, 0, 0, 7); g.fill(); }   // the tray, the jug, a cup
+    }, k); }catch(e){} }
+function wooDrawRoom(s, T){
+  const R=s && s._room; if(!R) return;
+  const now=hbNowMs(), heat=clamp(s.heat||0,0,1), dtp=clamp(now-(R.lastDraw||now),0,100); R.lastDraw=now;
+  /* the lamps gutter on a hard beat */
+  { const fa=now-R.flick; if(fa>=0 && fa<260){ const k=Math.exp(-fa/85)*(0.10+0.16*heat)*(0.75+0.25*Math.sin(fa*0.12));
+      ctx.save(); ctx.fillStyle='rgba(10,5,2,'+k.toFixed(3)+')'; ctx.fillRect(0,14,W,H-30);
+      ctx.globalCompositeOperation='lighter'; const g=ctx.createRadialGradient(W/2,H*0.42,10,W/2,H*0.42,W*0.55); g.addColorStop(0,'rgba(255,170,90,'+(k*0.35).toFixed(3)+')'); g.addColorStop(1,'rgba(255,170,90,0)');
+      ctx.fillStyle=g; ctx.fillRect(0,14,W,H-30); ctx.restore(); } }
+  /* plaster dust, falling */
+  if(R.dust.length){ ctx.save(); for(const d of R.dust){ d.vy+=0.0009*dtp; d.y+=d.vy*dtp; d.x+=Math.sin((now+d.ph)*0.004)*0.02*dtp; d.life-=dtp; }
+    R.dust=R.dust.filter(d=>d.life>0 && d.y<H-16);
+    for(const d of R.dust){ ctx.globalAlpha=clamp(d.life/900,0,1)*0.8; ctx.fillStyle=d.big? '#d8ccb4' : '#bfb29a'; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.big? 1.0 : 0.5, d.big? 0.6 : 0.5, d.ph, 0, 7); ctx.fill(); }
+    ctx.restore(); }
+  const E=R.ev;
+  if(E && E.kind==='bang'){ const a=(now-E.t0)/1000, side=E.side, wx=side<0? 38 : W-38;
+    for(let i=0;i<3;i++){ const ta=a-i*0.34; if(ta<0) continue;
+      if(E.hits<=i){ E.hits=i+1; try{ sfx('thud'); }catch(e){} R.jolt={t:now, side};
+        for(let q=0;q<10;q++) R.dust.push({x:(side<0? 10 : W-90)+Math.random()*80, y:15+Math.random()*4, vy:0.004+Math.random()*0.01, life:1600+Math.random()*900, ph:Math.random()*6, big:Math.random()<0.3}); }
+      if(ta<1.6){ const pop=ta<0.08? 0.6+ta/0.08*0.7 : 1.3-0.3*Math.min(1,(ta-0.08)/0.2), al=ta<1.2? 1 : 1-(ta-1.2)/0.4;
+        wooComicWord(ctx, 'BANG!', wx-side*(i*9), 74+i*17, 15, side*(-0.18+i*0.12), pop, al, ['#fff2c0','#ffb040','#d8301e']); } }
+    if(a>1.05 && a<3.6) wooBubble(ctx, E.line, side<0? 14 : W-14, 84, 122, side, clamp((a-1.05)/0.2,0,1)*clamp((3.6-a)/0.3,0,1), true);
+    if(a>2.6 && a<4.6){ if(!E.replied){ E.replied=true; try{ sfx('giggle'); }catch(e){} }
+      const HH=(typeof BED_HER_HEAD!=='undefined' && BED_HER_HEAD && BED_HER_HEAD.p && BED_HER_HEAD.m)? BED_HER_HEAD : null; let hx=W/2+40, hy=96;
+      if(HH){ try{ const q=HH.m.transformPoint(new DOMPoint(HH.p[0], HH.p[1])), m=ctx.getTransform(); hx=(q.x-m.e)/m.a; hy=(q.y-m.f)/m.d-14; }catch(e){} }
+      wooBubble(ctx, E.reply, hx+8, hy, 110, -1, clamp((a-2.6)/0.2,0,1)*clamp((4.6-a)/0.3,0,1), false); }
+    if(a>4.8) R.ev=null; }
+  if(E && E.kind==='tray'){ const a=(now-E.t0)/1000, open=clamp(a/0.35,0,1)*clamp((3.4-a)/0.4,0,1), dw=30*open, fy=226;
+    if(dw>0.5){ ctx.save();
+      const g=ctx.createLinearGradient(0,0,dw,0); g.addColorStop(0,'rgba(255,214,150,.92)'); g.addColorStop(1,'rgba(255,190,110,.55)'); ctx.fillStyle=g; ctx.fillRect(0, 40, dw, fy-40);
+      ctx.globalCompositeOperation='lighter'; const sp=ctx.createLinearGradient(dw,0,dw+60,0); sp.addColorStop(0,'rgba(255,190,110,'+(0.22*open).toFixed(3)+')'); sp.addColorStop(1,'rgba(255,190,110,0)');
+      ctx.fillStyle=sp; ctx.beginPath(); ctx.moveTo(dw,40); ctx.lineTo(dw+70,fy+10); ctx.lineTo(dw, fy+10); ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation='source-over';
+      ctx.beginPath(); ctx.rect(0,40,dw,fy-40); ctx.clip();
+      const phase=a<0.85? 'hold' : a<2.1? 'drop' : 'flee', sx= phase==='flee'? 14-(a-2.1)*40 : 14;
+      wooServant(ctx, sx, fy, phase==='flee'? -1 : 1, T, phase, 1.55);
+      ctx.restore();
+      ctx.fillStyle='rgba(40,24,14,.9)'; ctx.fillRect(dw-1, 40, 1.6, fy-40); }                       // the door's edge
+    if(a>=0.85 && !E.hit){ E.hit=true; try{ sfx('block'); }catch(e){} try{ sfx('wreck'); }catch(e){} R.jolt={t:now, side:-1};
+      for(let q=0;q<6;q++) E.cups.push({x:20+Math.random()*10, y:fy-60, vx:0.02+Math.random()*0.05, vy:-0.03-Math.random()*0.04, r:Math.random()*6, vr:(Math.random()-0.5)*0.02, kind:q%3});
+      try{ s.slapFace={t:s.t, after:'oh'}; }catch(e){} }
+    if(E.cups.length){ ctx.save(); for(const cu of E.cups){ cu.vy+=0.00035*dtp; cu.x+=cu.vx*dtp; cu.y+=cu.vy*dtp; cu.r+=cu.vr*dtp; if(cu.y>fy-1){ cu.y=fy-1; cu.vy*=-0.35; cu.vx*=0.6; cu.vr*=0.5; }
+        ctx.save(); ctx.translate(cu.x, cu.y); ctx.rotate(cu.r); ctx.fillStyle=cu.kind===0? '#c8a040' : cu.kind===1? '#8a5a30' : '#d8d0c0'; ctx.strokeStyle='rgba(30,16,8,.8)'; ctx.lineWidth=0.4;
+        if(cu.kind===0){ ctx.beginPath(); ctx.ellipse(0,0,4.5,1.2,0,0,7); ctx.fill(); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(-1.4,-2); ctx.lineTo(1.4,-2); ctx.lineTo(1,2); ctx.lineTo(-1,2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+        ctx.restore(); }
+      ctx.restore();
+      if(a>0.9 && a<1.4){ ctx.save(); ctx.globalAlpha=0.8; ctx.fillStyle='rgba(120,16,30,.75)'; ctx.beginPath(); ctx.ellipse(30, fy+1, 9*clamp((a-0.9)/0.4,0,1), 1.8, 0, 0, 7); ctx.fill(); ctx.restore(); } }
+    if(a>0.85 && a<2.2){ const ta=a-0.85, pop=ta<0.08? 0.6+ta/0.08*0.8 : 1.4-0.4*Math.min(1,(ta-0.08)/0.25), al=ta<1.0? 1 : 1-(ta-1.0)/0.35;
+      wooComicWord(ctx, 'CLANG!', 62, 150, 16, -0.2, pop, al, ['#ffffff','#e8e0d0','#8a8278']);
+      wooComicWord(ctx, 'CRASH', 74, 170, 10, 0.12, pop*0.9, al*0.9, ['#fff0b0','#ffb04a','#e0342e']); }
+    if(a>1.25 && a<3.2) wooBubble(ctx, E.line, 36, 92, 120, -1, clamp((a-1.25)/0.2,0,1)*clamp((3.2-a)/0.3,0,1), true);
+    if(a>3.5) R.ev=null; }
+  if(R.banner){ const a=(now-R.banner.t)/1000; if(a>3.2) R.banner=null; else { const al=clamp(a/0.25,0,1)*clamp((3.2-a)/0.4,0,1);
+      ctx.save(); ctx.globalAlpha=al; ctx.font='italic bold 8px Georgia, serif'; ctx.textAlign='center'; const tw=ctx.measureText(R.banner.text).width+16;
+      ctx.fillStyle='rgba(20,10,6,.78)'; ctx.fillRect(W/2-tw/2, 30, tw, 13); ctx.strokeStyle='rgba(232,195,74,.7)'; ctx.lineWidth=0.6; ctx.strokeRect(W/2-tw/2, 30, tw, 13);
+      ctx.fillStyle='#ffe2a8'; ctx.fillText(R.banner.text, W/2, 39.5); ctx.restore(); } } }
+/* the theatre: shaken by a bang through the wall, then the reactions painted over it */
+{ const _dst=drawShadowTheatre; drawShadowTheatre=function(s, T){
+    const R=s && s._room, now=hbNowMs(); let jx=0, jy=0;
+    if(R && R.jolt){ const a=now-R.jolt.t; if(a<160){ const m=(1-a/160)*1.6; jx=Math.sin(a*0.11)*m*(R.jolt.side||1); jy=Math.cos(a*0.13)*m*0.6; } else R.jolt=null; }
+    if(jx||jy){ ctx.save(); ctx.translate(jx, jy); try{ _dst.apply(this, arguments); } finally{ ctx.restore(); } }
+    else _dst.apply(this, arguments);
+    try{ if(s && wooInPlay()) wooDrawRoom(s, T); }catch(e){ (window.__WOOERR||(window.__WOOERR=[])).push(''+e); } }; }
+
+/* ⟦/V100WOO⟧ */
 window.__SS = { wnOffer:(...a)=>wnOffer(...a), betAskOpen:(...a)=>betAskOpen(...a), spDev:(...a)=>spDev(...a), spClose:(...a)=>spClose(...a), snOpen:(...a)=>snOpen(...a), gsOpen:(...a)=>gsOpen(...a), spScene:(...a)=>spScene(...a), supDev:(...a)=>supDev(...a), supOpen:(...a)=>supOpen(...a),  wnOffer:(...a)=> wnOffer(...a),  betAskOpen:(...a)=> betAskOpen(...a),  spDev:(...a)=> spDev(...a),  spClose:(...a)=> spClose(...a),  snOpen:(...a)=> snOpen(...a),  gsOpen:(...a)=> gsOpen(...a),  swMorningOpen:(...a)=> swMorningOpen(...a),  swOpen:(...a)=> swOpen(...a),  spScene:(...a)=> spScene(...a), spDbg:(...a)=>spDbg(...a),  bhBedTalk:(...a)=> bhBedTalk(...a),  btTheirs:(...a)=> btTheirs(...a),  btTell:(...a)=> btTell(...a),  fjTell:(...a)=> fjTell(...a), btDbg:(...a)=>btDbg(...a),  jkbBig:(...a)=> jkbBig(...a),  heirAskOpen:(...a)=> heirAskOpen(...a), heirAskOpen:(...a)=>heirAskOpen(...a), jkbDbg:(...a)=>jkbDbg(...a), openPrivateBath:(...a)=>openPrivateBath(...a), jkThink:(...a)=>jkThink(...a), bbFScene:(...a)=>bbFScene(...a), jkForce:(...a)=>jkForce(...a), jkDbg:(...a)=>jkDbg(...a), tlNightFrames:(...a)=>tlNightFrames(...a), tlModeSheet:(...a)=>tlModeSheet(...a), tlAnnounce:(...a)=>tlAnnounce(...a), tlSheet:(...a)=>tlSheet(...a), tlPromo:(...a)=>tlPromo(...a), openTitles:(...a)=>openTitles(...a), bh3ThinkOf:(...a)=>bh3ThinkOf(...a), bh3Talk:(...a)=>bh3Talk(...a), bh3Dbg:(...a)=>bh3Dbg(...a), bh3S:(...a)=>bh3S(...a), bh3ClapQ:(...a)=>bh3ClapQ(...a), a3SceneEl:(...a)=>a3SceneEl(...a), a3Demo:(...a)=>a3Demo(...a), bustPressQ:(...a)=>bustPressQ(...a), bhClap:(...a)=>bhClap(...a), bhGetHard:(...a)=>bhGetHard(...a), bhJoke:(...a)=>bhJoke(...a), bhTheirs:(...a)=>bhTheirs(...a), hh2Styles:(...a)=>hh2Styles(...a), shieldTake:(...a)=>shieldTake(...a), shieldLeft:(...a)=>shieldLeft(...a), pvGate:(...a)=>pvGate(...a), pvTier:(...a)=>pvTier(...a), pvRegion:(...a)=>pvRegion(...a), pvSuperHuman:(...a)=>pvSuperHuman(...a), shieldWear:(...a)=>shieldWear(...a), shieldBash:(...a)=>shieldBash(...a), beastZone:(...a)=>beastZone(...a), rankWords:(...a)=>rankWords(...a), hrRoom:(...a)=>hrRoom(...a), hhPaint:(...a)=>hhPaint(...a), bhDraw:(...a)=>bhDraw(...a), openBathhouse:(...a)=>openBathhouse(...a), rkViewer:(...a)=>rkViewer(...a), wooDrawBadge:(...a)=>wooDrawBadge(...a), bzLegacySet:(...a)=>bzLegacySet(...a), bzHouseSetId:(...a)=>bzHouseSetId(...a), drawFemFigT:(...a)=>drawFemFigT(...a), bbDrawBadgeF:(...a)=>bbDrawBadgeF(...a), bbHerPromo:(...a)=>bbHerPromo(...a), wooPromo:(...a)=>wooPromo(...a), wooCard:(...a)=>wooCard(...a), bbHerCard:(...a)=>bbHerCard(...a), rankSheet:(...a)=>rankSheet(...a), bzVeilCard:(...a)=>bzVeilCard(...a), bzKusataCard:(...a)=>bzKusataCard(...a), bzRoomSheet:(...a)=>bzRoomSheet(...a), bzAskSceneT:(...a)=>bzAskSceneT(...a), bzLoreOf:(...a)=>bzLoreOf(...a), bzAskSceneEl:(...a)=>bzAskSceneEl(...a), bzCollapseDue:(...a)=>bzCollapseDue(...a), bzCollapseShow:(...a)=>bzCollapseShow(...a), bzColCard:(...a)=>bzColCard(...a), bzVecProbe2:(...a)=>bzVecProbe2(...a), bzVecProbe:(...a)=>bzVecProbe(...a), bzPeopleProbe:(...a)=>bzPeopleProbe(...a), playerWorld:(...a)=>playerWorld(...a), makeBride:(...a)=>makeBride(...a), openShop:(...a)=>openShop(...a), mapZoomTo:(...a)=>mapZoomTo(...a), bzDebug:(...a)=>bzDebug(...a), bzPinLayout:(...a)=>bzPinLayout(...a), drawMapCanvasBz:(...a)=>drawMapCanvasBz(...a), bzYearBC:(...a)=>bzYearBC(...a), bzEra:(...a)=>bzEra(...a), bzPolAt:(...a)=>bzPolAt(...a), bzTerritory:(...a)=>bzTerritory(...a), bzStatic:(...a)=>bzStatic(...a), a2Demo:(...a)=>a2Demo(...a), a2SceneEl:(...a)=>a2SceneEl(...a), a2PlanScene:(...a)=>a2PlanScene(...a), a2HerBooty:(...a)=>a2HerBooty(...a), lpRender:(...a)=>lpRender(...a), a2PlanState:(...a)=>a2PlanState(...a), a2Tunic:(...a)=>a2Tunic(...a), a2PreviewScene:(...a)=>a2PreviewScene(...a), nfSoftChance:(...a)=>nfSoftChance(...a), lpProp:(...a)=>lpProp(...a), nfSoftNight:(...a)=>nfSoftNight(...a), pressLine:(...a)=>pressLine(...a), bbHim:(...a)=>bbHim(...a), bbLen:(...a)=>bbLen(...a), bbPts:(...a)=>bbPts(...a), bbCard:(...a)=>bbCard(...a), bbRankIdx:(...a)=>bbRankIdx(...a), bbBadgeEl:(...a)=>bbBadgeEl(...a), bbPromo:(...a)=>bbPromo(...a), bbAdd:(...a)=>bbAdd(...a), bbDrawBadge:(...a)=>bbDrawBadge(...a), morningBanter:(...a)=>morningBanter(...a), pickBeast:(...a)=>pickBeast(...a), startFight:(...a)=>startFight(...a), showResult:(...a)=>showResult(...a), fightReactCard:(...a)=>fightReactCard(...a), morningLight:(...a)=>morningLight(...a), pregFrontBump:(...a)=>pregFrontBump(...a), openTestMenu:(...a)=>openTestMenu(...a), setHbFast:(...a)=>setHbFast(...a), placeAccess:(...a)=>placeAccess(...a), openVilla:(...a)=>openVilla(...a), openFamilyEvent:(...a)=>openFamilyEvent(...a), openSpouseAsk:(...a)=>openSpouseAsk(...a), portraitPop:(...a)=>portraitPop(...a), livePortrait:(...a)=>livePortrait(...a), placesFor:(...a)=>placesFor(...a), placeDef:(...a)=>placeDef(...a), preStyleAuto:(...a)=>preStyleAuto(...a), preStyleOpts:(...a)=>preStyleOpts(...a), ghAmulet:(...a)=>ghAmulet(...a), rsCamOf:(...a)=>rsCamOf(...a), poolSurf:(...a)=>poolSurf(...a), preCam:(...a)=>preCam(...a), ghAroOf:(...a)=>ghAroOf(...a), ghTouchHim:(...a)=>ghTouchHim(...a), ghTouchPose:(...a)=>ghTouchPose(...a), ghTouchFx:(...a)=>ghTouchFx(...a), ghRoman:(...a)=>ghRoman(...a), ghStageOf:(...a)=>ghStageOf(...a), mfBelt:(...a)=>mfBelt(...a), mfSeamTear:(...a)=>mfSeamTear(...a), ghTierOf:(...a)=>ghTierOf(...a), ghMetalOf:(...a)=>ghMetalOf(...a),  mfRestBulge:(...a)=> mfRestBulge(...a), mfRestK:(...a)=>mfRestK(...a), tabletFire:(...a)=>tabletFire(...a), startClam:(...a)=>startClam(...a), drawPrelude2:(...a)=>drawPrelude2(...a), preludePlan:(...a)=>preludePlan(...a), ghKick:(...a)=>ghKick(...a), drawEyeFxT:(...a)=>drawEyeFxT(...a), eyeLengthFx:(...a)=>eyeLengthFx(...a), drawLetoutIcon:(...a)=>drawLetoutIcon(...a), lxCharm:(...a)=>lxCharm(...a), lxStartPose:(...a)=>lxStartPose(...a), lxReadTick:(...a)=>lxReadTick(...a), ghReactive:(...a)=>ghReactive(...a), mfArdorBurst:(...a)=>mfArdorBurst(...a), mfTentGeo:(...a)=>mfTentGeo(...a),  ghReactive:(...a)=> ghReactive(...a), ghArdorHud:(...a)=>ghArdorHud(...a),  dzTick:(...a)=> dzTick(...a), dzPerfect:(...a)=>dzPerfect(...a), ghMedal:(...a)=>ghMedal(...a),  ghKick:(...a)=> ghKick(...a), ghCharm2:(...a)=>ghCharm2(...a),  ghIconURL:(...a)=> ghIconURL(...a), ghCharm:(...a)=>ghCharm(...a), rhBubble:(...a)=>rhBubble(...a),  tzRoman:(...a)=> tzRoman(...a),  tzBeatTick:(...a)=> tzBeatTick(...a), tzOnBeat:(...a)=>tzOnBeat(...a),  rhHDInfo:(...a)=> rhHDInfo(...a), rhHD:(...a)=>rhHD(...a), statueStat:(...a)=>statueStat(...a), statueForce:(...a)=>statueForce(...a), statueTier:(...a)=>statueTier(...a), statueMedium:(...a)=>statueMedium(...a), b3Stat:(...a)=>b3Stat(...a), b3Ready:(...a)=>b3Ready(...a), b3Prefetch:(...a)=>b3Prefetch(...a), b3Mesh:(...a)=>b3Mesh(...a), b3Build:(...a)=>b3Build(...a), drawHeatFig:(...a)=>drawHeatFig(...a), hbPal:(...a)=>hbPal(...a), gfxInfo:(...a)=>gfxInfo(...a), gfxForce:(...a)=>gfxForce(...a), domokDress:(...a)=>domokDress(...a), domokDue:(...a)=>domokDue(...a), hhConsortCap:(...a)=>hhConsortCap(...a), domokStartNight:(...a)=>domokStartNight(...a), domokState:(...a)=>domokState(...a), domokWed:(...a)=>domokWed(...a), makeDomok:(...a)=>makeDomok(...a), domokOn:(...a)=>domokOn(...a), get TITLES_ALL(){ return {west:TITLES, east:TITLES_EAST}; }, drawTitlePlaqueHD:(...a)=>drawTitlePlaqueHD(...a), titleCrestHD:(...a)=>titleCrestHD(...a), srType:(...a)=>srType(...a), bedLiftPier:(...a)=>bedLiftPier(...a), srPortrait:(...a)=>srPortrait(...a), get bedAroLast(){ return BED_ARO_LAST; }, get slap3Paints(){ return SLAP3_PAINTS; }, adeptDay:(...a)=>adeptDay(...a), hireAdept:(...a)=>hireAdept(...a), alchWork:(...a)=>alchWork(...a), homeProvince:(...a)=>homeProvince(...a), goHome:(...a)=>goHome(...a), openTimeOv:(...a)=>openTimeOv(...a), inRomanEast:(...a)=>inRomanEast(...a), checkImports:(...a)=>checkImports(...a), orderImport:(...a)=>orderImport(...a), importOffersHerbs:(...a)=>importOffersHerbs(...a), importOffersGear:(...a)=>importOffersGear(...a), drawCaravanView:(...a)=>drawCaravanView(...a), caravanSprite:(...a)=>caravanSprite(...a), herbOrigOf:(...a)=>herbOrigOf(...a), herbSaleValue:(...a)=>herbSaleValue(...a), tradeKm:(...a)=>tradeKm(...a), tradeRegionHere:(...a)=>tradeRegionHere(...a), herbRegionHere:(...a)=>herbRegionHere(...a), drawHerbPlate:(...a)=>drawHerbPlate(...a), WPN_ART, titleName:(t)=>titleName(t), travelStyle:()=>travelStyle(), wpnIcon:(c,id,S,g)=>wpnIcon(c,id,S,g), drawGearIcon:(cv,cat,g)=>drawGearIcon(cv,cat,g), drawRangedIcon:(cv,b)=>drawRangedIcon(cv,b), eastGroupOf, playerEastGroup, archsForSel:()=>archsForSel(), EAST_ARCH_SETS, startProvinceFor, GEAR, BOWS, travelRide, travelSprite, travelMode, bedSlapOk, slapPrint, slapBuild, slapAgeLook, bedSlapHand, loadingShow:(t,n)=>loadingShow(t,n), loadingHide:()=>loadingHide(), asiaCached:()=>!!_ASIA_CVS['3|'+dynKey()], organizeBar:()=>organizeBar(), openBarHub:(k)=>openBarHub(BAR_HUBS.find(h=>h.key===k)), poolCultureRoom:(c,W,H,s,T,f)=>poolCultureRoom(c,W,H,s,T,f), drawHeroChamp:(c,x,y,f,id,t)=>drawHeroChamp(c,x,y,f,HERO_BY_ID[id],t), heroChampStyle:(id)=>heroChampStyle(HERO_BY_ID[id]), prelude2On:(s)=>prelude2On(s), preludePlan:(T)=>preludePlan(T), heroChampion:(c,id,x,y,sc,t,f,a)=>heroChampion(c,HERO_BY_ID[id],x,y,sc,t,f,a), HERO_ART, bedCultureRoom:(c,W,H,s,T,f)=>bedCultureRoom(c,W,H,s,T,f), bedRoomFam:()=>bedRoomFam(), BED_ROOMS, openHomeHub:()=>openHomeHub(), openGallery:()=>openGallery(), galSee:(v)=>galSee(v), galLoad:()=>galLoad(), slotThumb:(n)=>slotThumb(n), slotThumbTake:()=>slotThumbTake(), musTick:()=>musTick(), MUSIC_SCALES, openLongRoad:()=>openLongRoad(), longRoadRun:(k)=>longRoadRun(k), LONG_ROADS, heroYearF:()=>heroYearF(), worldWarRun:(i)=>worldWarRun(campaignsForWorld().find(c=>c.id===i)), openWorldWars:()=>openWorldWars(), campaignsForWorld:()=>campaignsForWorld(), worldWarOdds:(cp)=>worldWarOdds(cp), armyStyleMine:()=>armyStyleMine(), gearHDIcon:(cat,id,px)=>gearHDIcon(cat,{id},px), GEAR_IDS:(cat)=>GEAR[cat].map(g=>g.id), openHousehold:()=>openHousehold(), openTemple:()=>openTemple(), hhDayTick:()=>hhDayTick(), hhWomen:()=>hhWomen(), hhWifeArc:()=>hhWifeArc(), ageSlow:(a)=>ageSlow(a), blessWarMult:()=>blessWarMult(), hhPaintTemple:(c,W,H,f,t)=>hhPaintTemple(c,W,H,f,t), tmPaintIdol:(c,S,f,k,t)=>tmPaintIdol(c,S,f,k,t), RELIGION, KID_JOBS, grPaint:(c,W,H,f,st,t)=>grPaintHouse(c,W,H,f,st,t), grFurn:(c,id,x,y,s)=>grPaintFurn(c,id,x,y,s), GR_FURN, openGrounds:()=>openGrounds(), grComfort:()=>grComfort(), grFam:()=>grFam(), openRealm:()=>openRealm(), realmSeason:()=>realmSeason(), realmInit:()=>realmInit(), setSetting:(k,v)=>{ SETTINGS[k]=v; }, festToday:(d)=>festToday(d), festNext:()=>festNext(), festDayTick:()=>festDayTick(), openVisitor:(i)=>openVisitor(VISITORS.find(v=>v.id===i)), VISITORS, HOUSE_FEASTS, weatherTest:(w,only)=>{ try{ const cv=document.createElement("canvas"); cv.width=960; cv.height=520; const c=cv.getContext("2d"); c.setTransform(2,0,0,2,0,0); drawWeather(c,w,w==="east"? lonlatE : lonlat,1000,only); const d=c.getImageData(0,0,960,520).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>20) n++; return "px "+n; }catch(e){ return "ERR "+e.message; } }, shipSprite:(a,b,c)=>shipSprite(a,b,c), mapSeason:()=>mapSeason(), gunPreview:(id,ph,t,k,x,y)=>{ ctx.save(); ctx.setTransform(k,0,0,k,x,y); try{ drawHeldGun(bowOf(id),ph,t); }finally{ ctx.restore(); } }, openHeroes:()=>openHeroes(), heroYear:()=>heroYear(), heroDayTick:()=>heroDayTick(), HEROES, heroCanRecruit:(id)=>heroCanRecruit(HERO_BY_ID[id]), heroAudience:(id)=>heroAudience(HERO_BY_ID[id]), heroGeneral:(id)=>heroGeneral(HERO_BY_ID[id]), setTitleT:(v)=>{ TT_FORCE_T=v; }, enterMap:()=>enterMap(), silkTickerToggle:()=>silkTickerToggle(), camelSprite:(a,b,c,d)=>camelSprite(a,b,c,d), bedStroke:(vt,T,k)=>bedStroke(vt,T,k), bedLoreKey:()=>bedLoreKey(), setBedKey:(k)=>{ BED_KEY_FORCE=k||null; }, BED_ENTRY, POSE_LORE, armyStyleOfPeople:(p)=>armyStyleOfPeople(p), armyStyleKeys:()=>Object.keys(ARMY_STYLE), armyStyleHere:(id)=>armyStyleHere(id), kanvekTier:(w)=>kanvekTier(w), kanvekLvInfo:(w)=>kanvekLvInfo(w), kanvekLevel:(w)=>kanvekLevel(w), kanvekGrow:(w)=>kanvekGrow(w), KANVEK_LEVELS, drawHallMan:(...a)=>drawHallMan(...a), drawFemProfile:(...a)=>drawFemProfile(...a), drawHallFem:(...a)=>drawHallFem(...a), folkLookId:(w)=>folkLookId(w), drawFolkLook:(c,w,o)=>drawFolkLook(c,w,o), drawPortraitFigure:(...a)=>drawPortraitFigure(...a), drawKidProfile:(...a)=>drawKidProfile(...a), CUSTOMS, customsHere:()=>customsHere(), customsHers:(w)=>customsHers(w), customsTabooToday:(d)=>customsTabooToday(d), customsConceive:(B)=>customsConceive(B), customsChildName:(s)=>customsChildName(s), customsWeddingLine:(w)=>customsWeddingLine(w), customsJealMul:()=>customsJealMul(), buildCustomsCard:(b)=>buildCustomsCard(b), finishBedNow:()=>finishBed(), getBC:()=>BC, setBC:(v)=>{ BC=v; }, roomBackdrop:(T)=>whRoomBackdrop(T), openEmpire:()=>openEmpire(), empSeason:()=>empSeason(), EMP_UI, silkDbg:()=>{ const c=document.createElement("canvas").getContext("2d"); try{ drawSilkRoadLive(c); return {ok:true, n:silkCaravanCount(), at:silkAt(0.5), arc:silkArc().tot}; }catch(e){ return {err:e.message}; } }, btMountSprite:(id,f)=>btMountSprite(id,f), poseLoreNow:()=>poseLore(), nbStyleSprite:(S,f,a,h)=>nbStyleSprite(S,f,a,h), armyStyle:(id)=>armyStyle(id), dynThroneFalls:(h)=>dynThroneFalls(h), proclaimDynasty:()=>proclaimDynasty(), plotTargets:()=>plotTargets(), mapZoomTo:(z,x,y)=>mapZoomTo(z,x,y), ASIA_PEOPLES, asiaPeopleFor:(e,o)=>asiaPeopleFor(e,o), EAST_PIN_POS, campaignOdds:(cp)=>campaignOdds(cp), updateBattle:(dt)=>updateBattle(dt), drawBattle:()=>drawBattle(), get BT(){ return BT; }, romStyles:()=>ROM_STYLES, startRomanticStyled:(a,b)=>startRomanticStyled(a,b), bgFn:(n)=>({bgPalace,bgWar,bgCoast,bgWoa,bgOpelia,bgIsle,bgReiko,bgForge})[n], setPairSS:(v)=>{ PAIR_SS=v; }, ICE_T:{ get AC(){return AC;}, set AC(v){AC=v;}, iceSlap, iceSkin, iceUlk, iceGulp, iceVoc, iceCrowd, ICE_V, sfx }, ICE_TTS, STRIKES, getDM:()=>DM, drawBridePortrait:(...a)=>drawBridePortrait(...a), rhFig, RH_CAST, openBotWatch, botEnterBeat, getBW:()=>BW, iceGoddessOpen, paintGoddess, startBedScene, regionAny, iceDebug:()=>({here:iceHere(), prey:ICE_PREY_BY_REGION}),
   openBookViewer:()=>openBookViewer(), openSettings:()=>openSettings(), 
   rhAmbTick:(b)=>rhAmbTick(b), rhAmbHit:(k,n)=>rhAmbHit(k,n), rhAmbStop:()=>rhAmbStop(), rhSting:(b)=>rhSting(b), setMuted:(v)=>{muted=v; steelFX.quiet();}, ambKind:()=>RH_AMB&&RH_AMB.kind, acState:()=>AC&&AC.state,
