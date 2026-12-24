@@ -112431,6 +112431,7 @@ const pbSS=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
 const pbWin=(e,a,b,c,d)=>pbSS(a,b,e)*(1-pbSS(c,d,e));
 const pbL=(a,b,t)=>a+(b-a)*t, pbP=(a,b,t)=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
 function pbToW(F, p){ return [F.x+F.f*p[0]*PB_K, PB_FY+(p[1]+(F.dip||0))*PB_K]; }
+function pbToWR(F, p){ const w=pbToW(F, p); if(!F.rot) return w; const ox=F.x, oy=PB_FY+((F.dip||0)+(F.piv||-36))*PB_K, dx=w[0]-ox, dy=w[1]-oy, c=Math.cos(F.rot), s=Math.sin(F.rot); return [ox+dx*c-dy*s, oy+dx*s+dy*c]; }
 function pbToL(F, w){ return [(w[0]-F.x)/(F.f*PB_K), (w[1]-PB_FY)/PB_K-(F.dip||0)]; }
 function pbBlunt(){ try{ return !!(ADULT && benchEligible(BH.me)); }catch(e){ return false; } }
 function pbName(F){ return F.who==='me'? 'YOU' : String((BH.npcs[F.who]||{}).name||'').toUpperCase(); }
@@ -112444,7 +112445,7 @@ function pbArgs(F, T, blunt){ const P=F.P;
     o.aro=clamp(P.aro||0,0,1.04); o.face=(typeof P.face==='object')? P.face : cb3HimFace(P.face, P.talk, P.shut); if(P.lenAng===undefined) delete o.lenAng;
     if(blunt && P.showLen){ o.showLen=true; } else { o.noLen=true; o.showLen=false; } delete o.talk; delete o.shut; return o; }
   const o=Object.assign({look:F.look, floor:0, t:T, kneeBend:-1, sweat:0.45+0.4*(P.sweat||0)}, P); o.expr=cb3HerExpr(P.expr); if(!blunt) o.dress={col:'#efe6d2', cut:'stola', u:0}; return o; }
-function pbDraw(g, F, T, blunt, only){ g.save(); g.translate(F.x, PB_FY+(F.dip||0)*PB_K); g.scale(F.f*PB_K, PB_K); let r=null;
+function pbDraw(g, F, T, blunt, only){ g.save(); g.translate(F.x, PB_FY+(F.dip||0)*PB_K); if(F.rot){ const pv=(F.piv||-36)*PB_K; g.translate(0, pv); g.rotate(F.rot); g.translate(0, -pv); } g.scale(F.f*PB_K, PB_K); let r=null;
   try{ const A=pbArgs(F, T, blunt); if(only) A.only=only; r=F.male? drawMateFig(g, g, A) : drawFemFig(g, g, A); }catch(e){} g.restore(); return r; }
 function pbDry(F, T, blunt){ try{ const A=Object.assign(pbArgs(F, T, blunt), {dry:true}); return F.male? drawMateFig(null, null, A) : drawFemFig(null, null, A); }catch(e){ return null; } }
 
@@ -112479,7 +112480,10 @@ const PB_TALKHANDS=['chin','shrug','point','wave2','cross'];
 /* ---------- 3. this frame's stage: everybody's pose ---------- */
 function pbFigs(){ const out=[{key:'me', who:'me', P0:BH.meP, look:BH.me, male:!!BH.me.male, x:150, f:1}];
   BH.npcs.forEach((n,i)=>out.push({key:'n'+i, who:i, P0:n, look:n.p, male:!!(n.p && n.p.male), x:[305,425,545][i]||(305+i*120), f:-1})); return out; }
-function pbFace(F, face){ if(!face) return; if(F.male) F.P.face=face; else F.P.expr=face; }
+/* a bath laugh is a laugh, not tears: 'laugh' in the face table waters the eyes, so the bath uses a dry giggle */
+try{ if(typeof FACE_EX==='object' && FACE_EX.laugh && !FACE_EX.giggle) FACE_EX.giggle=Object.assign({}, FACE_EX.laugh, {tear:0});
+  if(typeof HARD_FACES==='object' && HARD_FACES.laugh && !HARD_FACES.giggle) HARD_FACES.giggle=Object.assign({}, HARD_FACES.laugh, {id:'giggle', tear:false}); }catch(e){}
+function pbFace(F, face){ if(!face) return; if(face==='laugh') face='giggle'; if(F.male) F.P.face=face; else F.P.expr=face; }
 function pbStage(now, T, blunt){ const figs=pbFigs(), X={now, blunt}; PB.camWish=null;
   figs.forEach((F,i)=>{ F.P=pbBase(F, T, i); F.dip=0; const P0=F.P0||{};
     /* the face they are wearing, and their mouth while they talk */
@@ -112500,7 +112504,7 @@ function pbStage(now, T, blunt){ const figs=pbFigs(), X={now, blunt}; PB.camWish
   if(BH.cold && now-BH.cold<700) me.dip=16*Math.sin((now-BH.cold)/700*Math.PI); else if(BH.cold && now-BH.cold<3600){ PB_G.shiver(me.P, now); pbFace(me, 'shock'); }
   if(BH.hot && now-BH.hot<3400) PB_G.fan(me.P, now);
   if(BH.nap && now-BH.nap<7200) pbNap(me, now-BH.nap, now);
-  pbAnims(figs, now, T, blunt);
+  pbAnims(figs, now, T, blunt); try{ pbAnims2(figs, now, T, blunt); }catch(err){ console.warn('pb anims2', err); }
   if(PB.an){ const A=PB.an, e=(typeof window.PB_FREEZE==='number')? window.PB_FREEZE : now-A.t0; if(e>A.dur){ PB.an=null; try{ A.done && A.done(); }catch(err){} } else { try{ PB_SC[A.kind](e, figs, A, now, blunt); }catch(err){ console.warn('pb scene', err); } } }
   return figs; }
 
@@ -112545,9 +112549,11 @@ function pbFrame(cv){ const c=cv.getContext('2d'), dpr=cv._dpr||1, now=performan
   /* the bodies */
   const B=cb3Layer('pbodies', cv), g=B.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,640,360); g.save(); camT(g);
   pbStation(g, now, T);
-  const R={}; for(const F of figs) pbDraw(g, F, T, blunt, 'far'); for(const F of figs) R[F.key]=pbDraw(g, F, T, blunt, 'main'); for(const F of figs) pbDraw(g, F, T, blunt, 'near');
-  for(const F of figs){ const D=pbDry(F, T, blunt); R[F.key]=Object.assign({}, D||{}, (R[F.key] && R[F.key].head)? R[F.key] : {}); }
-  pbProps(g, figs, R, now);
+  const R={}, hd=(F)=>!(F.sprite && F.sprite.a>0.99), al=(F, fn)=>{ if(!hd(F)) return null; g.save(); g.globalAlpha=F.sprite? 1-F.sprite.a : 1; const r=fn(); g.restore(); return r; };
+  for(const F of figs) al(F, ()=>pbDraw(g, F, T, blunt, 'far')); for(const F of figs) R[F.key]=al(F, ()=>pbDraw(g, F, T, blunt, 'main')); for(const F of figs) al(F, ()=>pbDraw(g, F, T, blunt, 'near'));
+  for(const F of figs) if(F.sprite){ try{ const rr=pbSprite(g, F, T, now, cv); if(rr) R[F.key]=Object.assign(R[F.key]||{}, rr); }catch(err){ console.warn('pb sprite', err); } }
+  for(const F of figs){ if(F.sprite && F.sprite.a>0.5 && R[F.key] && R[F.key].spr) continue; const D=pbDry(F, T, blunt); R[F.key]=Object.assign({}, D||{}, (R[F.key] && R[F.key].head)? R[F.key] : {}); }
+  pbProps(g, figs, R, now); try{ pbProps2(g, figs, R, now); }catch(err){ console.warn('pb props2', err); }
   g.restore();
   /* water: dry above the line, bent and tinted under it */
   const DS=cb3Dev(cv), wlS=scr([0, CB3_WL])[1], wlD=Math.round(wlS*DS), Wd=B.__hd? Math.round(B.width*B.__hd.k) : B.width, Hd=B.__hd? Math.round(B.height*B.__hd.k) : B.height;
@@ -112563,7 +112569,7 @@ function pbFrame(cv){ const c=cv.getContext('2d'), dpr=cv._dpr||1, now=performan
   c.save(); camT(c);
   { const g2=c.createLinearGradient(0, CB3_WL, 0, CB3_WL+140); g2.addColorStop(0,'rgba(120,210,210,.20)'); g2.addColorStop(1,'rgba(10,50,60,.10)'); c.fillStyle=g2; c.fillRect(-200, CB3_WL, 1040, 240);
     c.strokeStyle='rgba(230,255,255,.55)'; c.lineWidth=1.3; c.beginPath(); for(let x=-200; x<=840; x+=8){ const y=CB3_WL+Math.sin(x*0.045+T*0.08)*0.9+Math.sin(x*0.13-T*0.11)*0.4+pbWaveAt(x, now); if(x===-200) c.moveTo(x,y); else c.lineTo(x,y); } c.stroke();
-    for(const F of figs){ const rr=R[F.key]; if(!rr || !rr.hip || F.dip<-8) continue; const hx=pbToW(F, rr.hip)[0], wdt=F.male? 30 : 27;
+    for(const F of figs){ const rr=R[F.key]; if(!rr || !rr.hip || F.dip<-8 || F.rot) continue; const hx=pbToW(F, rr.hip)[0], wdt=F.male? 30 : 27;
       c.strokeStyle='rgba(255,255,255,.7)'; c.lineWidth=1.5; c.beginPath(); c.ellipse(hx, CB3_WL+1.5, wdt, 4.2, 0, 0.15, Math.PI-0.15); c.stroke();
       const ph=(T*0.05+F.x*0.01)%1; for(let i=0;i<2;i++){ const u=(ph+i*0.5)%1; c.strokeStyle='rgba(235,255,255,'+(0.3*(1-u)).toFixed(3)+')'; c.lineWidth=1; c.beginPath(); c.ellipse(hx, CB3_WL+2, wdt+u*30, 5+u*4, 0, 0, Math.PI*2); c.stroke(); } }
     try{ cb3FxDraw(c, now, 'surface', null, null); }catch(e){} pbFxDraw(c, now, 'surface');
@@ -112574,10 +112580,20 @@ function pbFrame(cv){ const c=cv.getContext('2d'), dpr=cv._dpr||1, now=performan
       const v=vg.createRadialGradient(320,180,120,320,180,420); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(20,10,6,.5)'); vg.fillStyle=v; vg.fillRect(0,0,640,360); PB.vig=o; PB.vigKey=cv.width+'x'+cv.height; }
     c.save(); GFX_O.set.call(c,1,0,0,1,0,0); c.drawImage(PB.vig, 0, 0); c.restore(); }
   /* heads, words, thoughts, the contest's own reading */
-  PB.heads={}; PB.headsW={}; for(const F of figs){ const rr=R[F.key]; if(rr && rr.head){ PB.headsW[F.key]=pbToW(F, rr.head); PB.heads[F.key]=scr(PB.headsW[F.key]); } }
+  PB.heads={}; PB.headsW={}; for(const F of figs){ const rr=R[F.key]; if(rr && rr.head){ PB.headsW[F.key]=pbToWR(F, rr.head); PB.heads[F.key]=scr(PB.headsW[F.key]); } }
   PB.lastR=R; PB.figs=figs;
-  pbTalk(c, now, figs); pbThink(c, now, T); pbNapWords(c, now); pbOverlay(c, now); }
+  pbTalk(c, now, figs); pbThink(c, now, T); pbNapWords(c, now); pbMeal(c, now); pbOverlay(c, now); }
+function pbMeal(c, now){ if(typeof mealDream!=='function' || !BH.spa || BH.spa.key!=='snack' || !PB.heads.me) return; const P=BH.meP, keep=P.x; try{ c.save(); c.scale(640/480, 360/270); P.x=Math.max(110, Math.min(370, PB.heads.me[0]*480/640)); mealDream(c, now); }catch(e){} finally{ c.restore(); P.x=keep; } }
 
+/* the old still bather (front or back, the size on show), rendered by the bath's own renderer and stood in this water at this scale */
+function pbSprite(g, F, T, now, cv){ const S0=F.sprite, P=F.who==='me'? BH.meP : BH.npcs[F.who]; if(!P || !P.p || typeof bh2Person!=='function') return null; const WY=206, s=640/480*0.80;
+  const M=chartLandmarks(P.p), top=M.headY-M.headH-2, waist=M.waistY+3, k=(WY-P.depth)/(waist-top);
+  const keep={view:P.view, rise:P.rise, bob:P.bob, showLen:P.showLen, aro:P.aro, poseNow:P.poseNow};
+  P.view=S0.view; P.rise=S0.up*((M.hipY+11)-waist)*k; P.bob=Math.sin(now*0.002+F.x)*0.5; P.showLen=S0.showLen; P.aro=(F.who==='me' && BH.hard)? 1 : 0; P.poseNow= S0.view==='back'? 'behind' : 'rim';
+  const dpr=cv._dpr||1, Sres=Math.min(3, dpr*s*(PB.cam? PB.cam.z : 1)*1.25); let r=null; try{ r=bh2Person(null, P, T, WY, Sres, now); } finally{ Object.assign(P, keep); }
+  if(!r) return null; g.save(); g.globalAlpha=S0.a; g.drawImage(r.oc, F.x-75*s, CB3_WL-WY*s, 150*s, 270*s); g.restore();
+  const headW=[F.x, CB3_WL+(r.Y0+(M.headY-M.headH*0.5)*r.k-WY)*s], hipW=[F.x, CB3_WL+(r.Y0+M.hipY*r.k-WY)*s];
+  return {spr:true, head:pbToL(F, headW), hip:pbToL(F, hipW)}; }
 /* speech for everybody who is talking, pointing at the right head */
 function pbTalk(c, now, figs){ const items=[]; const fade=(t0)=>{ const q=(now-t0)/5200; return q<0.04? q/0.04 : q>0.9? (1-q)/0.1 : 1; };
   if(BH.mySay && now-BH.mySayT<5200 && PB.heads.me) items.push({key:'me', txt:BH.mySay, t:BH.mySayT, col:'#c89a2a', name:'YOU'});
@@ -112634,6 +112650,9 @@ function pbTowel(g, F, r, drop, now){ if(!r || !r.hip) return; const L=(p)=>pbTo
 
 /* ---------- 6. effects of its own ---------- */
 function pbFxDraw(c, now, layer){ for(const f of CB3.fx){ if(f.k.slice(0,2)!=='pb') continue; const q=(now-f.t0)/f.life; if(q>=1 || q<0) continue;
+    if(f.k==='pbfog' && layer==='air'){ const a=1-q; c.save(); for(let i=0;i<3;i++){ const x=f.x+f.dir*(q*26+i*5), y=f.y-q*8-i*2, r=3+q*12+i*2; const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,'rgba(240,248,255,'+(0.45*a).toFixed(3)+')'); g.addColorStop(1,'rgba(240,248,255,0)'); c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); } c.restore(); continue; }
+    if(f.k==='pbspark' && layer==='air'){ const a=Math.sin(q*Math.PI), r=2.2+2.4*a, y=f.y-q*14; c.save(); c.globalAlpha=a; c.translate(f.x, y); c.rotate(q*2); c.fillStyle='#fff6f8'; c.beginPath(); for(let i=0;i<8;i++){ const rr=i%2? r*0.25 : r, an=i*Math.PI/4; c.lineTo(Math.cos(an)*rr, Math.sin(an)*rr); } c.closePath(); c.fill();
+      c.fillStyle='rgba(255,150,190,.35)'; c.beginPath(); c.arc(0,0,r*1.4,0,7); c.fill(); c.restore(); continue; }
     if(f.k==='pbsheet' && layer==='air'){ const u=Math.min(1,q*1.2), pt=(v)=>[pbL(f.from[0],f.to[0],v), pbL(f.from[1],f.to[1],v)-Math.sin(v*Math.PI)*34];
       c.save(); c.lineCap='round'; for(let j=0;j<8;j++){ const v0=Math.max(0,u-0.5)+(u-Math.max(0,u-0.5))*j/8, v1=Math.max(0,u-0.5)+(u-Math.max(0,u-0.5))*(j+1)/8, p0=pt(v0), p1=pt(v1); c.strokeStyle='rgba(220,250,255,'+(0.3+0.5*j/8).toFixed(3)+')'; c.lineWidth=2+4*j/8; c.beginPath(); c.moveTo(p0[0],p0[1]); c.lineTo(p1[0],p1[1]); c.stroke(); }
       for(let i=0;i<6;i++){ const v=Math.max(0,u-0.1*i), p=pt(v); c.fillStyle='rgba(235,255,255,.85)'; c.beginPath(); c.arc(p[0]+(i%2? 3 : -3), p[1]+i, 1.2, 0, 7); c.fill(); } c.restore(); }
@@ -112745,9 +112764,14 @@ PB_SC.towel=(e, figs, A, now)=>{ const me=figs[0], P=me.P, out=pbSS(200,1200,e),
   if(e>3000 && e<5800) A.silence=true; else A.silence=false; };
 /* the contest's own reading on top: scores, the print card, the silence */
 function pbOverlay(c, now){ const A=PB.an; if(!A) return; const e=(typeof window.PB_FREEZE==='number')? window.PB_FREEZE : now-A.t0;
-  if(A.kind==='wave'){ c.save(); c.fillStyle='rgba(20,10,6,.72)'; c.strokeStyle='#c8963a'; c.lineWidth=1.4; const w=176, h=18+PB.figs.length*15; c.beginPath(); if(c.roundRect) c.roundRect(10,10,w,h,8); else c.rect(10,10,w,h); c.fill(); c.stroke();
-    c.font='bold 11px Georgia,serif'; c.fillStyle='#ffd27a'; c.fillText('🌊 THE WAVE CONTEST — lamps out', 18, 24);
-    PB.figs.forEach((F,i)=>{ const v=A.score[i]||0; c.fillStyle= (A.winner && A.winner.i===i)? '#ffe08a' : '#e8dcc2'; c.font=(A.winner && A.winner.i===i? 'bold ' : '')+'11px Georgia,serif'; c.fillText(pbName(F), 18, 40+i*15); for(let k=0;k<v;k++){ c.fillStyle='#ff9a3a'; c.beginPath(); c.arc(110+k*9, 36+i*15, 3, 0, 7); c.fill(); } }); c.restore();
+  if(A.kind==='wave'){ c.save(); c.font='bold 11px Georgia,serif'; c.textBaseline='middle';   // (a strip along the bottom, out of the speakers' way)
+    const cells=PB.figs.map((F,i)=>({n:pbName(F), v:A.score[i]||0, w:(A.winner && A.winner.i===i)})); const cw=cells.map(o=>c.measureText(o.n).width+12+Math.max(1,o.v)*9);
+    const head='🌊 LAMPS OUT', hw=c.measureText(head).width+14, W=hw+cw.reduce((a,b)=>a+b,0)+10, X=320-W/2, Y=332;
+    c.fillStyle='rgba(20,10,6,.74)'; c.strokeStyle='#c8963a'; c.lineWidth=1.4; c.beginPath(); if(c.roundRect) c.roundRect(X,Y-11,W,22,11); else c.rect(X,Y-11,W,22); c.fill(); c.stroke();
+    c.fillStyle='#ffd27a'; c.fillText(head, X+8, Y); let x=X+hw;
+    cells.forEach((o,i)=>{ c.fillStyle=o.w? '#ffe08a' : '#e8dcc2'; c.font=(o.w? 'bold ' : '')+'11px Georgia,serif'; c.fillText(o.n, x, Y); let dx=x+c.measureText(o.n).width+7;
+      if(!o.v){ c.fillStyle='rgba(255,154,58,.25)'; c.beginPath(); c.arc(dx+2, Y, 3, 0, 7); c.fill(); }
+      for(let k=0;k<o.v;k++){ c.fillStyle='#ff9a3a'; c.shadowColor='#ffb347'; c.shadowBlur=6; c.beginPath(); c.arc(dx+2+k*9, Y, 3.2, 0, 7); c.fill(); c.shadowBlur=0; } x+=cw[i]; }); c.restore();
     if(A.winner){ const q=(now-A.winner.t)/2600; if(q<1){ c.save(); c.globalAlpha=Math.min(1,q/0.1)*(1-pbSS(0.8,1,q)); c.font='900 26px Georgia,serif'; c.textAlign='center'; c.lineWidth=6; c.strokeStyle='#2a0a0a'; const t='BIGGEST WAVES: '+pbName(PB.figs[A.winner.i]); c.strokeText(t,320,80); c.fillStyle='#ffd24a'; c.fillText(t,320,80); c.restore(); } } }
   if(A.kind==='print' && A.cmp && e>A.cmp.t0){ const q=(now-A.t0-A.cmp.t0)/4200; if(q<1){ if(!A.cmp.img) A.cmp.img=pbPlaques(A.cmp);
       c.save(); c.globalAlpha=Math.min(1,q/0.08)*(1-pbSS(0.88,1,q)); const s2=cb3Bk? cb3Bk(Math.min(1,q/0.14)) : 1; c.translate(452, 92); c.scale(s2,s2);
@@ -112766,7 +112790,7 @@ function pbPlaques(cmp){ const male=!!BH.me.male, out={}; const one=(p, name)=>{
   if(out.mine && out.best){ cmp.win=out.mine.inch>=out.best.inch; } return out; }
 /* starting one */
 function pbStart(kind){ if(!BH || BH.couple || BH.busy) return; if(isFinite(BH.turns)){ if(BH.turns<=0) return; BH.turns--; } const now=performance.now();
-  const dur={wave:700+4*1700+3600, print:8600, archi:8200, towel:7400}[kind]; PB.an={kind, t0:now, dur, fired:{}, score:[]}; BH.busy=true; if(kind==='wave') pbLampsInit();
+  const dur={wave:700+4*1700+3600, print:8600, archi:8200, towel:7400}[kind]; PB.an={kind, t0:now, dur, fired:{}, score:[]}; BH.busy=true; BH.nap=0; PB.nap=null; BH.cold=0; BH.hot=0; BH.flex=0; BH.stand=0; (BH.npcs||[]).forEach(n=>{ n.dunkT=0; n.towelT=0; n.poseUntil=0; }); if(kind==='wave') pbLampsInit();
   const male=!!BH.me.male, me=PB.figs? PB.figs[0] : null, s=clamp(pbSeat({who:'me'})/10,0.3,1.3);
   if(kind==='wave') bh3Talk([['me','Seats in the water, everyone. Whoever puts out the most lamps wins.','smug','point',0],[0,'Oh, you are ON.','laugh',null,1500],[1,'Mind the lamps— MIND THE LAMPS—','shock',null,4200],[2,'Who is paying for the oil?','laugh',null,7600]], {});
   if(kind==='print'){ const best=Math.max(...BH.npcs.map((n,i)=>pbSeat({who:i, look:n.p})))/7, mine=pbSeat({who:'me'})/7, bi=BH.npcs.map((n,i)=>pbSeat({who:i, look:n.p})).indexOf(best*7);
@@ -112778,12 +112802,126 @@ function pbStart(kind){ if(!BH || BH.couple || BH.busy) return; if(isFinite(BH.t
   const hall=BH; setTimeout(()=>{ if(BH!==hall) return; BH.busy=false; try{ refreshStatbar(); saveQuiet(); }catch(e){} if(kind==='towel'){ const o=[...document.querySelectorAll('#bh-ov button')].find(b=>/GET OUT AND DRY OFF/.test(b.textContent)); if(o) o.click(); } }, dur-200);
   try{ (G.bhReg||{}); BH.npcs.forEach(n=>{ const R=(G.bhReg||{})[n.key]; if(R) R.fr=clamp((R.fr||0)+1,0,10); }); }catch(e){} }
 
+/* ---------- 9b. every other action in the bath, on these bodies (V100.12) ----------
+   The pamper menu, the race, the ball, floating, the line-up, the knucklebones — none of them goes back to the old stage now.
+   A friend wades over to scrape your back, to rub your shoulders, to pluck you; the spa's own art is in the hands. */
+const pbOnce=(k)=>{ PB.onceS=PB.onceS||new Set(); if(PB.onceS.has(k)) return false; if(PB.onceS.size>600) PB.onceS.clear(); PB.onceS.add(k); return true; };
+const pbSay=(F, txt, o)=>{ const h=pbToW(F, [1,-80]); cb3Fx(Object.assign({k:'word', txt, x:h[0]+(o&&o.dx||0), y:h[1]+(o&&o.dy||0), life:(o&&o.life)||1100}, o||{})); };
+/* the friend who comes over: glides from her place to a spot by you, and back at the end */
+function pbVisit(F, x, f, e, d0, d1, d2, d3){ const k=pbWin(e, d0, d1, d2, d3); F.x=pbL(F.x, x, k); if(k>0.5) F.f=f; F.dip+=1.2*Math.sin(k*Math.PI); return k; }
+/* turning round in the water: the width goes through nothing, which reads as a turn */
+function pbTurn(F, to, e, a, b, c2, d){ if(to===F.f) return 0; const k=pbWin(e, a, b, c2, d); F.f=F.f*Math.cos(Math.PI*k); return k; }
+function pbLm(F){ const r=PB.lastR && PB.lastR[F.key]; return r||null; }
+const pbSpa=(k)=>(BH.spa && BH.spa.key===k && performance.now()-BH.spa.t<(BH.spa.d||4200))? performance.now()-BH.spa.t : 1e9;
+function pbAnims2(figs, now, T, blunt){ const me=figs[0], E=(k)=>(BH.an && BH.an[k])? now-BH.an[k].t0 : 1e9, fr=figs[1], male=me.male;
+  PB.items=[];
+  /* 🪒 THE STRIGIL — you turn your back, a friend wades over and scrapes you down, oil and water coming off the bronze */
+  { const e=Math.min(E('scrape'), pbSpa('scrape')); if(e<4100 && fr){ pbVisit(fr, me.x+66, -1, e, 0, 600, 3300, 3900); pbTurn(me, -1, e, 250, 650, 3300, 3700);
+      const r=pbLm(me), st=Math.floor((e-700)/640), q=((e-700)%640)/640;
+      if(e>700 && e<3300 && r && r.neck){ const top=[r.neck[0]-4.6, r.neck[1]+2.5], bot=[(r.hip||[0,-34])[0]-5.4, (r.hip||[0,-34])[1]-5], u=pbSS(0,0.8,q), p=pbP(top, bot, u), w=pbToW(me, p);
+        fr.P.hands.near=pbToL(fr, [w[0]+2, w[1]]); fr.P.hands.far=pbToL(fr, [w[0]+6, w[1]+8]); fr.P.lean+=0.10; PB.items.push({k:'strigil', at:w, ang:-1.2+0.5*u, f:fr.f});
+        if(q>0.2 && q<0.8 && Math.random()<0.35) cb3Fx({k:'pbdrop', x:w[0]+(Math.random()-0.5)*6, y:w[1]+4, vx:(Math.random()-0.5)*20, vy:10, life:700});
+        if(pbOnce('sc'+(BH.spa? BH.spa.t : 0)+st)) try{ bh3S('scrape'); }catch(err){} }
+      pbFace(me, e>500? 'dreamy' : 'smug'); pbFace(fr, 'intent'); if(e>1200) me.P.headAng-=0.08; } }
+  /* 💆 THE RUB-DOWN — the same friend, both hands on your shoulders, and you rock with them */
+  { const e=BH.massage? now-BH.massage : 1e9, e2=Math.min(e, pbSpa('massage')); if(e2<4100 && fr){ pbVisit(fr, me.x+62, -1, e2, 0, 600, 3300, 3900); pbTurn(me, -1, e2, 250, 650, 3300, 3700);
+      const r=pbLm(me); if(e2>650 && e2<3350 && r && r.neck){ const kn=Math.sin(e2*0.0105), a=pbToW(me, [r.neck[0]-1.6+kn*0.6, r.neck[1]+1.6]), b=pbToW(me, [r.neck[0]-3.4-kn*0.6, r.neck[1]+2.2]);
+        fr.P.hands.near=pbToL(fr, a); fr.P.hands.far=pbToL(fr, b); fr.P.lean+=0.12; me.dip+=0.5*kn; me.P.lean+=0.02*kn; me.P.headAng+=0.06*Math.abs(kn);
+        if(pbOnce('rb'+Math.floor(e2/300)+(BH.massage||0))) try{ bh3S('rub'); }catch(err){} if(e2>1300 && pbOnce('mm'+(BH.massage||0))) pbSay(me, male? 'hnnngh…' : 'mmmh~', {life:1400}); }
+      pbFace(me, e2<1500? 'dreamy' : 'overwhelmed'); pbFace(fr, 'smug'); } }
+  /* 🤏 THE PLUCKER — arm up, a friend with the tweezers, and a jump every time */
+  { const e=Math.min(E('pluck'), pbSpa('pluck')); if(e<3200 && fr){ pbVisit(fr, me.x+86, -1, e, 0, 450, 2600, 3100); PB_G.behind(me.P); me.P.hands.far=[6,-46];
+      const pit=pbToW(me, [0.6,-55.5]); let yank=0;
+      [520,1060,1600,2140].forEach((b,i)=>{ const d=e-b; if(d>0 && d<380){ yank=Math.max(yank, Math.exp(-d/90)); pbFace(me, 'shock'); }
+        if(d>=0 && pbOnce('pl'+(BH.an.pluck? BH.an.pluck.t0 : 0)+i)){ try{ bh3S('pluck'); }catch(err){} PB.shake={a:1.6, d:220, t0:now}; pbSay(me, ['YANK!','OW!','AAAH!','YOWCH!'][i], {dx:-20+i*12, dy:-8*i}); } });
+      if(e>450 && e<2600){ const h=[pit[0]+4+yank*8, pit[1]+1-yank*3]; fr.P.hands.near=pbToL(fr, h); fr.P.lean+=0.1; PB.items.push({k:'tweezer', at:h, ang:Math.PI*0.92, f:fr.f}); }
+      me.dip-=2.5*yank; if(yank<0.1) pbFace(me, 'sheepish'); pbFace(fr, 'intent'); } }
+  /* 🌹 ROSE OIL — you dab it on, the bath fills with it, and a friend leans right in */
+  { const e=Math.min(E('perfume'), pbSpa('perfume')); if(e<3600 && fr){ const dab=pbWin(e,150,450,2200,2600); me.P.hands.near=pbP(me.P.hands.near, [4.2+Math.sin(e*0.02)*0.5,-60.5], dab); pbFace(me, 'smug');
+      if(dab>0.2) PB.items.push({k:'vial', at:pbToW(me, me.P.hands.near), f:me.f});
+      pbVisit(fr, me.x+92, -1, e, 500, 1100, 2800, 3400); const lean=pbWin(e,900,1300,2600,3000); fr.P.lean+=0.18*lean; fr.P.headAng+=0.10*lean; if(e>900) pbFace(fr, 'smitten');
+      if(e>200 && Math.random()<0.25){ const h=pbToW(me, [3,-60]); cb3Fx({k:'pbspark', x:h[0]+(Math.random()-0.5)*40, y:h[1]+(Math.random()-0.5)*40, life:900}); }
+      if(pbOnce('pf'+(BH.an.perfume? BH.an.perfume.t0 : 0))) try{ bh3S('sparkle'); }catch(err){} if(e>1000 && pbOnce('pfs'+(BH.an.perfume? BH.an.perfume.t0 : 0))){ try{ bh3S('sniff'); }catch(err){} pbSay(fr, '*sniff*  …oh.', {life:1300}); } } }
+  /* 🔥 THE HOT ROOM — everybody red, sweating, the air wobbling */
+  { const e=BH.hot? now-BH.hot : 1e9; if(e<3400){ const q=Math.sin(Math.min(1,e/3400)*Math.PI); figs.forEach(F=>{ F.P.sweat=1; F.P.blush=Math.max(F.P.blush||0, 0.6*q+0.2); if(F!==me && e>600) PB_G.fan(F.P, now+F.x); });
+      if(Math.random()<0.3) cb3Fx({k:'pbsteam', x:60+Math.random()*520, y:CB3_WL-4, life:1800}); if(pbOnce('ht'+BH.hot)){ try{ bh3S('sizzle'); }catch(err){} pbSay(me, 'HSSSSS…', {life:1600}); } } }
+  /* 🧊 THE COLD PLUNGE — in, then the shakes, breath smoking */
+  { const e=BH.cold? now-BH.cold : 1e9; if(e<3600){ if(pbOnce('cd0'+BH.cold)){ cb3Fx({k:'crown', x:me.x, life:1200}); cb3Fx({k:'ring', x:me.x, life:1300}); }
+      if(e>760 && pbOnce('cd1'+BH.cold)){ try{ bh3S('chatter'); }catch(err){} pbSay(me, 'BRRRRR!', {life:1500}); }
+      if(e>760 && e<3400 && pbOnce('cdf'+BH.cold+Math.floor(e/520))){ const m=pbToW(me, [5,-64]); cb3Fx({k:'pbfog', x:m[0]+me.f*6, y:m[1], dir:me.f, life:1300}); }
+      if(e>700){ me.P.blush=0; figs.slice(1).forEach(F=>pbFace(F, 'giggle')); } } }
+  /* 🍢 A SNACK — three bites, crumbs in the water */
+  { const e=BH.snack? now-BH.snack : 1e9; if(e<3600){ const u=(typeof spaMouth==='function')? spaMouth(e) : 0, n=(typeof SPA_BITES!=='undefined')? SPA_BITES.filter(b=>e>b+80).length : 0;
+      me.P.hands.near=pbP([9,-52], [4.6,-61.5], u); if(n<3) PB.items.push({k:'dish', at:pbToW(me, me.P.hands.near), bites:n, e, f:me.f});
+      pbFace(me, u>0.5? 'oh' : (n>0? 'pleased' : 'hungry')); if(me.male) me.P.talk=u*0.7;
+      (typeof SPA_BITES!=='undefined'? SPA_BITES : []).forEach((b,i)=>{ if(e>b && pbOnce('ch'+BH.snack+i)){ try{ bh3S('chomp'); }catch(err){} const m=pbToW(me, [5,-62]); for(let k=0;k<5;k++) cb3Fx({k:'fdcrumb', x:m[0], y:m[1], vx:(Math.random()-0.3)*40*me.f, vy:-20-Math.random()*20, r:0.8+Math.random()*0.8, seed:Math.random()*6, life:2600}); if(i===0) pbSay(me, 'CHOMP!', {life:800}); } }); } }
+  /* the pamper tray floats by you while any of it is going */
+  if(BH.spa && BH.spa.key!=='nap'){ const e=now-BH.spa.t, d=BH.spa.d||4150, q=pbSS(0,300,e)*(1-pbSS(d-430,d,e)); if(q>0.01) PB.tray={q, e, key:BH.spa.key, x:me.x+(me.f>0? 52 : -52)}; else PB.tray=null; } else PB.tray=null;
+  /* 🏊 THE RACE — out to the far end and back, strokes, kicks, and the winner first home */
+  { const R=BH.race, e=R? now-R.t0 : 1e9, O=R? figs[1+(R.i|0)] : null; if(R && O && e<3800){ const win=!!R.meWins;
+      const go=(F, x0, fast)=>{ const tT= fast? 1500 : 1800, tB= fast? 3100 : 3500, out=pbSS(300, tT, e), back=pbSS(tT+100, tB, e), far=590;
+        F.x= e<tT+100? pbL(x0, far, out) : pbL(far, x0, back); F.f= e<tT+100? 1 : -1; const sw=(e>300 && e<tB)? 1 : 0;
+        if(sw){ F.dip+=12; F.P.lean+=0.32; F.P.headAng-=0.10; const ph=e*0.0105+(F===me? 0 : 1.3), a=Math.sin(ph); F.P.hands={near:pbP([6,-44],[17,-60],0.5+0.5*a), far:pbP([6,-44],[17,-60],0.5-0.5*a)};
+          if(pbOnce('st'+R.t0+F.key+Math.floor(e/300))){ const h=pbToW(F, [16,-50]); cb3Fx({k:'crown', x:h[0], life:600}); const t=pbToW(F, [-14,-40]); for(let k=0;k<3;k++) cb3Fx({k:'pbdrop', x:t[0], y:CB3_WL-2, vx:-F.f*(20+Math.random()*30), vy:-40-Math.random()*40, life:700}); if(F===me) try{ bh3S('stroke'); }catch(err){} } }
+        pbFace(F, sw? 'intent' : (e>tB? 'giggle' : 'smug')); };
+      const ox=O.x; go(me, me.x, win); go(O, me.x+18, !win); if(e>3500){ O.x=pbL(me.x+18, ox, pbSS(3500,3800,e)); }
+      if(e>(win? 3150 : 3550) && pbOnce('rw'+R.t0)){ pbSay(win? me : O, win? 'YOU WIN!' : 'TOO SLOW!', {life:1400}); try{ bh3S(win? 'cheer' : 'laugh', 3); }catch(err){} }
+      figs.forEach(F=>{ if(F!==me && F!==O){ F.P.headAng+=0.06; PB_G.clap(F.P, now); pbFace(F, 'giggle'); } }); } }
+  /* 🏐 THE BALL — round the bath, every catch landing, and the last one on a head */
+  { const B=BH.ball, e=B? now-B.t0 : 1e9; PB.ball=null; if(B && e<3800 && B.seq && B.seq.length>1){ const FX=(i)=>i<0? me : figs[1+i], step=Math.min(Math.floor(e/600), B.seq.length-2), q=(e-step*600)/600, A=FX(B.seq[step]), C=FX(B.seq[step+1]), last=step===B.seq.length-2;
+      if(A && C){ const from=pbToW(A, [8,-68]), to= last? pbToW(C, [1,-74]) : pbToW(C, [8,-70]), u=Math.min(1,q), arc=60+Math.abs(to[0]-from[0])*0.18;
+        PB.ball={x:pbL(from[0], to[0], u), y:pbL(from[1], to[1], u)-Math.sin(u*Math.PI)*arc, spin:e*0.012};
+        A.P.hands.near=pbP([10,-62],[14,-72],pbWin(q,0,0.1,0.3,0.5)); C.P.hands={near:[8,-70], far:[9.5,-70.5]}; pbFace(C, last? 'shock' : 'intent'); pbFace(A, 'giggle'); }
+      for(let s=1;s<B.seq.length;s++){ if(e>=s*600 && pbOnce('bl'+B.t0+'_'+s)){ const P=FX(B.seq[s]); if(s===B.seq.length-1){ try{ bh3S('bonk'); }catch(err){} if(P){ pbSay(P, 'BONK!', {life:1100}); } } else { try{ bh3S('thwok'); }catch(err){} } } }
+      if(e>(B.seq.length-1)*600){ const P=FX(B.seq[B.seq.length-1]); if(P){ pbFace(P, 'hurt'); P.P.hands.near=[3,-70]; } figs.forEach(F=>{ if(F!==P) pbFace(F, 'giggle'); }); } } }
+  /* 🛶 FLOATING — on your back on the water, face to the ceiling */
+  { const e=BH.float? now-BH.float : 1e9; if(e<4400){ const k=pbSS(0,800,e)*(1-pbSS(3700,4400,e)); if(k>0.01){ me.rot=-1.42*k*me.f; me.piv=-36; me.dip=pbL(me.dip, -4.2+Math.sin(e*0.003)*0.4, k); me.P.hands={near:pbP(me.P.hands.near, [-3,-72], k), far:pbP(me.P.hands.far, [2,-38], k)}; me.P.headAng+=0.1*k; pbFace(me, 'dreamy');
+        if(pbOnce('fl'+BH.float)) try{ bh3S('splash'); }catch(err){} if(Math.random()<0.06) cb3Fx({k:'ring', x:me.x+(Math.random()-0.5)*120, life:1500}); } } }
+  /* 📏 THE LINE-UP — everybody up, one by one; the women turn their backs to the wall, the men face the room */
+  { const e=E('measure'); if(e<6000){ /* the still sprites show the size best (front for the men, the back for the women), so the line-up stands in them — in this water */
+      const sp=(F, up)=>{ const a=pbSS(0.05,0.35,up); if(a>0.01) F.sprite={a, up, view:F.male? 'front' : 'back', showLen:!!(F.male && blunt)}; };
+      sp(me, pbSS(0,700,e)*(1-pbSS(3400,3900,e)));
+      figs.slice(1).forEach((F,i)=>{ const d=e-300-i*260; if(d<0) return; sp(F, pbSS(0,600,d)*(1-pbSS(3400,3900,e))); }); }
+    if(e<6000){ figs.slice(1).forEach((F,i)=>{ const d=e-300-i*260; if(d<0) return; const up=pbSS(0,600,d)*(1-pbSS(3400,3900,e)); F.dip-=12*up;
+        if(F.male){ if(blunt) F.P.showLen=true; PB_G.rim(F.P); } else { F.f=-Math.cos(Math.PI*up); PB_G.behind(F.P); F.P.lean-=0.04; }
+        if(d<60 && pbOnce('ms'+i+BH.an.measure.t0)){ try{ bh3S('pour'); }catch(err){} cb3Fx({k:'crown', x:F.x, life:1000}); }
+        pbFace(F, d<900? 'smug' : (i%2? 'shock' : 'giggle')); }); } }
+  /* 🦴 KNUCKLEBONES — a throw onto the rim, four bones tumbling, VENUS or THE DOG */
+  { const e=E('dice'), A=BH.an && BH.an.dice; PB.bones=null; if(A && e<4500){ const win=!!A.win, th=pbWin(e,100,350,600,900); me.P.hands.near=pbP(me.P.hands.near, [14,-62], th); me.P.lean+=0.06*th;
+      const faces= win? [1,3,4,6] : [1,1,1,1], start=pbToW(me, [14,-62]), out=[];
+      for(let i=0;i<4;i++){ const tx=me.x+72+i*16+((i*37)%7), ty=CB3_RIMF-3, fl=pbSS(500,1000+i*90,e), bx=pbL(start[0], tx, fl), by=pbL(start[1], ty, fl)-Math.sin(fl*Math.PI)*40, settle=pbSS(1000+i*90, 1500+i*90, e);
+        out.push({x:bx+(1-settle)*Math.sin(e*0.03+i)*2, y:by, rot:(1-settle)*e*0.02*(i%2? 1 : -1)+i*0.4, face:settle>0.95? faces[i] : 0}); }
+      PB.bones={list:out, a:1-pbSS(4100,4500,e)};
+      if(e>500 && pbOnce('dc0'+A.t0)) try{ bh3S('clack', 7); }catch(err){}
+      if(e>1500 && pbOnce('dc1'+A.t0)){ cb3Fx({k:'word', txt:win? 'VENUS!' : 'THE DOG!', x:me.x+100, y:CB3_RIMF-40, life:1400}); try{ bh3S(win? 'coin' : 'boo'); }catch(err){} }
+      if(e>1500){ pbFace(me, win? 'grin' : 'sheepish'); figs.slice(1).forEach(F=>{ F.P.lean+=0.06; pbFace(F, win? 'shock' : 'giggle'); }); } } } }
+/* the things in their hands, and the tray, the ball and the bones */
+function pbProps2(g, figs, R, now){ const K=PB_K;
+  for(const it of PB.items||[]){ g.save(); g.translate(it.at[0], it.at[1]);
+    if(it.k==='strigil'){ g.scale(it.f, 1); g.rotate(it.ang); const gr=g.createLinearGradient(0,-3,0,3); gr.addColorStop(0,'#f0c878'); gr.addColorStop(0.5,'#b8803a'); gr.addColorStop(1,'#6a4418'); g.fillStyle=gr; g.strokeStyle='#4a2a10'; g.lineWidth=0.8;
+      g.beginPath(); g.moveTo(-14,-1.6); g.lineTo(0,-1.6); g.quadraticCurveTo(16,-4,22,4); g.quadraticCurveTo(23,8,19,9); g.quadraticCurveTo(15,2,0,1.6); g.lineTo(-14,1.6); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle='rgba(255,240,200,.6)'; g.beginPath(); g.ellipse(10,-1.2,6,0.7,0.2,0,7); g.fill(); g.fillStyle='#5a3418'; g.fillRect(-15,-2.2,3,4.4); }
+    else if(it.k==='tweezer'){ g.scale(it.f, 1); g.rotate(it.ang); g.strokeStyle='#c89a4a'; g.lineWidth=1.6; g.lineCap='round'; g.beginPath(); g.moveTo(-8,0); g.lineTo(6,-1.6); g.moveTo(-8,0); g.lineTo(6,1.6); g.stroke(); g.strokeStyle='rgba(255,240,200,.7)'; g.lineWidth=0.5; g.beginPath(); g.moveTo(-6,-0.3); g.lineTo(4,-1.4); g.stroke(); }
+    else if(it.k==='vial'){ g.scale(it.f, 1); try{ spaPaint(g, 'perfume', 0, -4, 0.22, now); }catch(e){ g.fillStyle='#e8d0f0'; g.beginPath(); g.ellipse(0,-4,2.4,5,0,0,7); g.fill(); } }
+    else if(it.k==='dish'){ g.scale(it.f, 1); try{ spaPaint(g, spaDish(), -it.bites*1.6, -1, 0.30, it.e, true, it.bites); }catch(e){} }
+    g.restore(); }
+  if(PB.tray){ const T=PB.tray; g.save(); g.globalAlpha*=T.q; g.translate(T.x, CB3_WL+3+Math.sin(T.e*0.003)*1.4); g.rotate(Math.sin(T.e*0.003)*0.02); g.scale(0.62,0.62);
+    for(let i=0;i<4;i++){ g.beginPath(); g.ellipse(0,7-i*1.5,62-i*2,13-i*0.6,0,0,7); g.fillStyle=['#160f18ab','#63341c','#e5ae5c','#683421'][i]; g.fill(); }
+    for(let i=0;i<22;i++){ const a=i*Math.PI/22; g.fillStyle='#f6c178'; g.fillRect(Math.cos(a)*59-1,4+Math.sin(a)*11,2.7,1.3); }
+    try{ const k=T.key==='snack'? spaDish() : T.key; spaPaint(g, k, 0, -10, 0.87, T.e); if(T.key==='snack') spaPaint(g, 'wine', 43, -7, 0.31, T.e); }catch(e){} g.restore(); }
+  if(PB.ball){ const B=PB.ball, fam=(BH.fam||'roman'); g.save(); g.translate(B.x, B.y); g.rotate(B.spin); const r=6.5;
+    const col= fam==='wa'? ['#fbf6ea','#d8cfb8'] : fam==='han'? ['#c87a3a','#6a3416'] : ['#b8743a','#5a3014'];
+    const gr=g.createRadialGradient(-2,-2,0.5,0,0,r); gr.addColorStop(0,col[0]); gr.addColorStop(1,col[1]); g.fillStyle=gr; g.beginPath(); g.arc(0,0,r,0,7); g.fill();
+    g.strokeStyle= fam==='wa'? 'rgba(120,90,60,.7)' : 'rgba(40,18,6,.8)'; g.lineWidth=0.7; for(let i=0;i<3;i++){ g.beginPath(); g.ellipse(0,0,r,r*0.38,i*Math.PI/3,0,7); g.stroke(); }
+    g.fillStyle='rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-2.2,-2.6,2,1.2,-0.6,0,7); g.fill(); g.restore();
+    g.save(); g.globalAlpha=0.18; g.fillStyle='#000'; g.beginPath(); g.ellipse(B.x, CB3_WL+2, 6, 1.4, 0, 0, 7); g.fill(); g.restore(); }
+  if(PB.bones && typeof bh3Bone==='function'){ g.save(); g.globalAlpha*=PB.bones.a; for(const b of PB.bones.list){ g.save(); g.translate(b.x, b.y); g.scale(2.1,2.1); bh3Bone(g, 0, 0, b.rot, b.face); g.restore(); } g.restore(); } }
+
 /* ---------- 10. wiring ---------- */
 /* the old stage still plays the bath's own mini-games; everything else is drawn here */
-function pbOwnStage(now){ if(!BH) return true; if(BH.rhythm || BH.pressRound) return true; if(BH.race && now-BH.race.t0<9000) return true; if(BH.ball && now-BH.ball.t0<9000) return true;
-  if(BH.float && now-BH.float<6500) return true; if(BH.spa && BH.spa.key!=='nap' && now-BH.spa.t<(BH.spa.d||4200)) return true; if(BH.an && BH.an.measure && now-BH.an.measure.t0<6000) return true; if(BH.an && BH.an.dice && now-BH.an.dice.t0<4500) return true; return false; }
+function pbOwnStage(now){ if(!BH) return true; return !!(BH.rhythm || BH.pressRound); }   /* (the rhythm concert and the press round are staged games of their own; everything else is drawn here) */
 { const _bd=bhDraw; bhDraw=function(cv){ if(!(PB3_ON && BH && !BH.couple) || pbOwnStage(performance.now())) return _bd.apply(this, arguments);
-    try{ pbFrame(cv); }catch(e){ console.error('pb3', e); PB3_ON=false; return _bd.apply(this, arguments); } }; }
+    try{ pbFrame(cv); PB.err=0; }catch(e){ PB.err=(PB.err||0)+1; if(PB.err===1) console.warn('pb3 frame', e); if(PB.err>90){ console.error('pb3 off', e); PB3_ON=false; } } }; }
 /* the contests, on their own row in the bath */
 { const _ob=openBathhouse; openBathhouse=function(){ const r=_ob.apply(this, arguments); try{ PB.an=null; PB.cam=null; PB.lamps=null; PB.nap=null; CB3.fx=(CB3.fx||[]).filter(f=>!(f.k && (f.k.slice(0,2)==='pb' || f.k.slice(0,2)==='fd'))); CB3.prev=null;
       if(BH && !BH.couple && !CB_NEXT){ const log=document.getElementById('bh-log'); const box=document.createElement('div'); box.id='pb-contests'; box.style.cssText='display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;padding:5px 8px;border:1px solid #c8963a;border-radius:8px;background:rgba(60,30,10,.35)';
